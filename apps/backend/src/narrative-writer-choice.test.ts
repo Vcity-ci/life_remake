@@ -14,19 +14,15 @@ import type { NarrativeTurnPlan } from "./narrative/turn.js";
 function sceneInput(presentation: "scene" | "choice" | "summary" = "scene"): DynamicNarrativeSceneInput {
   const policy = dynamicSceneAttributePolicy();
   return {
-    presentation, act: { id: "act.one", label: "第一幕", prompt: "护送失散同袍归营" },
+    presentation, act: { id: "act.one" },
     allowedTurnKinds: presentation === "summary" ? ["background"] : ["scene"], sceneAge: 20, backgroundAgeRange: { fromAge: 20, toAge: 21 },
-    storyPatterns: [], socialForces: [], knownCharacters: [], attributePolicy: policy, backgroundAttributePolicy: policy,
-    statTiers: { intelligence: "low", charisma: "low", family: "low", fortune: "low", physique: "low" }
+    socialForces: [], knownCharacters: [], attributePolicy: policy, backgroundAttributePolicy: policy
   };
 }
 
 function plan(presentation: "scene" | "choice" = "scene"): NarrativeTurnPlan {
   return {
-    callId: "writer-test", turnKind: "scene", presentation, patternIds: [], forceIds: [], conflictRefs: [],
-    abilityRefs: ["ability:horsemanship"], recallRefs: [], locationRefs: [],
-    decisionBrief: { question: "旧规划中的问题", stakes: "旧规划中的影响" },
-    materials: [{ id: "ability:horsemanship", kind: "ability", label: "骑术" }]
+    callId: "writer-test", turnKind: "scene", presentation
   };
 }
 
@@ -38,7 +34,7 @@ function choiceRaw(): Record<string, unknown> {
     background: "船夫等你决定如何安排有限的渡船。",
     optionOverrides: [
       { id: "safe", label: "先送同袍", description: "让渡船先载伤员，自己寻找掩护。", abilityRefs: [], locationDirective: { mode: "stay" } },
-      { id: "balanced", label: "骑马绕行", description: "扶伤员上马，返回旧渡口。", abilityRefs: ["ability:horsemanship"], locationDirective: { mode: "revisit", locationRef: "location:old-ferry" } },
+      { id: "balanced", label: "骑马绕行", description: "扶伤员上马，返回旧渡口。", abilityRefs: [], locationDirective: { mode: "revisit", locationRef: "location:old-ferry" } },
       { id: "risky", label: "抢渡浅滩", description: "带伤员寻找尚未探明的浅滩。", abilityRefs: [], locationDirective: { mode: "move", purpose: "寻找能够涉渡的浅滩" } }
     ]
   };
@@ -68,18 +64,19 @@ test("场景工具同时开放自然结果与实际抉择，普通年份保持�
 });
 
 test("正文新分歧以实际工具和问题为准，保留选项本领与目的地引用规则", () => {
-  const parsed = parseDynamicNarrativeProse(choiceRaw(), "render_choice_prose", plan("scene"), ["location:old-ferry"]);
+  const parsed = parseDynamicNarrativeProse(choiceRaw(), "render_choice_prose", ["location:old-ferry"]);
   assert.equal(parsed.createsDecision, true);
   assert.deepEqual(parsed.decisionBrief, choiceRaw().decisionBrief);
-  assert.notEqual(parsed.decisionBrief?.question, plan().decisionBrief?.question);
-  assert.deepEqual(parsed.milestoneCopy?.optionOverrides?.[1].abilityRefs, ["ability:horsemanship"]);
+  assert.equal(Object.hasOwn(plan(), "decisionBrief"), false);
+  assert.deepEqual(parsed.milestoneCopy?.optionOverrides?.[1].abilityRefs, []);
   assert.equal(parsed.milestoneCopy?.optionOverrides?.[1].locationDirective?.locationRef, "location:old-ferry");
-  assert.throws(() => parseDynamicNarrativeProse(choiceRaw(), "render_choice_prose", { ...plan(), materials: [], abilityRefs: [] }, ["location:old-ferry"]),
+  const invalid = choiceRaw(); (invalid.optionOverrides as any[])[1].abilityRefs = ["ability:horsemanship"];
+  assert.throws(() => parseDynamicNarrativeProse(invalid, "render_choice_prose", ["location:old-ferry"]),
     (error: unknown) => error instanceof NarrativeOutcomeError && error.validation?.rule === "choice_ability_reference_invalid");
 });
 
 test("规划预期抉择但正文已有自然结果时，不继承过期问题或选项", () => {
-  const parsed = parseDynamicNarrativeProse({ nextClock: "advance", narrative: "同袍已被巡船接回营中，你向船夫道谢，独自沿岸归营。", storyDelta: "巡船接回伤员，护送已有结果。" }, "render_scene_prose", plan("choice"));
+  const parsed = parseDynamicNarrativeProse({ nextClock: "advance", narrative: "同袍已被巡船接回营中，你向船夫道谢，独自沿岸归营。", storyDelta: "巡船接回伤员，护送已有结果。" }, "render_scene_prose");
   assert.equal(parsed.createsDecision, false);
   assert.equal(parsed.decisionBrief, undefined);
   assert.equal(parsed.milestoneCopy, undefined);
@@ -88,7 +85,7 @@ test("规划预期抉择但正文已有自然结果时，不继承过期问题�
 test("抉择缺少实际问题时不以旧规划补造，交回原请求纠正", () => {
   const raw = choiceRaw();
   delete raw.decisionBrief;
-  assert.throws(() => parseDynamicNarrativeProse(raw, "render_choice_prose", plan("choice"), ["location:old-ferry"]),
+  assert.throws(() => parseDynamicNarrativeProse(raw, "render_choice_prose", ["location:old-ferry"]),
     (error: unknown) => error instanceof NarrativeOutcomeError && error.validation?.path === "decisionBrief.question");
 });
 

@@ -9,3 +9,15 @@ export function hostingFixture(situation = "敌军占据山口，堡中守军与
     stakes: ["边民安全与实际指挥权"]
   };
 }
+
+export function eventHostingFixture(roles: Array<{ id: string; kind: string; name?: string }> = []) {
+  return {
+    situation: "土地与资源分配不均，乡里生计受税负与战乱压力影响。",
+    forces: [{ name: "地方官署", basis: "地方土地与征税权", relationships: "依靠地方大户，与流民武装争夺资源" }],
+    locations: [{ name: "河谷", resources: "田地与渡口", connections: "连通乡里与县城" }],
+    pressures: ["土地集中与征税负担"],
+    flowBindings: roles.filter(role => !role.name).map(role => ({ roleId: role.id, name: "实名" + role.id })),
+    characterInitialStates: roles.filter(role => role.kind === "character").map(role => ({ roleId: role.id,
+      goal: "守护自己所依靠的人与生计", forces: "已有的同伴与本领", relationships: "已有乡里与组织关系" }))
+  };
+}

@@ -1,5 +1,5 @@
 import type { NarrativeEpisodeRecord, NarrativeMemoryEntry, NarrativeRunState, TurnRecord } from "@reroll/shared";
-import { NARRATIVE_HISTORY_LIMIT } from "./narrative/history.js";
+import { retainNarrativeHistory } from "./narrative/history.js";
 
 export function narrativeExperienceText(
   state: Pick<NarrativeRunState, "memoryEntries">,
@@ -71,5 +71,6 @@ export function commitNarrativeMemory(state: NarrativeRunState, entry: Narrative
   for (const key of ["characterIds", "factionIds", "factIds", "locationIds", "abilityIds"] as const) {
     merged[key] = Array.from(new Set([...(previous?.[key] ?? []), ...(entry[key] ?? [])]));
   }
-  state.memoryEntries = [...state.memoryEntries.filter((item) => item.id !== entry.id), merged].slice(-NARRATIVE_HISTORY_LIMIT);
+  state.memoryEntries = retainNarrativeHistory(state,
+    [...state.memoryEntries.filter((item) => item.id !== entry.id), merged], item => item.id.replace(/^memory:/, ""));
 }

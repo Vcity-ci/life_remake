@@ -7,7 +7,7 @@ import { choiceProbability, prepareChoiceCheck, rollChoice, canOpenChoiceSurviva
 import { createRun, advanceWithDynamicNarrativeScene, appendPublicTurnRecord, applyMilestoneDecisionAndAdvance,
   completeMilestoneDecision, resolveTurnRecordChoice, toPublicMilestoneChoice, toClientRun,
   dynamicDecisionPolicies, openChoiceSurvivalCrisis, resolveSurvivalCrisis } from "./engine.js";
-import { settleChoiceResultRecord, refreshLatestChoiceAssetSnapshot } from "./engine.js";
+import { settleChoiceResultRecord, refreshLatestNarrativeAssetSnapshot } from "./engine.js";
 import { loadNarrativeWorldDefinition } from "./content.js";
 import { loadNarrativeStoryPack } from "./story-packs.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
@@ -124,7 +124,9 @@ test("结果成稿先交付；恢复不重写不重掷，结算后完整经历�
       };
     } else {
       assert.equal(name, "observe_act_closure");
-      for (const part of [background, selected.label, narrative, "本次行动检定：失败"]) assert.equal(text.split(part).length - 1, 1, part);
+      assert.equal(text.split(narrative).length - 1, 1);
+      for (const part of [background, selected.label, "本次行动检定：失败", "你此前在边堡巡防。"]) assert.ok(!text.includes(part), part);
+      assert.match(text, /当前处境（本次已完成正文）/);
       assert.equal(run.narrative.dynamicCharacters[0].condition, "被俘");
       args = { decision: "ongoing", evidence: null };
     }
@@ -166,7 +168,7 @@ test("结果成稿先交付；恢复不重写不重掷，结算后完整经历�
   const resultEpisode = commitNarrativeEpisode(run, { callId: "choice-result", sourceEventId: settled.sourceEventId, turnKind: "decision", age: 20, actId });
   resultEpisode.turnId = resultTurn.turnId;
   await synchronizeNarrativeAssetBatch(run, world, context, "choice:committed", definition.socialForces, true);
-  refreshLatestChoiceAssetSnapshot(run, resultEpisode.id);
+  refreshLatestNarrativeAssetSnapshot(run, resultEpisode.id);
   assert.equal(calls.filter((name) => name === "sync_narrative_continuity").length, 1);
   await finishPendingNarrativeActEvent(run, world, definition, context, async () => {});
   assert.equal(calls.at(-1), "observe_act_closure");

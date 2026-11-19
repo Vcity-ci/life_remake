@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "modern.second-start",
   "revision": "1.3.0",
   "worldId": "modern",
   "name": "人生重启",
   "tagline": "当原来的答案失效，重新决定余生要怎样度过。",
   "summary": "从一条看似确定的人生道路起步，经由失去、迷茫或主动离开完成转向；重启不是清空过去，而是重新使用已有经历。",
-  "routePromise": "人物将先建立一种被自己或他人认可的生活，随后面对足以动摇它的失去与迷茫，最终利用旧经验开辟新的生活方向。",
-  "protagonistTrajectory": "从沿既定道路建立生活的人，经过失去与自我怀疑，成长为能主动重组经验并选择第二种人生的人。",
-  "coreOpposition": "外部评价和旧有投入对人物的束缚，与现实变化和内在需求之间的冲突。",
-  "stakesProgression": "从一条个人道路与安全感，扩大到工作和重要关系的破裂，最终决定新的身份与生活网络。",
-  "endingQuestion": "人物能否不否定过去，也不被过去绑住，把一次破裂变成真正属于自己的新生活？",
   "centralConflict": "一次持续性的失去、失败或身份断裂使人物原有生活无法继续，旧责任仍在追赶，而新的道路要求其放弃部分既得认同并重新证明自身价值。",
   "entryLens": "依据人设适配学业受挫、职业倦怠、关系变化、健康事件、家庭责任、成功后的空洞或主动追寻另一种生活。",
-  "originSeeds": [
-    "人物较早学会按照某种明确标准评价自己",
-    "一项被搁置的兴趣、关系或愿望始终没有完全消失"
-  ],
-  "stakeAxes": [
-    "自我认同",
-    "既有责任",
-    "经济安全",
-    "旧关系",
-    "新能力",
-    "重新开始的时间"
-  ],
   "focusForceIds": [
     "modern.family",
     "modern.work",
@@ -45,16 +28,6 @@
         "modern.domain.intimacy.shared_life",
         "modern.domain.education.path_choice"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "旧行业依赖人情垄断，主角所在团队追求不可持续业绩",
-          "crisis": "关键项目暴露旧生活的脆弱基础",
-          "entry": "从既有家庭和学习条件建立真实职业与承诺",
-          "allies": "同事与家人各提供支持，也各有需求",
-          "escalation": "短期成功掩盖健康、债务或关系损耗",
-          "stakes": "建立一份具体旧生活及其脆弱点；不能为转折凭空编造已经拥有的成就"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 9,
         "physique": 8
@@ -71,16 +44,6 @@
         "modern.domain.career.value_legacy",
         "modern.domain.city.home_tension",
         "modern.domain.intimacy.care_change"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "公司裁撤与债权追偿并至，旧伙伴不愿共同承担",
-          "crisis": "失业、事故或家庭变故击破旧安排",
-          "entry": "承接真实损失，先保住住所、健康和必要关系",
-          "allies": "旧友可帮求职，家人可分担生活但资源有限",
-          "escalation": "储蓄耗尽，沿用旧方法无法重新立足",
-          "stakes": "接受损失并取得新技能或试做机会；失败会失去更多资源，不能一句振作消除后果"
-        }
       ],
       "entryRequirements": {
         "intelligence": 16,
@@ -99,36 +62,26 @@
         "modern.domain.city.long_home",
         "modern.domain.education.public_practice"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "新领域竞争者不信任转行者，旧责任仍须履行",
-          "crisis": "新工作或小事业首次面对不可回避的交付",
-          "entry": "以已学技能、实际关系与剩余资源开始新生活",
-          "allies": "新同伴提供方法，旧亲友提供理解，合作须兑现",
-          "escalation": "旧债与新机会撞期，必须找到可持续节奏",
-          "stakes": "建立能维持的生活与责任安排或再次改道，不能用名义成功覆盖真实损失"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次新尝试失败、旧困境重现不等于重启失败；否认或逃避已使旧困境成为稳定结局，或旧路已失且始终未建立生活支点时可提前坏结局。完成现实可行转向但仍有遗憾属于普通结局。",
+        "good": [
+          "把旧人生的能力与教训转化为更自主的新生活",
+          "不以重启否定过去，也不再被过去决定未来"
+        ],
+        "normal": [
+          "完成现实可行的转向，并接受新生活同样存在限制"
+        ],
+        "bad": [
+          "在否认过去或逃避责任中重复原有困境",
+          "失去旧道路后始终无法建立新的生活支点"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次新尝试失败、旧困境重现不等于重启失败；否认或逃避已使旧困境成为稳定结局，或旧路已失且始终未建立生活支点时可提前坏结局。完成现实可行转向但仍有遗憾属于普通结局。",
-    "good": [
-      "把旧人生的能力与教训转化为更自主的新生活",
-      "不以重启否定过去，也不再被过去决定未来"
-    ],
-    "normal": [
-      "完成现实可行的转向，并接受新生活同样存在限制"
-    ],
-    "bad": [
-      "在否认过去或逃避责任中重复原有困境",
-      "失去旧道路后始终无法建立新的生活支点"
-    ]
-  },
   "worldCardRefs": [
     "modern.snapshot.transition_2027",
     "modern.snapshot.family_care",

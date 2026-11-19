@@ -163,7 +163,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你在{{home}}的铺面里帮忙，跟{{father}}认货、跟{{mother}}对账。{{partner}}来家里谈生意时，你替他们端茶、记数。"
+            "purpose": "daily"
           },
           "situation": "你在{{home}}长大，父亲教你辨货与议价，母亲教你账目与人情。{{partner}}说集市上有一批布和盐要转手，本钱不大，正适合你第一次独立经手。",
           "outcome": {

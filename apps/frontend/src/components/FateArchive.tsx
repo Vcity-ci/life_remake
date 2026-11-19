@@ -49,13 +49,26 @@ export function TalentArchive({ cards }: { cards: PublicBackgroundCard[] }) {
   </details>;
 }
 
-function CharacterArchive({ characters }: { characters: PublicNarrativeCharacter[] }) {
+function CharacterArchive({ characters, assets }: { characters: PublicNarrativeCharacter[]; assets?: PublicNarrativeAssets }) {
   return <details className="archive-section">
     <summary className="archive-section-summary"><span>命运人物</span><small>{characters.length ? `${characters.length}人` : "尚未相逢"}</small></summary>
     <div className="archive-index">
       {characters.length ? characters.map((character) => <details className="archive-entry character-entry" key={character.id}>
         <summary><span>{character.name}</span></summary>
-        <div className="archive-entry-content">{character.role ? <p className="character-role">{character.role}</p> : null}{character.description ? <p>{character.description}</p> : null}{character.condition ? <p>当前处境：{character.condition}</p> : null}{character.relationship ? <p>{character.relationship}</p> : null}<small>{character.introducedAge}岁初见</small></div>
+        <div className="archive-entry-content">
+          {character.role ? <p className="character-role">{character.role}</p> : null}
+          {character.description ? <p>{character.description}</p> : null}
+          {character.condition ? <p>当前处境：{character.condition}</p> : null}
+          {character.relationship ? <p>{character.relationship}</p> : null}
+          {character.goal ? <p>目标：{character.goal}</p> : null}
+          {character.forces ? <p>力量：{character.forces}</p> : null}
+          {character.relationships ? <p>各方关系：{character.relationships}</p> : null}
+          {character.livelihood ? <p>生计：{character.livelihood}</p> : null}
+          {character.locationRoleId && assets?.locations.some(place => place.id === `event-asset:${character.locationRoleId}`)
+            ? <p>所在：{assets.locations.find(place => place.id === `event-asset:${character.locationRoleId}`)!.name}</p> : null}
+          {character.temporaryCondition ? <p>临时条件：{character.temporaryCondition}</p> : null}
+          <small>{character.introducedAge}岁初见</small>
+        </div>
       </details>) : <p className="archive-empty">尚无常驻人物。</p>}
     </div>
   </details>;
@@ -97,7 +110,7 @@ export function FateArchiveContent({
   return <>
     <header className="fate-archive-heading"><small>此生所留</small><h2 id={headingId}>命运档案</h2></header>
     <div className="fate-archive-sections">
-      <CharacterArchive characters={characters} />
+      <CharacterArchive characters={characters} assets={assets} />
       <NarrativeAssetsArchive assets={assets} characters={characters} />
       <DecisionArchive groups={decisions} />
     </div>

@@ -340,13 +340,6 @@ export interface NarrativeSocialForceDefinition {
 }
 
 /** Genre vocabulary offered as possibilities, never as mandatory events. */
-export interface NarrativePalette {
-  sceneModes: string[];
-  conflictSources: string[];
-  actionVocabulary: string[];
-  scalePossibilities: string[];
-}
-
 /** Optional patterns help a world feel authored while remaining subordinate to the run premise. */
 export interface NarrativeStoryPatternDefinition {
   id: string;
@@ -360,28 +353,22 @@ export interface NarrativeStoryPackActDefinition {
   id: string;
   label: string;
   objective: string;
-  /** Alternative playable situations. The act planner selects one coherent situation. */
-  adventureSeeds: Array<{
-    opposition: string;
-    crisis: string;
-    entry: string;
-    allies: string;
-    escalation: string;
-    stakes: string;
-  }>;
   entryRequirements: Partial<Record<StatKey, number>>;
   payoffMeaning: string;
+  /** Only acts with authored endings ask the observer to evaluate a whole life. */
+  endingDirections?: NarrativeStoryPackEndingDirections;
+  /** Legacy non-event-flow force preference; event-flow packs use explicit card references. */
   focusForceIds?: string[];
-  /** World-owned cards that are especially useful in this act. References are recall hints, never gates. */
+  /** Author-selected act preparation cards in event flows; legacy flows use these as selection hints. */
   worldCardRefs?: string[];
 }
 
 export interface NarrativeStoryPackEndingDirections {
   /** Distinguishes a temporary setback from an already-established ending. */
   closureBoundary?: string;
-  good: string[];
-  normal: string[];
-  bad: string[];
+  good?: string[];
+  normal?: string[];
+  bad?: string[];
 }
 
 /**
@@ -389,32 +376,21 @@ export interface NarrativeStoryPackEndingDirections {
  * packs; the content loader discovers every valid file by its declared worldId.
  */
 export interface NarrativeStoryPackDefinition {
-  version: 1;
+  version: 2;
   id: string;
   revision: string;
   worldId: WorldId;
   name: string;
   tagline: string;
   summary: string;
-  routePromise: string;
-  /** The protagonist's long-term identity and agency change along this IF line. */
-  protagonistTrajectory: string;
-  /** The opposition that keeps producing concrete conflict instead of a preferred surface motif. */
-  coreOpposition: string;
-  /** How personal, relational and world-scale costs increase across the three acts. */
-  stakesProgression: string;
-  /** The final human question this life must answer, regardless of ending quality. */
-  endingQuestion: string;
   /** Persistent dramatic conflict instantiated once per run; acts express its escalation. */
   centralConflict: string;
   entryLens: string;
-  originSeeds: string[];
-  stakeAxes: string[];
+  /** Legacy non-event-flow force preference. */
   focusForceIds?: string[];
   /** World-owned cards relevant across this IF line. The pack never owns or duplicates their content. */
   worldCardRefs?: string[];
   acts: [NarrativeStoryPackActDefinition, NarrativeStoryPackActDefinition, NarrativeStoryPackActDefinition];
-  endingDirections: NarrativeStoryPackEndingDirections;
   /** Authored complete-event branches, loaded with this immutable IF snapshot. */
   eventFlowId?: string;
   eventFlow?: NarrativeEventFlowDefinition;
@@ -423,6 +399,10 @@ export interface NarrativeStoryPackDefinition {
 export interface NarrativeEventResult {
   /** The concrete outcome to be expressed in the result prose. */
   result: string;
+  /** An authored terminal result; it is committed without semantic re-adjudication. */
+  ending?: NarrativeEventEnding;
+  /** Authored reward replaces this result's model attribute settlement. */
+  attributeRewards?: Partial<Stats>;
   grantItems?: string[];
   consumeItems?: string[];
   /** Concludes the group; observation decides closure, routing selects allowed continuations. */
@@ -432,10 +412,26 @@ export interface NarrativeEventResult {
   nextFlowIds?: string[];
 }
 
+export interface NarrativeEventEnding {
+  polarity: EndingPolarity;
+  lifeStatus: "alive" | "dead";
+  deathCause?: string;
+}
+
+export interface NarrativeConfirmedEnding extends NarrativeEventEnding {
+  actId: string;
+  sourceEventId: string;
+  evidence: string;
+}
+
 export type NarrativeEventNode = {
   entry?: string;
+  /** Authored process for this unit; outcomes belong to its result, not these actions. */
+  actions?: string;
+  /** Author-selected world material for this unit only; never an automatic recall query. */
+  worldCardRefs?: string[];
   /** Ordinary life before this unit starts, independent of attribute admission. */
-  lifeBefore?: { minYears: number; maxYears: number; context: string };
+  lifeBefore?: { minYears: number; maxYears: number; purpose?: "daily" | "aftermath" };
 } & (
   | { id: string; kind: "life" | "scene"; situation: string; outcome: NarrativeEventResult }
   | { id: string; kind: "choice"; situation: string; question: string; stakes: string;
@@ -443,10 +439,13 @@ export type NarrativeEventNode = {
       options: Array<{ id: DecisionType; label: string; action: string;
         success: NarrativeEventResult; failure: NarrativeEventResult }> }
   | { id: string; kind: "decision"; situation: string; question: string; stakes: string;
-      options: Array<{ id: string; label: string; action: string; outcome: NarrativeEventResult }> }
+      options: Array<{ id: string; label: string; action: string; outcome: NarrativeEventResult;
+        visibleWhen?: { minStats: Partial<Stats> } }> }
   | { id: string; kind: "settlement"; situation: string;
       /** World procedures applied to actual history by the narrator, not the routing planner. */
-      rules: Array<{ id: string; condition: string; disposition: string;
+      rules: Array<{ id: string; condition: string; situation?: string; disposition: string;
+        ending?: NarrativeEventEnding;
+        attributeRewards?: Partial<Stats>;
         grantItems?: string[]; consumeItems?: string[]; endsFlow?: boolean;
         nextEventIds?: string[]; nextFlowIds?: string[] }> });
 
@@ -460,7 +459,6 @@ export interface NarrativeEventFlowGroup {
   requiresItems?: string[];
   /** Checked only before this group begins; never interrupts an admitted group. */
   entryRequirements?: Partial<Stats>;
-  preparation?: string;
   assetRoles?: string[];
   /** Route among the authored continuations using actual history. */
   routing?: "planned";
@@ -471,7 +469,7 @@ export interface NarrativeEventFlowDefinition {
   id: string;
   revision: string;
   /** Absent means legacy protocol; v2 requires explicit entries and result continuations. */
-  protocolVersion?: 2;
+  protocolVersion?: 2 | 3;
   /** Authored act entry groups, never model-authored. */
   actEntries?: Record<string, string[]>;
   roles: Array<{ id: string; kind: "character" | "location" | "item" | "ability"; identity: string; name?: string }>;
@@ -486,13 +484,17 @@ export interface NarrativeEventFlowState {
   flowId?: string;
   eventIndex: number;
   bindings: Record<string, string>;
+  /** Private casting defaults. Enabled means actually introduced, not alive/present. */
+  characterProfiles?: Record<string, { enabled: boolean; initialState?: NarrativeCharacterInitialState }>;
   completed: Array<{ sourceEventId: string; actId: string;
     flowId: string; nodeId: string; outcome: string; age: number }>;
   completedFlows: Array<{ flowId: string; sourceEventId: string; actId: string }>;
   admittedFlows?: string[];
+  /** Frozen before prose generation, reused by the pending choice and retries. */
+  preparedChoice?: { flowId: string; nodeId: string; eventIndex: number;
+    options: Array<{ id: string; label: string; action: string; highlighted?: boolean }> };
   /** Chosen once for the selected unit. Kept until routing selects another unit. */
   lifeInterval?: { actId: string; flowId: string; nodeId: string; fromAge: number; throughAge: number };
-  ending?: { sourceEventId: string; polarity: EndingPolarity; evidence: string };
 }
 
 export interface NarrativeEventFlowSource {
@@ -680,7 +682,6 @@ export interface NarrativeRouteProgression {
 export interface NarrativeBackgroundPacing {
   minYears: number;
   maxYears: number;
-  personalReflectionChance?: number;
 }
 
 /** World-owned early-life constraints. They shape narration, never story completion. */
@@ -788,7 +789,6 @@ export interface NarrativeWorldDefinition {
   storyBible: string;
   worldCore?: NarrativeWorldCore;
   socialForces?: NarrativeSocialForceDefinition[];
-  narrativePalette?: NarrativePalette;
   storyPatterns?: NarrativeStoryPatternDefinition[];
 
   opening?: NarrativeOpeningDefinition;
@@ -852,14 +852,25 @@ export interface NarrativeActOutline {
   /** Authored rules selected at act preparation; text is copied by the engine. */
   worldRules?: Array<{ id: string; title: string; text: string }>;
   situation: string;
-  actors: Array<{ name: string; identity: string; goal: string; forces: string; relationships: string }>;
-  locations: Array<{ name: string; conditions: string; resources: string; obstacles: string; connections: string }>;
-  pressures: Array<{ source: string; condition: string; development: string }>;
-  stakes: string[];
+  /** New event-flow backgrounds have no personal profiles or naming directory. */
+  format?: "event_background";
+  forces?: Array<{ name: string; basis: string; relationships: string }>;
+  /** Non-event-flow hosting contract and historical snapshots only. */
+  actors?: Array<{ name: string; identity: string; goal: string; forces: string; relationships: string }>;
+  locations: Array<{ name: string; conditions?: string; resources: string; obstacles?: string; connections: string }>;
+  pressures: Array<string | { source: string; condition: string; development: string }>;
+  stakes?: string[];
   objective: string;
   closureMeaning: string;
   /** Run-local names for authored roles; no future branch is an actual fact. */
   flowBindings?: Array<{ roleId: string; name: string }>;
+}
+
+/** One preparation response; only outline is repeated as act background. */
+export interface NarrativeActPreparationResult {
+  outline: NarrativeActOutline;
+  flowBindings: Array<{ roleId: string; name: string }>;
+  characterInitialStates: Array<NarrativeCharacterInitialState & { roleId: string }>;
 }
 
 /** Current world act, admission and its immutable card. */
@@ -893,7 +904,22 @@ export interface NarrativeCharacterRelationship {
   lastChangedAge: number;
 }
 
-export interface NarrativeDynamicCharacter {
+export interface NarrativeCharacterCurrentState {
+  goal?: string;
+  forces?: string;
+  /** Relations to other people/organizations, distinct from the player relationship. */
+  relationships?: string;
+  livelihood?: string;
+  /** Preset location role ID, rather than a name or an invented place. */
+  locationRoleId?: string;
+  temporaryCondition?: string;
+}
+
+export interface NarrativeCharacterInitialState extends NarrativeCharacterCurrentState {
+  role?: string;
+}
+
+export interface NarrativeDynamicCharacter extends NarrativeCharacterCurrentState {
   id: string;
   name: string;
   factionId?: string;
@@ -930,6 +956,7 @@ export interface NarrativeLocation extends NarrativeAssetLinks {
   pendingDetails?: boolean;
   retired?: boolean;
   spatialDescription?: string;
+  temporaryCondition?: string;
   parentLocationId?: string;
   features?: Array<{ id?: string; name: string; state: string }>;
   actors?: Array<{ id?: string; characterIds?: string[]; factionId?: string; organizationName?: string; relation: string }>;
@@ -1203,7 +1230,7 @@ export interface CompletedNarrativeScene {
 }
 
 export interface NarrativeRunState {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24;
   enabled: boolean;
   opening?: NarrativeOpeningState;
   arcPhase: NarrativeArcPhase;
@@ -1233,6 +1260,8 @@ export interface NarrativeRunState {
       flowId?: string;
     }>;
   };
+  /** Last successfully maintained actual source; later prose remains authoritative. */
+  assetStateThrough?: { sourceEventId: string; age: number; flowId?: string };
   memoryEntries: NarrativeMemoryEntry[];
   episodes: NarrativeEpisodeRecord[];
   /** Monotonic committed progress, independent of the retained episode window. */
@@ -1243,6 +1272,7 @@ export interface NarrativeRunState {
   worldCardActivations?: NarrativeWorldCardActivationState[];
   horizonPlan?: NarrativeHorizonPlan;
   lastActObservation?: NarrativeActObservation;
+  confirmedEnding?: NarrativeConfirmedEnding;
   eventFlow?: NarrativeEventFlowState;
   agentAttempts: NarrativeAgentAttemptRecord[];
   components: NarrativeComponentRunState[];
@@ -1671,6 +1701,7 @@ export interface MilestoneChoice {
     risk: number;
     reward: number;
     description: string;
+    highlighted?: boolean;
     abilityRefs?: string[];
     locationDirective?: {
       mode: "stay" | "revisit" | "move";
@@ -1771,10 +1802,11 @@ export interface PublicMilestoneChoice {
     label: string;
     description: string;
     probability?: number;
+    highlighted?: boolean;
   }>;
 }
 
-export interface PublicNarrativeCharacter {
+export interface PublicNarrativeCharacter extends NarrativeCharacterCurrentState {
   id: string;
   name: string;
   factionId?: string;

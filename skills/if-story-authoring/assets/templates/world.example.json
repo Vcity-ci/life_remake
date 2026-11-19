@@ -1,0 +1,43 @@
+[
+  {
+    "id": "tideport",
+    "name": "潮港群岛",
+    "intro": "以造舟、航行与港镇生活为基础的海岛世界。",
+    "endAgeRange": {
+      "min": 70,
+      "max": 90
+    },
+    "yearlyEventHints": [
+      "家计",
+      "工坊",
+      "船与港口",
+      "亲友往来"
+    ],
+    "ageThresholds": [
+      {
+        "id": "child",
+        "label": "幼年",
+        "min": 0,
+        "max": 12
+      },
+      {
+        "id": "youth",
+        "label": "青年",
+        "min": 13,
+        "max": 29
+      },
+      {
+        "id": "prime",
+        "label": "壮年",
+        "min": 30,
+        "max": 49
+      },
+      {
+        "id": "elder",
+        "label": "晚年",
+        "min": 50,
+        "max": 120
+      }
+    ]
+  }
+]

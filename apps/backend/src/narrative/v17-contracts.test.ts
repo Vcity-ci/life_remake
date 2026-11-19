@@ -43,8 +43,7 @@ test("幕内不发起资产召回，事项身份和详情均不进入正文", as
   const plan = buildNarrativePromptPlan(run, definition, null, "planning")!;
   const input: NarrativeTurnEnvelope = { callId: "recall-index", source: "scene", worldId: run.worldId, currentAge: 10, sceneAge: 11,
     backgroundAgeRange: { fromAge: 11, toAge: 11 }, act, actOutline: run.narrative.actRuntime!.outline, capabilities: ["scene", "choice"],
-    storyPatterns: [], socialForces: [], focusReferences: plan.recall!.facts.map((fact) => ({ ...fact, kind: "fact" })),
-    statTiers: resolveNarrativeStatTiers(run.stats), clock: { ...run.narrative.sceneClock } };
+    clock: { ...run.narrative.sceneClock } };
   let calls = 0;
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
     calls++;
@@ -53,7 +52,7 @@ test("幕内不发起资产召回，事项身份和详情均不进入正文", as
     return { choices: [{ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: "recall", type: "function", function: { name: "recall_scene_assets", arguments: JSON.stringify({ recallRefs: [id] }) } }] } }] };
   });
   const recalled = await generateNarrativeTurnPlan(run, world, input, { ...context, narrativePlan: plan });
-  assert.equal(calls, 0); assert.deepEqual(recalled.recallRefs, []);
+  assert.equal(calls, 0); assert.equal(Object.hasOwn(recalled, "recallRefs"), false);
   const prosePlan = buildNarrativePromptPlan(run, definition, null, "rendering", { focusIds: [id] })!;
   assert.deepEqual(prosePlan.recall!.facts, []);
 });
@@ -162,8 +161,8 @@ test("两种传输的结局只请求一次，不读取人生提要、资产经�
     run.narrative.endingBrief = { theme: "OLD_VERDICT", achievements: [], costs: [], impact: [] } as any;
     run.narrative.assets = applyNarrativeAssetUpdates(undefined, { locations: [], abilities: [{ ref: "new", name: "仅展示宝物", source: "DISPLAY_SOURCE" }] }, { age: 30 }).assets;
     run.ended = true; run.outcome = "completed"; run.narrative.endingPolarity = "bad"; run.age = 30;
-    run.narrative.lastActObservation = { decision: "run_ended", evidence: "部曲覆灭，守边事业已经败亡", endingPolarity: "bad",
-      actId: definition.mainlineActs![0].id, sourceEventId: "actual:ending", createdAt: 1 };
+    run.narrative.confirmedEnding = { evidence: "部曲覆灭，守边事业已经败亡", polarity: "bad", lifeStatus: "alive",
+      actId: definition.mainlineActs![0].id, sourceEventId: "actual:ending" };
     let calls = 0;
     const reply = (payload: any) => {
       calls++;

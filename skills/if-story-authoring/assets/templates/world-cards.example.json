@@ -1,0 +1,51 @@
+{
+  "worldId": "tideport",
+  "cards": [
+    {
+      "id": "tideport.workshop.rules",
+      "title": "船坞合伙与技术责任",
+      "kind": "world_rule",
+      "contextRole": "knowledge",
+      "content": "师徒关系使学徒获得学习和使用师傅工具的机会，独立接单仍须自己承担材料和交付责任。合伙人可以依约分享工具、船坞与利润，也共同承担返修损失。交接工坊须有实际接手者及工具和债务的安排。",
+      "priority": 80,
+      "placement": "scenario",
+      "activation": {
+        "keys": [
+          "工坊",
+          "造船",
+          "合伙",
+          "交接"
+        ],
+        "scanDepth": 3,
+        "tasks": [
+          "origin",
+          "planning",
+          "dynamic",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "tideport.outerharbour",
+      "title": "外港与风季",
+      "kind": "geography",
+      "contextRole": "knowledge",
+      "content": "主港内湾可避北风，外岛航线须经过露水礁口。秋季强风会切断小船往来，错过季节的木料可暂存内港，病人和鲜货则无法长期等待。",
+      "priority": 70,
+      "placement": "scenario",
+      "activation": {
+        "keys": [
+          "外港",
+          "航线",
+          "风季"
+        ],
+        "scanDepth": 3,
+        "tasks": [
+          "planning",
+          "dynamic",
+          "decision"
+        ]
+      }
+    }
+  ]
+}

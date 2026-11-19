@@ -21,12 +21,12 @@ import {
 } from "../ai.js";
 import { applyNarrativeFactUpdates, applyNarrativeRelationshipUpdates, resolveAgeStageByWorld, resolveNarrativeStatLabels, type InternalRunState } from "../engine.js";
 import { buildNarrativePromptPlan, narrativeCurrentProtagonist, narrativeDefaultAssetFocusIds, type NarrativePromptPlan } from "../narrative.js";
-import { narrativeTurnPlanFocusIds, resolveNarrativeTurnTime, type NarrativeTurnTime, type NarrativeTurnEnvelope, type NarrativeTurnPlan } from "./turn.js";
+import { resolveNarrativeTurnTime, type NarrativeTurnTime, type NarrativeTurnEnvelope, type NarrativeTurnPlan } from "./turn.js";
 import { narrativeProtagonistAnchor } from "../narrative-characters.js";
 import type { NarrativeRoundHandoff } from "./handoff.js";
 import { narrativeActFacts, narrativeContinuityFacts, prepareNarrativeFactUpdates } from "../narrative-continuity.js";
 import { applyNarrativeIdentityMerges, canonicalizeNarrativeReferences } from "../narrative-identities.js";
-import { acknowledgeNarrativeAssetBatch, narrativeAssetBatchReady, stageNarrativeAssetRound } from "./asset-buffer.js";
+import { acknowledgeNarrativeAssetBatch, narrativeAssetBatchReady, stageNarrativeAssetRound, preparePresetGroupAssetBatch } from "./asset-buffer.js";
 import { applyNarrativeAssetActivity, applyNarrativeAssetUpdates, commitNarrativeAssets } from "../narrative-assets.js";
 import { formatNarrativeDialogue, formatNarrativeExperience } from "../narrative-memory.js";
 import { committedNarrativeSequence } from "./history.js";
@@ -49,13 +49,13 @@ export interface NarrativeAgentTurnResult {
   plan: NarrativeTurnPlan;
   scene: DynamicNarrativeSceneResult;
   worldCardIds: string[];
+  eventWorldCards: NonNullable<NarrativePromptPlan["eventWorldCards"]>;
 }
 
 interface NarrativeTurnBrief {
   id: string;
   plan: NarrativeTurnPlan;
   promptPlan: NarrativePromptPlan;
-  focusIds: string[];
   worldCardIds: string[];
   handoff: NarrativeRoundHandoff;
 }
@@ -67,24 +67,15 @@ function createNarrativeTurnBrief(
   sourceEventId: string,
   run: InternalRunState
 ): NarrativeTurnBrief {
-  const materials = [
-    ...(promptPlan.recall?.characters ?? []).map((entry) => ({ id: entry.id, kind: "character" as const, label: entry.name, description: entry.description })),
-    ...(promptPlan.recall?.assetSources ?? []).map((entry) => ({ id: entry.id, kind: entry.kind,
-      label: (entry.kind === "location" ? run.narrative.assets?.locations : run.narrative.assets?.abilities)?.find((asset) => asset.id === entry.id)?.name ?? entry.id,
-      description: entry.text }))
-  ];
   return {
     id: `${attemptId}:brief`,
     handoff: { sourceEventId, characters: [] },
-    plan: { ...plan, materials },
+    plan,
     promptPlan,
-    focusIds: Array.from(new Set([
-      ...narrativeTurnPlanFocusIds(plan),
-      ...(promptPlan.recall?.facts.map((entry) => entry.id) ?? []),
-      ...(promptPlan.recall?.characters.map((entry) => entry.id) ?? []),
-      ...(promptPlan.recall?.assetSources?.map((entry) => entry.id) ?? [])
-    ])),
-    worldCardIds: promptPlan.activeWorldCardSources?.map((entry) => entry.id) ?? []
+    worldCardIds: Array.from(new Set([
+      ...(promptPlan.activeWorldCardSources ?? []).map(entry => entry.id),
+      ...(promptPlan.eventWorldCards ?? []).map(entry => entry.id)
+    ]))
   };
 }
 
@@ -135,25 +126,18 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
     source: envelope.source,
     stage: "plan",
     actId: envelope.act.id,
-    routeId: plan.patternIds[0],
-    factionId: plan.forceIds[0],
     horizonRevision: run.narrative.horizonPlan?.revision,
     digestRevision: run.narrative.memoryRevision,
     contextFragmentIds: contextFragmentIds(context)
   });
 
   const renderTask = plan.turnKind === "background" ? "background" : "rendering";
-  const assetFocusIds = backgroundOnly
-    ? narrativeDefaultAssetFocusIds(run.narrative, renderTask)
-    : narrativeTurnPlanFocusIds(plan);
   const narrativeAge = plan.turnKind === "background" ? time.backgroundAgeRange.toAge : time.sceneAge;
   const protagonistAtNarrativeAge = { ...run, age: narrativeAge, ageStage: resolveAgeStageByWorld(world, narrativeAge) };
   const promptPlan = buildNarrativePromptPlan(protagonistAtNarrativeAge, narrativeWorld, null, renderTask, {
     backgroundAllowed: plan.turnKind === "background",
-    factionIds: plan.forceIds,
-    patternIds: plan.patternIds,
-    focusIds: assetFocusIds,
-    worldCardCandidates: backgroundOnly ? undefined : worldCardCandidates
+    worldCardCandidates: backgroundOnly ? undefined : worldCardCandidates,
+    eventWorldCardRefs: flowStep?.event.worldCardRefs
   });
   if (!promptPlan) throw new Error("narrative_agent_prompt_plan_missing");
   const sourceEventId = plan.turnKind === "background"
@@ -164,7 +148,7 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
   await input.onProgress?.("rendering");
   const renderInput = { ...input.buildRenderInput(brief.plan, brief.promptPlan), ...time, choiceCheck,
     flowEvent: flowStep ? eventFlowRenderInput(run, flowStep) : undefined,
-    statTierLabels: resolveNarrativeStatLabels(run.stats, run.narrative.statTierConfig, run.narrative.statTierPresentation), handoff: brief.handoff, protagonistAnchor: narrativeProtagonistAnchor(run), plan: brief.plan };
+    handoff: brief.handoff, protagonistAnchor: narrativeProtagonistAnchor(run), plan: brief.plan };
   let scene = await generateDynamicNarrativeScene(run, world, renderInput, context);
   if (flowStep) scene.flowSource = { flowId: flowStep.flow.id, eventIndex: flowStep.eventIndex,
     nodeId: flowStep.event.id, outcome: flowStep.event.kind === "settlement" ? "settlement:" + scene.resolutionId : "experience" };
@@ -180,7 +164,6 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
     horizonRevision: run.narrative.horizonPlan?.revision,
     digestRevision: run.narrative.memoryRevision,
     briefId: brief.id,
-    focusIds: brief.focusIds,
     worldCardIds: brief.worldCardIds,
     contextFragmentIds: contextFragmentIds(context)
   });
@@ -190,7 +173,7 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
     scene = await settleDynamicNarrativeScene(run, world, renderInput, scene, context);
   }
   // Annual survival may shorten a background interval before its assets can be registered.
-  if (scene.turnKind === "background") return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds };
+  if (scene.turnKind === "background") return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds, eventWorldCards: promptPlan.eventWorldCards ?? [] };
   const synchronized = await synchronizeNarrativeAgentScene({ ...input, scene, plan, promptPlan, callId: envelope.callId, age: time.sceneAge, deferSync: true });
   scene = synchronized.scene;
   // The caller first commits prose, settlement and source before maintenance.
@@ -209,12 +192,11 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
     horizonRevision: run.narrative.horizonPlan?.revision,
     digestRevision: run.narrative.memoryRevision,
     briefId: brief.id,
-    focusIds: brief.focusIds,
     worldCardIds: brief.worldCardIds,
     continuityStatus,
     contextFragmentIds: contextFragmentIds(context)
   });
-  return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds };
+  return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds, eventWorldCards: promptPlan.eventWorldCards ?? [] };
 }
 
 export async function synchronizeNarrativeAgentScene(input: {
@@ -236,7 +218,7 @@ export async function synchronizeNarrativeAgentScene(input: {
     subject: plan.turnKind === "background" ? "日常生活" : "当年经历",
     narrative: scene.narrative
   }, { ...scene, pendingChoice: scene.createsDecision }, { age: input.age ?? run.age });
-  if (!input.deferSync && narrativeAssetBatchReady(run.narrative)) await input.onProgress?.("syncing");
+  if (!usesPresetEventAssets(run) && !input.deferSync && narrativeAssetBatchReady(run.narrative)) await input.onProgress?.("syncing");
   const batchResult = input.deferSync || scene.createsDecision ? { status: "skipped" as const } : await synchronizeNarrativeAssetBatch(run, world, context, callId, narrativeWorld.socialForces);
   scene = canonicalizeNarrativeReferences(run.narrative, scene);
   return { scene, writeSet, continuityStatus: batchResult.status };
@@ -244,8 +226,25 @@ export async function synchronizeNarrativeAgentScene(input: {
 
 export async function synchronizeNarrativeAssetBatch(
   run: InternalRunState, world: WorldConfig, context: NarrativeContext, callId: string,
-  socialForces: DynamicNarrativeSceneInput["socialForces"]= [], flush = false
+  socialForces: DynamicNarrativeSceneInput["socialForces"]= [], flush = false,
+  completedGroupSourceId?: string
 ): Promise<{ status: NarrativeAgentAttemptRecord["continuityStatus"] }> {
+  // Preset flows maintain only at a completed group's durable boundary. Old
+  // periodic/choice/ending callers cannot bypass this by setting flush.
+  if (usesPresetEventAssets(run) && !completedGroupSourceId) return { status: "skipped" };
+  if (usesPresetEventAssets(run) && (!run.pendingActFinalization?.eventFlow ||
+      run.pendingActFinalization.sourceEventId !== completedGroupSourceId ||
+      !run.narrative.eventFlow?.completed.some(entry => entry.sourceEventId === completedGroupSourceId))) {
+    throw new Error("event_asset_group_boundary_invalid");
+  }
+  if (usesPresetEventAssets(run)) {
+    if (run.narrative.assetStateThrough?.sourceEventId === completedGroupSourceId) return { status: "skipped" };
+    try { preparePresetGroupAssetBatch(run); }
+    catch (error) {
+      console.error("[game-flow:continuity]", { runId: run.runId, callId, sourceEventId: completedGroupSourceId }, error);
+      return { status: "failed" };
+    }
+  }
   if (!narrativeAssetBatchReady(run.narrative, flush)) return { status: "skipped" };
   const batch = structuredClone(run.narrative.assetBuffer!);
   const attempts = context.continuityAttempts ??= new Set<string>();
@@ -256,6 +255,8 @@ export async function synchronizeNarrativeAssetBatch(
     if (usesPresetEventAssets(run)) {
       const changes = await synchronizePresetEventAssets(run, world, batch, context);
       const changed = applyEventAssetChanges(run, batch, changes);
+      const last = batch.rounds.at(-1)!;
+      run.narrative.assetStateThrough = { sourceEventId: last.sourceEventId, age: last.age, flowId: last.flowId };
       acknowledgeNarrativeAssetBatch(run.narrative, batch.rounds.map((round) => round.sourceEventId));
       return { status: changed ? "requested_changed" : "requested_empty" };
     }
@@ -382,7 +383,10 @@ export async function runNarrativeAgentDecision(input: {
     ...(input.context.narrativePlan?.recall?.characters.map((entry) => entry.id) ?? []),
     ...(input.context.narrativePlan?.recall?.assetSources?.map((entry) => entry.id) ?? [])
   ]));
-  const briefWorldCardIds = input.context.narrativePlan?.activeWorldCardSources?.map((entry) => entry.id) ?? [];
+  const briefWorldCardIds = Array.from(new Set([
+    ...(input.context.narrativePlan?.activeWorldCardSources ?? []).map(entry => entry.id),
+    ...(input.context.narrativePlan?.eventWorldCards ?? []).map(entry => entry.id)
+  ]));
   appendAttempt(input.run, {
     callId: input.callId,
     attemptId,
@@ -404,7 +408,8 @@ export async function runNarrativeAgentDecision(input: {
   const rendered = execution?.rendered ?? await renderDirectedDecisionNarrative(input.run, input.world, {
     ...input.decision, check, roll: execution?.roll,
     eventResult: selectedResult ? bindEventFlowText(selectedResult.result, input.run.narrative.eventFlow!.bindings) : undefined,
-    allowSurvival: Boolean(check && execution?.roll && canOpenChoiceSurvival(check, execution.roll)),
+    attributeRewards: selectedResult?.attributeRewards,
+    allowSurvival: Boolean(!selectedResult?.ending && check && execution?.roll && canOpenChoiceSurvival(check, execution.roll)),
     socialForces: input.narrativeWorld.socialForces
   }, input.context);
   if (execution) execution.rendered = rendered;
@@ -417,7 +422,8 @@ export async function runNarrativeAgentDecision(input: {
   });
   const narrative = rendered.narrative;
   await input.onProgress?.("settling");
-  const settlement = execution?.outcome ?? await generateDirectedDecisionSettlement(input.run, input.world, { ...input.decision, narrative }, input.context);
+  const settlement = execution?.outcome ?? (selectedResult?.attributeRewards ? { effects: [] }
+    : await generateDirectedDecisionSettlement(input.run, input.world, { ...input.decision, narrative }, input.context));
   const outcome: DirectedDecisionNarrativeOutcome = { ...rendered, ...settlement, narrative, assetActivity: rendered.assetActivity };
   if (execution) execution.outcome = outcome;
   await input.onSettled?.();

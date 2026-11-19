@@ -19,6 +19,7 @@ export function NarrativeAssetsArchive({ assets, characters = [] }: { assets?: P
           <summary><span>{entry.name}</span>{entry.id === current?.id ? <small className="archive-current">当前</small> : null}</summary>
           <div className="archive-entry-content">
             {entry.description ? <p>{entry.description}</p> : null}
+            {entry.temporaryCondition ? <p>临时条件：{entry.temporaryCondition}</p> : null}
             {entry.spatialDescription && entry.spatialDescription !== entry.description ? <p>空间：{entry.spatialDescription}</p> : null}
             {entry.parentLocationId && assets.locations.some((place) => place.id === entry.parentLocationId) ? <p>所属：{assets.locations.find((place) => place.id === entry.parentLocationId)!.name}</p> : null}
             {entry.features?.map((feature, index) => <p key={`feature-${index}`}>{feature.name}：{feature.state}</p>)}

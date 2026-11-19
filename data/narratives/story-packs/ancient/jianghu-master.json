@@ -1,60 +1,31 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "ancient.jianghu-master",
-  "revision": "2.0.0",
+  "revision": "3.0.0",
   "eventFlowId": "ancient.jianghu-master",
   "worldId": "ancient",
   "name": "江湖宗师",
-  "tagline": "以技艺、师承和恩仇行走秩序边缘，决定力量最终归于何处。",
-  "summary": "从街头、山林、武馆、镖局或戏班获得技艺和师承，在恩仇与组织纷争中建立声望，最终面对开宗、招安、辅佐或归隐。",
-  "routePromise": "人物将在正式秩序之外以技艺、承诺和关系建立自己的位置，并回答个人力量如何面对更大的世道。",
-  "protagonistTrajectory": "从初入江湖的学艺者，成长为以武艺、承诺和门人影响武林秩序的一代宗师。",
-  "coreOpposition": "个人恩义与帮派、官府及武林规则之间不断升级的冲突。",
-  "stakesProgression": "从师承与个人生死，扩大到同道、门派和一方江湖的存亡与风气。",
-  "endingQuestion": "人物登临武道高处后，会把力量变成威名、传承还是守护世道的责任？",
-  "centralConflict": "旧有江湖秩序因门派争端、宿怨与强权介入逐渐失效，技艺与承诺都被迫接受公开挑战，人物必须决定自己建立何种新规矩。",
-  "entryLens": "依据人设适配镖师、猎户、戏班、武馆、寺观、流民、官宦子弟离家或其他江湖入口。",
-  "originSeeds": [
-    "人物较早接触一门可以安身或伤人的技艺",
-    "师承、恩情、仇怨或无籍身份影响了最初归属"
-  ],
-  "stakeAxes": [
-    "技艺",
-    "名望",
-    "师门",
-    "帮派关系",
-    "官府态度",
-    "恩仇与旧伤"
-  ],
-  "focusForceIds": [
-    "ancient.jianghu",
-    "ancient.outlands",
-    "ancient.local",
-    "ancient.markets",
-    "ancient.faith"
+  "tagline": "从一门武艺走入江湖，让交往、胜负与传承写成自己的一生。",
+  "summary": "从青岚剑派、临川武馆或长风镖局学艺，在跨门派行动中成长、结交与树敌，面对鸣岳的扩张，选择争取武林领导权、授艺或退居。",
+  "centralConflict": "主角在实际行动中成长，鸣岳则争取控制各家与武林会；争盟主、守成本门或退居具有不同的人生后续。",
+  "entryLens": "依据玩家人设组织出生家庭与地方生活，停在出生时；师承由后续直接选择确定，不提前写成已经拜师。",
+  "worldCardRefs": [
+    "ancient.domain.jianghu.mastery_rules",
+    "ancient.domain.jianghu.schools",
+    "ancient.domain.jianghu.powers",
+    "ancient.domain.jianghu.zhaochuan_legacy"
   ],
   "acts": [
     {
       "id": "ancient.jianghu-master.apprenticeship",
       "label": "问艺",
-      "objective": "取得真正可以立身的技艺、师承与第一段江湖关系。",
-      "payoffMeaning": "人物拥有独立行走江湖的能力和名号。",
+      "objective": "选择实际师承，在学艺、生活与完整行动中取得能够独立立身的武艺。",
+      "payoffMeaning": "所选师承的学习和首次完整行动已经落定，师父已按实际所学完成出师处理。独立闯荡属于第二幕；一流不是出师的必要条件。",
       "worldCardRefs": [
-        "ancient.snapshot.nine_regions",
-        "ancient.snapshot.local_society",
         "ancient.domain.jianghu.mastery_rules",
-        "ancient.domain.jianghu.challenge_duel",
-        "ancient.domain.jianghu.escort_rescue"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "地方镖头收徒苛刻，劫道者抢走师门委托物",
-          "crisis": "一次送药或护送被截，初学者面对真实危险",
-          "entry": "师友或家庭手艺引入一门可实践的技艺，先承担力所能及的小任务",
-          "allies": "师兄教基本招式，同行了解路况，帮忙有代价",
-          "escalation": "委托期限逼近，敌人追索，主角必须以已学方法行动",
-          "stakes": "救人、交付或承认失败决定入门资格、器物与师友信任"
-        }
+        "ancient.domain.jianghu.schools",
+        "ancient.domain.jianghu.powers",
+        "ancient.domain.jianghu.zhaochuan_legacy"
       ],
       "entryRequirements": {
         "physique": 9,
@@ -64,24 +35,13 @@
     {
       "id": "ancient.jianghu-master.reputation",
       "label": "扬名",
-      "objective": "在帮派、官府、商路和民间势力之间形成自己的声望与立场。",
-      "payoffMeaning": "人物成为能够影响江湖格局的一方人物。",
+      "objective": "经历独立行动与跨门派交往，处理鸣岳对自己师门的这次侵扰，并选定成年后的道路。",
+      "payoffMeaning": "本幕完成于师门侵扰结算后的人生道路抉择落定。主角已选择争取武林领导、回门授艺或退居，即可进入第三幕展开所选人生；宗师评授、联合争位以及授艺和退居生活均属第三幕。",
       "worldCardRefs": [
-        "ancient.snapshot.local_society",
-        "ancient.snapshot.popular_faith",
-        "ancient.domain.jianghu.challenge_duel",
-        "ancient.domain.jianghu.escort_rescue",
-        "ancient.domain.jianghu.revenge_treasure"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "敌对门派争夺行会保护权，地方官借机拘人",
-          "crisis": "商旅被扣、人质待救，师门名声牵连平民",
-          "entry": "凭实际技艺与旧交接受一桩跨地委托",
-          "allies": "同道各有身手与门路，要以分工取得协力",
-          "escalation": "对手公开挑战又暗中逼供，单打独斗无法同时救人保物",
-          "stakes": "行动使人物获得同道、名望或传授资格；失败会伤残、失信或失去庇护"
-        }
+        "ancient.domain.jianghu.mastery_rules",
+        "ancient.domain.jianghu.schools",
+        "ancient.domain.jianghu.powers",
+        "ancient.domain.jianghu.zhaochuan_legacy"
       ],
       "entryRequirements": {
         "physique": 16,
@@ -90,50 +50,33 @@
     },
     {
       "id": "ancient.jianghu-master.legacy",
-      "label": "立宗",
-      "objective": "决定接受招安、开宗立派、辅佐一方、远走或归隐。",
-      "payoffMeaning": "人物的技艺传承、组织归属和江湖评价得到收束。",
+      "label": "立世",
+      "objective": "沿已经选择的道路争取武林领导、授艺或退居，并实际经历成果、关系与代际的延续。",
+      "payoffMeaning": "所选道路已有实际结果与后半生：领导者行使共同职权并交接，授艺者留下能独立授艺的后来者，退居者经历安顿、生活变化与晚年；实际败亡可以提前结束。",
       "worldCardRefs": [
-        "ancient.snapshot.popular_faith",
-        "ancient.snapshot.nine_regions",
-        "ancient.domain.jianghu.revenge_treasure",
-        "ancient.domain.jianghu.sect_legacy",
-        "ancient.domain.jianghu.mastery_rules"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "大派与官府欲收编地方传承，叛徒出卖山门",
-          "crisis": "门下与百姓被迫选边，旧武学可能被用来镇压",
-          "entry": "以实际弟子、盟友和技艺维护传承，不凭名号自动立宗",
-          "allies": "旧友、弟子和受助者各自回应往日关系",
-          "escalation": "山门受围、盟友退缩，传承存亡取决于实际行动",
-          "stakes": "保住传授与生计、远迁或解散均须落地；胜利会留下门规与责任，失败可能断脉失人"
-        }
+        "ancient.domain.jianghu.mastery_rules",
+        "ancient.domain.jianghu.schools",
+        "ancient.domain.jianghu.powers",
+        "ancient.domain.jianghu.zhaochuan_legacy"
       ],
       "entryRequirements": {
         "physique": 24,
         "intelligence": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "普通受伤、一次落败、不争盟主或未取得遗学不自动判负。预设仍有合法后续时，正常授艺和退居要经历安顿、后半生与交接，不能在作出道路选择后立即总结一生。已实际死亡或核心事业、技艺与关系败亡且道路终结时允许提前坏结局，不以未来也许翻盘强行续命。隐线只带来实际属性优势，不决定等级。",
+        "good": [
+          "凭宗师武艺与实际交往取得盟主职权，执行共同事务并使成果与交接成立；不能只凭赢一次比武或得到名号替代后半生"
+        ],
+        "normal": [
+          "实际授艺、守成本门或退居生活得到展开，留下技艺、重要关系或可延续的日常",
+          "争盟主失败后保住实际所学与幸存关系，转入成立的授艺或个人生活"
+        ],
+        "bad": [
+          "实际死于行动、仇杀或重大失败",
+          "核心事业与传承实际败亡，重要力量、关系与自主道路已经终结；不把一时受挫或没有盟主地位当成这类结果"
+        ]
       }
     }
-  ],
-  "endingDirections": {
-    "closureBoundary": "一次落败、受伤或离山不等于江湖道路结束；仇杀覆灭或武功、门人与旧友的实际丧失已经终结这条道路时可提前坏结局。主动远离争端但保住技艺与关系属于普通结局。",
-    "good": [
-      "成为一代宗师并留下可信传承",
-      "以招安、辅佐、守护或自立方式让力量获得归处"
-    ],
-    "normal": [
-      "保住技艺、重要关系或一方名声，但选择远离巅峰与纷争"
-    ],
-    "bad": [
-      "死于仇杀、围剿或组织内斗",
-      "失去武功、门人和旧友，只留下破碎声名"
-    ]
-  },
-  "worldCardRefs": [
-    "ancient.domain.jianghu.mastery_rules",
-    "ancient.snapshot.nine_regions",
-    "ancient.snapshot.local_society",
-    "ancient.snapshot.popular_faith"
   ]
 }

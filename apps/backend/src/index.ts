@@ -53,7 +53,7 @@ import {
 } from "./ai.js";
 import { generateNarrativeTurn } from "./narrative-provider.js";
 import { commitNarrativeEpisode, runNarrativeTurnTransaction } from "./narrative/commit.js";
-import { narrativeTurnCapabilities, narrativeTurnKindsForReadiness, recentCommittedNarrativeChanges, type NarrativeTurnEnvelope } from "./narrative/turn.js";
+import { narrativeTurnCapabilities, narrativeTurnKindsForReadiness, type NarrativeTurnEnvelope } from "./narrative/turn.js";
 import { commitNarrativeAgentTurn, runNarrativeAgentDecision, finishNarrativeAgentDecision, runNarrativeAgentEnding, runNarrativeAgentTurn, synchronizeNarrativeAgentScene, synchronizeNarrativeAssetBatch } from "./narrative/runtime.js";
 import { ensureCurrentEventFlow, finishPendingNarrativeActEvent } from "./narrative/finalization.js";
 import { prepareChoiceCheck, rollChoice, selectDirectChoice } from "./choice-check.js";
@@ -115,7 +115,7 @@ import {
   resolveSurvivalCrisis,
   resolveTurnRecordChoice,
   settleChoiceResultRecord,
-  refreshLatestChoiceAssetSnapshot,
+  refreshLatestNarrativeAssetSnapshot,
   settleNarrativeBackgroundOutcomes,
   selectDirectedCandidateForIntent,
   ensureVisibleTurnRecords,
@@ -189,8 +189,7 @@ async function scheduleActPreparationForRun(run: InternalRunState, world: WorldC
       const input: NarrativeTurnEnvelope = {
         callId: `act:${snapshot.runId}:${actId}`, source: "scene", worldId: snapshot.worldId,
         currentAge: snapshot.age, backgroundAgeRange: { fromAge: snapshot.age + 1, toAge: snapshot.age + 1 },
-        act, capabilities: [], storyPatterns: [], socialForces: [], focusReferences: [],
-        statTiers: resolveNarrativeStatTiers(snapshot.stats, snapshot.narrative.statTierConfig), clock: { ...snapshot.narrative.sceneClock }
+        act, capabilities: [], clock: { ...snapshot.narrative.sceneClock }
       };
       return generateNarrativeActWorldCard(snapshot, world, input, { providerConfig, apiKey, promptPack,
         usageScope: { sessionId, runId: snapshot.runId, worldId: snapshot.worldId },
@@ -1046,6 +1045,7 @@ async function generateApprovedDirectedEnding(
   callId = `turn:${run.runId}:${randomUUID()}`
 ): Promise<void> {
   if (!run.ended || run.story.closureState !== "finished") return;
+  if (run.narrative.episodes.some(entry => entry.turnKind === "ending")) return;
 
   run.aiConversation = run.aiConversation ?? {};
   const endingCtx: NarrativeCallContext = {
@@ -1228,7 +1228,6 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
   if (!runtime || !act) throw new Error("dynamic_world_act_unavailable");
   const actPrompt = act.prompt;
   const factId = act.factId ?? act.introduceFactIds?.[0];
-  const factLabel = factId ? narrativeWorld.mainlineFacts?.find((fact) => fact.id === factId)?.label : undefined;
   const narrativeSource = {
     worldId: run.worldId,
     age: run.age,
@@ -1275,11 +1274,6 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
   narrativeCtx.narrativePlan = buildNarrativePromptPlan(run, narrativeWorld, null, "planning", {
     backgroundAllowed: allowedTurnKinds.includes("background")
   });
-  const storyPatterns = (narrativeWorld.storyPatterns ?? []).map((pattern) => ({
-    id: pattern.id,
-    label: pattern.label,
-    summary: pattern.summary
-  }));
   const socialForces = (narrativeWorld.socialForces ?? []).map((force) => ({
     id: force.id,
     label: force.label,
@@ -1287,20 +1281,6 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     methods: force.methods,
     tensions: force.tensions
   }));
-  const planningRecall = narrativeCtx.narrativePlan!.recall!;
-  const focusReferences: NarrativeTurnEnvelope["focusReferences"] = [
-    ...planningRecall.facts.map((fact) => ({ id: fact.id, kind: "fact" as const, label: fact.label })),
-    ...narrativeCharacterDirectory(run.narrative).map((entry) => ({ id: entry.id, kind: "character" as const,
-      label: `${entry.name}（${entry.role ?? "身份待整理"}，${socialForces.find((force) => force.id === entry.factionId)?.label ?? "无阵营"}）${entry.status !== "active" ? `；${entry.status === "gone" ? "已离场" : "交往告一段落"}` : ""}` })),
-    ...narrativeLocationDirectory(run.narrative.assets, { characters: run.narrative.dynamicCharacters, factions: socialForces }).map((entry) => ({ id: entry.id, kind: "location" as const, label: entry.label })),
-    ...narrativeAbilityDirectory(run.narrative.assets).map((entry) => ({ id: entry.id, kind: "ability" as const, label: entry.label })),
-    ...(narrativeCtx.narrativePlan!.activeWorldCardSources ?? []).filter((entry) => entry.contextRole === "knowledge").map((entry) => ({
-      id: entry.id,
-      kind: "world_card" as const,
-      label: entry.title?.trim() || entry.id
-    }))
-  ].filter((entry, index, all) => all.findIndex((candidate) => candidate.id === entry.id) === index);
-  const growthFocus = runtime.growthFocusOptions?.find((focus) => focus.id === runtime.growthFocusId);
   const envelope: NarrativeTurnEnvelope = {
     callId,
     source: allowedTurnKinds.length === 1 && allowedTurnKinds[0] === "background" ? "background" : "scene",
@@ -1310,19 +1290,12 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     act: { id: act.id, label: act.label, prompt: actPrompt, objective: act.objective, closureMeaning: act.closureMeaning },
     actOutline: runtime.outline,
     capabilities,
-    storyPatterns,
-    socialForces,
-    focusReferences,
-    currentLocationId: run.narrative.assets?.currentLocationId,
-    statTiers: resolveNarrativeStatTiers(run.stats, run.narrative.statTierConfig),
-    recentChanges: recentCommittedNarrativeChanges(run.narrative, 3, run.turnRecords),
-    growthFocus,
     preparation: !runtime.outline ? { mode: "transition", deficits: [] } : runtime.admittedAtAge === undefined
       ? { mode: "prepare", deficits: narrativeActDeficits(narrativeSource, narrativeWorld).map((entry) => ({ ...entry, label: statNames[entry.stat] })) }
-      : groupPreparation ? { mode: "flow_prepare", context: groupPreparation.context,
+      : groupPreparation ? { mode: "flow_prepare",
         deficits: groupPreparation.deficits.map((entry) => ({ ...entry, label: statNames[entry.stat] })) }
-      : lifeInterval ? { mode: "life_interval", context: lifeInterval.context,
-        lifeRange: run.storyPackSnapshot?.eventFlow?.protocolVersion === 2
+      : lifeInterval ? { mode: "life_interval", lifePurpose: lifeInterval.purpose,
+        lifeRange: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2
           ? { fromAge: lifeInterval.fromAge, throughAge: lifeInterval.throughAge } : undefined, deficits: [] } : undefined,
     clock: { ...run.narrative.sceneClock }
   };
@@ -1334,22 +1307,14 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     envelope,
     onProgress: options.onProgress,
     buildRenderInput: (turnPlan, promptPlan) => ({
-      act: { id: act.id, label: act.label, prompt: actPrompt, factLabel },
+      act: { id: act.id },
       presentation: turnPlan.presentation,
       allowedTurnKinds: [turnPlan.turnKind],
-      storyPatterns,
       socialForces,
       knownCharacters: narrativeCharacterDirectory(run.narrative),
-      knownFactIds: promptPlan.recall!.facts.map((entry) => entry.id),
       attributePolicy: turnPlan.turnKind === "scene" ? dynamicSceneAttributePolicy() : undefined,
       backgroundAttributePolicy,
-      growthFocus,
       preparation: envelope.preparation,
-      statTiers: envelope.statTiers,
-      recentChanges: envelope.recentChanges,
-      lifeStage: earlyLife && Number.isInteger(earlyLifeMaxAge)
-        ? { label: "早年依赖期", maxAge: earlyLifeMaxAge as number }
-        : undefined
     })
   });
   let turnPlan = agentTurn.plan;
@@ -1493,6 +1458,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     run.pendingDynamicScene.locationIds = sceneLocationIds;
     run.pendingDynamicScene.abilityIds = sceneAbilityIds;
     run.pendingDynamicScene.worldCardIds = agentTurn.worldCardIds;
+    run.pendingDynamicScene.eventWorldCards = agentTurn.eventWorldCards.map(card => ({ ...card }));
   }
   recordDirectedStoryTurnOutcome(narrativeCtx, run, {
     kind: scene.createsDecision ? "milestone" : "normal",
@@ -1832,7 +1798,7 @@ async function runStepFlowUnlocked(
     const publishedWorld = await loadNarrativeWorldDefinition(run.worldId);
     const publishedPack = publishedWorld && run.storyPackSnapshot
       ? await loadNarrativeStoryPack(publishedWorld, run.storyPackSnapshot.id) : undefined;
-    if (!publishedPack || !canAdvanceEventFlowVersion(run.narrative.version, publishedPack.eventFlow) ||
+    if (!publishedPack || run.storyPackSnapshot?.version !== 2 || !canAdvanceEventFlowVersion(run.narrative.version, publishedPack.eventFlow) ||
         eventFlowRuntimeVersion(run.storyPackSnapshot?.eventFlow) !== run.narrative.version) throw new Error("run_version_read_only");
   }
   const env = await getGameEnv(sessionId);
@@ -1863,11 +1829,16 @@ async function runStepFlowUnlocked(
   const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, run.storyPackSnapshot);
   const tuning = resolveGameplayTuning(content);
   const allocation = toStartAllocationConfig(tuning);
+  const world = resolveWorld(content.worlds, run.worldId);
   if (run.ended && run.narrativeReservoir.queued.length === 0) {
+    if (run.narrative.confirmedEnding) {
+      await generateApprovedDirectedEnding(run, world, { providerConfig: resolveProviderConfig(env, runtime.cloud), apiKey: resolveApiKey(env), promptPack: content.promptPack,
+        usageScope: { sessionId, runId: run.runId, worldId: run.worldId } }, narrativeWorld);
+      await saveRun(run, sessionId);
+    }
     markRunPhase(run, "ended");
     return { updatedRun: run, timelineChunk: [], rawChunkCount: 0, fromAge: run.age, toAge: run.age, tuning: allocation, action };
   }
-  const world = resolveWorld(content.worlds, run.worldId);
   const difficulty = resolveDifficulty(content.difficulties, run.difficultyId);
   const milestoneEventPool = flattenMilestoneEventPool(factionEvents);
   run.narrative = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
@@ -1985,7 +1956,10 @@ async function runStepFlowUnlocked(
     if (!resolution.recovered) {
       run.pendingActFinalization = undefined;
       await saveRun(structuredClone(run), sessionId);
-      try {
+      if (run.narrative.confirmedEnding) {
+        await generateApprovedDirectedEnding(run, world, { providerConfig, apiKey, promptPack: content.promptPack,
+          usageScope: { sessionId, runId: run.runId, worldId: run.worldId } }, narrativeWorld);
+      } else try {
         const endingCtx: NarrativeCallContext = {
           providerConfig,
           apiKey,
@@ -2317,7 +2291,7 @@ async function runStepFlowUnlocked(
     await finishPendingNarrativeActEvent(run, world, narrativeWorld, maintenanceContext,
       () => saveRun(structuredClone(run), sessionId));
   }
-  refreshLatestChoiceAssetSnapshot(run, committedEpisodeId);
+  refreshLatestNarrativeAssetSnapshot(run, committedEpisodeId);
   const timelineChunk: PublicTimelineEntry[] = [];
   const turnRecords: TurnRecord[] = [];
   if (settledChoiceRecord) turnRecords.push(settledChoiceRecord);

@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "fantasy.uncanny-survivor",
   "revision": "1.3.0",
   "worldId": "fantasy",
   "name": "禁区行者",
   "tagline": "辨认诡异的规律，在污染与未知中带回活人的答案。",
   "summary": "以诡异生态、禁区探索和规律发现为主线；危险不是等待击杀的怪物，人物需要观察、试验、付出代价并决定知识如何使用。",
-  "routePromise": "人物将因一次异象或失踪事件接触禁区规律，逐渐成为能够进入未知并带人归来的行者，最终面对一片足以改变世界秩序的诡异源头。",
-  "protagonistTrajectory": "从偶然撞见异象的幸存者，成长为能识别规则、组织探索并直面诡异源头的禁区行者。",
-  "coreOpposition": "不可理解却有规律的诡异生态、利用禁区的势力与知识扩散造成的污染。",
-  "stakesProgression": "从个人生还与一名失踪者，扩大到探索队和聚落安危，最终影响现实世界与未知的边界。",
-  "endingQuestion": "人物理解未知之后，会封闭它、利用它，还是接受人类必须与它共同生活？",
   "centralConflict": "一处会吞噬记忆、生命或现实规则的异常区域正在扩张，失踪与异变逐步波及聚落和势力边界，人物必须理解其规律并决定封锁、利用还是深入源头。",
   "entryLens": "依据人设适配灾民、采药人、调查者、宗门弟子、异族向导、受污染者、被古老存在寄生或主动追寻失落之地等入口。",
-  "originSeeds": [
-    "一场异象在人物生活中留下可重复观察的痕迹",
-    "某位亲近之人、聚落或身体变化与未知区域产生关联"
-  ],
-  "stakeAxes": [
-    "禁忌规律",
-    "污染程度",
-    "同伴安全",
-    "探索知识",
-    "资源与利益",
-    "未知存在的意图"
-  ],
   "focusForceIds": [
     "fantasy.uncanny",
     "fantasy.wanderers",
@@ -45,16 +28,6 @@
         "fantasy.domain.uncanny.expedition",
         "fantasy.domain.uncanny.knowledge_cost"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "失踪者化作借声诱人的诡影，镇守隐瞒夜禁由来",
-          "crisis": "家人或邻里被困重复出现的渡口",
-          "entry": "日常关系使主角进入异常，须靠可验证线索发现禁忌",
-          "allies": "幸存船夫知道时辰，伙伴能交叉验证声音",
-          "escalation": "试错代价增加，诡影开始模仿熟人",
-          "stakes": "脱困取得真实规则与可用信物；失败丢失记忆、同伴或安全居所"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 9,
         "physique": 8
@@ -71,16 +44,6 @@
         "fantasy.domain.uncanny.expedition",
         "fantasy.domain.uncanny.seal_purify",
         "fantasy.domain.cultivation.spell_combat"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "寻宝队与地方修士争夺封印物，诡物随搬运扩散",
-          "crisis": "调查队深入旧城后无法原路返回",
-          "entry": "凭已掌握规则和线索加入探源行动",
-          "allies": "阵师、幸存者与异族各理解一部分规则",
-          "escalation": "错误解封使安全区缩小，队员互相怀疑",
-          "stakes": "找到源头路径、救出人质或封住扩散；所得伴随诅咒、失踪与信任代价"
-        }
       ],
       "entryRequirements": {
         "intelligence": 16,
@@ -99,36 +62,26 @@
         "fantasy.domain.uncanny.knowledge_cost",
         "fantasy.domain.destiny.world_change"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "封印看守以活人续命，诡异源头利用救世承诺诱惑主角",
-          "crisis": "封印将崩，旧办法必然牺牲一地居民",
-          "entry": "以实际掌握规则、同伴与代价面对源头",
-          "allies": "受害者后人与昔日对手提供互斥方案的必要条件",
-          "escalation": "灾变扩散、旧契约追偿，最终行动有不可撤回成本",
-          "stakes": "封印、迁离、替代契约或失败都须交代受害者与后续规则，不以发现秘密当结束"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次探查失败、污染或牺牲不等于全局失控；诡异已扩散成灾、人物已被吞没或同伴故乡已被换取虚假掌控时可提前坏结局。主要危险受控但留有污染属于普通结局。",
+        "good": [
+          "建立可靠的禁区认知与防护方式并保全重要同伴",
+          "理解未知而不被其吞没，让成果能够被后来者验证"
+        ],
+        "normal": [
+          "封住或控制主要危险，但污染、秘密或牺牲仍长期存在"
+        ],
+        "bad": [
+          "因误判规律或争夺成果使诡异扩散",
+          "人物成为禁区的一部分，或以同伴和故乡换取虚假的掌控"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次探查失败、污染或牺牲不等于全局失控；诡异已扩散成灾、人物已被吞没或同伴故乡已被换取虚假掌控时可提前坏结局。主要危险受控但留有污染属于普通结局。",
-    "good": [
-      "建立可靠的禁区认知与防护方式并保全重要同伴",
-      "理解未知而不被其吞没，让成果能够被后来者验证"
-    ],
-    "normal": [
-      "封住或控制主要危险，但污染、秘密或牺牲仍长期存在"
-    ],
-    "bad": [
-      "因误判规律或争夺成果使诡异扩散",
-      "人物成为禁区的一部分，或以同伴和故乡换取虚假的掌控"
-    ]
-  },
   "worldCardRefs": [
     "fantasy.snapshot.two_layers",
     "fantasy.snapshot.three_rifts",

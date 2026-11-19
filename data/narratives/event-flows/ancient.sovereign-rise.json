@@ -1,6 +1,6 @@
 {
   "id": "ancient.sovereign-rise",
-  "revision": "4.0.2",
+  "revision": "6.0.0",
   "protocolVersion": 2,
   "originRoles": [
     "home",
@@ -13,7 +13,7 @@
     {
       "id": "home",
       "kind": "location",
-      "identity": "西洲边地的县城、渡口、矿村与乡里"
+      "identity": "主角出生的西洲乡里，承接身世中的家庭与生计"
     },
     {
       "id": "county",
@@ -28,7 +28,7 @@
     {
       "id": "pass",
       "kind": "location",
-      "identity": "连接西洲与京畿的关隘、渡口与粮道"
+      "identity": "关道军阀控制的关隘，连接西洲各县与东面的京畿军路"
     },
     {
       "id": "capital",
@@ -38,7 +38,7 @@
     {
       "id": "camp",
       "kind": "location",
-      "identity": "义军营寨、据点与屯粮处"
+      "identity": "收纳流民与新兵的武装营地"
     },
     {
       "id": "road",
@@ -73,7 +73,7 @@
     {
       "id": "follower",
       "kind": "character",
-      "identity": "最早跟随主角的乡勇、部曲与亲兵"
+      "identity": "与主角相识的西洲乡里伙伴"
     },
     {
       "id": "artisan",
@@ -93,12 +93,12 @@
     {
       "id": "rebelAlly",
       "kind": "character",
-      "identity": "守纪而需要合作的义军首领；与主角的关系依实际投军和结盟经历"
+      "identity": "收纳流民、维持营纪的义军首领，拥有自己的部众"
     },
     {
       "id": "rebelRival",
       "kind": "character",
-      "identity": "西洲争夺中的强势义军首领或军阀，依实际经历保留其依附、合作与敌对关系"
+      "identity": "军资充裕、严控部众调度的武装首领"
     },
     {
       "id": "courtier",
@@ -118,7 +118,7 @@
     {
       "id": "general",
       "kind": "character",
-      "identity": "兵部尚书陆秉或握兵的军镇将领"
+      "identity": "旧朝军镇主将，率其直属部众保有京外军路和主营"
     },
     {
       "id": "mobilization",
@@ -166,9 +166,19 @@
       "identity": "家中留下的旧木牌或亲人信物"
     },
     {
-      "id": "contender",
+      "id": "base",
+      "kind": "location",
+      "identity": "位于西洲乡里通向关道渡路的河岸旧寨"
+    },
+    {
+      "id": "neighbor",
+      "kind": "location",
+      "identity": "西洲关道侧翼的邻城，有本地守卫与居民，与主角的县城分别存在"
+    },
+    {
+      "id": "scholar",
       "kind": "character",
-      "identity": "京外争逐天下的主要起兵者，统合与主角竞争的活跃力量；承接已有盟敌及其真实继任关系"
+      "identity": "新一代读书人"
     }
   ],
   "items": [
@@ -180,7 +190,7 @@
     {
       "id": "imperial-edict",
       "roleId": "edict",
-      "description": "记录已实际交付的任职与差遣，不交付未取得的地盘。"
+      "description": "记载任职、差遣及其权限的朝廷任命文书。"
     },
     {
       "id": "command-tally",
@@ -190,12 +200,12 @@
     {
       "id": "throne-seal",
       "roleId": "throneSeal",
-      "description": "新朝建立后使用的帝印，不代表各地已经归属。"
+      "description": "新朝颁行政令时使用的帝印。"
     },
     {
       "id": "token",
       "roleId": "token",
-      "description": "家中留下的信物，保留亲人联系，不承担证明资格的任务。"
+      "description": "家中留下的信物，承载亲人的联系。"
     }
   ],
   "groups": [
@@ -206,152 +216,212 @@
       ],
       "narrativeRole": "家境开局",
       "label": "家变与流亡",
-      "entry": "开局身世已经确定西洲家庭的生计与条件，尚未投军。承接同一家庭，从童年写到家变与流亡。",
+      "entry": "主角在西洲家庭中长大，地方征逼抵达这户人家，尚未离乡投军。",
       "routing": "planned",
       "assetRoles": [
         "home",
         "father",
         "mother",
         "elder",
-        "mentor",
         "magistrate"
       ],
       "events": [
         {
-          "id": "ruin-home",
-          "kind": "life",
-          "entry": "你家的来处已经写在身世里。",
-          "situation": "你在{{home}}长大，{{father}}与{{mother}}维持身世里已经成立的生计，{{elder}}照应乡邻。你逐渐能帮家里做事，也有自己的伙伴和好恶。",
+          "id": "ruin-tax",
+          "kind": "scene",
+          "entry": "主角仍与家人在故居生活，县署派来的武装已经抵达乡里。",
+          "situation": "{{magistrate}}下令由地方武装接管这户人家赖以谋生的田产与生业。",
+          "actions": "差役与地方武装来到{{home}}夺产。主角和家人设法护住生计与亲人：向亲邻求援、与来人争执周旋；冲突围绕家中实际赖以谋生的田地、铺面或生业展开。",
           "outcome": {
-            "result": "你已经熟悉家乡的人与生活，能承担一些家事；家人的关系与生活根基在这些年间形成。",
+            "result": "家业被夺，家人失去原有生计和地方庇护，被迫离开故居。",
             "nextEventIds": [
-              "ruin-tax"
+              "ruin-flight"
             ]
           },
           "lifeBefore": {
             "minYears": 6,
             "maxYears": 8,
-            "context": "在{{home}}度过童年。承接身世中父母的真实生计，写家人相处、乡邻与同龄伙伴、学会做事的经历；家变尚未发生。"
-          }
-        },
-        {
-          "id": "ruin-tax",
-          "kind": "scene",
-          "entry": "清丈、征逼或旧党牵连已经压到原家庭，地方武装来接管家业。",
-          "situation": "{{magistrate}}派人夺取家中实际赖以谋生的田地、铺面或依靠。亲人按已经成立的身份抵抗、求助或护送家人，冲突使这户人家失去原来的生活。",
-          "outcome": {
-            "result": "家业被夺，亲人遭拘捕、伤亡或失去庇护，具体损失依这次冲突落定；尚在的人离开原来的住处。",
-            "nextEventIds": [
-              "ruin-flight"
-            ]
+            "purpose": "daily"
           }
         },
         {
           "id": "ruin-flight",
           "kind": "life",
-          "entry": "家已经破了，{{home}}不能再留。",
-          "situation": "你与尚在的亲人和乡邻沿西洲道路流亡，遇见逃难者与招收人手的武装。{{elder}}联系旧人寻找落脚处；每个人带着家变中实际留下的伤痛与责任。",
+          "entry": "家变已经发生，幸存的亲人与乡邻离开故居，尚未投靠武装。",
+          "situation": "",
+          "actions": "主角随亲友沿西洲道路逃难，照应伤弱者，与同路乡邻分担食宿和护送。同行者利用仍有联系的人家寻找歇脚处，沿路走向招收流民的营地。",
           "outcome": {
-            "result": "你与尚在的家人、乡邻离开故居，在西洲边地暂时落脚；附近几支人马正在收留流民，你还没有选择依附对象。",
+            "result": "同行者抵达武装收容流民的地方。",
             "endsFlow": true,
             "nextFlowIds": [
-              "join-rebels"
+              "join-disciplined",
+              "join-provisioned",
+              "join-stragglers"
             ]
           }
         }
       ]
     },
     {
-      "id": "join-rebels",
+      "id": "join-disciplined",
       "actIds": [
         "ancient.sovereign-rise.foundation"
       ],
-      "narrativeRole": "投义军",
-      "label": "先投义军",
-      "entry": "家已破/失势流亡，西洲边地附近有义军、溃兵、流民；主角决定先投哪一支义军。",
+      "narrativeRole": "跟军成长的等价经历",
+      "label": "守纪义军护迁",
+      "entry": "流亡者尚未依附其他武装，守纪义军在附近接纳流民与家属。",
       "routing": "planned",
-      "assetRoles": [
-        "home",
-        "road",
-        "rebelAlly",
-        "rebelRival",
-        "follower",
-        "mentor"
-      ],
       "events": [
         {
-          "id": "join-arrives",
-          "kind": "scene",
-          "entry": "你带着剩下的人走到{{road}}，前面有几支义军在招人。",
-          "situation": "{{rebelAlly}}的义军守着一座小寨，纪律较严但粮少；{{rebelRival}}的人多、粮多，却明说要“先抢够再讲规矩”；还有一支溃兵只想裹人。{{mentor}}说投谁都要先看粮和刀。",
+          "id": "disciplined-camp",
+          "kind": "life",
+          "entry": "主角与同行者来到守纪义军的收容处。",
+          "situation": "",
+          "actions": "主角与同行者到{{camp}}投军，听候{{rebelAlly}}与营官安排；主角与{{follower}}跟随{{mentor}}锻炼，期间与营中人分担土地劳作。",
           "outcome": {
-            "result": "你摸清了三支人马的路数：{{rebelAlly}}能立规矩，{{rebelRival}}能打但会抢，溃兵不可靠；你必须选一个先活下去。",
+            "result": "主角加入守纪义军，掌握基本军事能力，与首领、教头和同伍建立实际交往；同行亲属在营中安顿下来。",
             "nextEventIds": [
-              "join-choice"
+              "disciplined-passage"
             ]
           }
         },
         {
-          "id": "join-choice",
-          "kind": "decision",
-          "entry": "三支人马已经明确提出收留条件。",
-          "situation": "{{rebelAlly}}愿收留乡邻但缺粮；{{rebelRival}}以粮械换服从；溃兵愿让你随行，却靠劫掠过活。",
-          "question": "选择依附哪支人马？",
-          "stakes": "你选择的是眼下的庇护与所承担的关系，不是替这支人马保证未来胜利。",
-          "options": [
-            {
-              "id": "disciplined",
-              "label": "投守规矩的义军",
-              "action": "接受{{rebelAlly}}的收留，与原来带来的人共同服役。",
-              "outcome": {
-                "result": "你加入{{rebelAlly}}，乡邻得以一起安顿；要共担守寨与缺粮，仍保留原有的同伴关系。",
-                "nextEventIds": [
-                  "join-life"
-                ]
-              }
-            },
-            {
-              "id": "provisioned",
-              "label": "投粮械充足的义军",
-              "action": "接受{{rebelRival}}的供给与调遣。",
-              "outcome": {
-                "result": "你加入{{rebelRival}}，家人和旧人暂得供给；带来的人接受其指挥，你从属这位首领。",
-                "nextEventIds": [
-                  "join-life"
-                ]
-              }
-            },
-            {
-              "id": "stragglers",
-              "label": "随溃兵求生",
-              "action": "带旧人随溃兵行走，以劳役与护送换口粮。",
-              "outcome": {
-                "result": "你随溃兵求生，没有固定驻地与可靠军纪；旧人彼此照应，也被卷入这支队伍与乡民的冲突。",
-                "nextEventIds": [
-                  "join-life"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "join-life",
-          "kind": "life",
-          "entry": "你已经进了义军。",
-          "situation": "在实际选择的队伍里经历服役与战事。庇护者按先前接受的条件使用你，旧人也有自己的得失；{{mentor}}教你行伍，{{follower}}开始承担同伴职责。",
+          "id": "disciplined-passage",
+          "kind": "scene",
+          "entry": "主角已有随军经验，官军逼近义军庇护的村落。",
+          "situation": "官军将抵达村落，居民需要越过山口转往义军后方。",
+          "actions": "主角跟队护送居民过山。前队在山口阻击追军，{{mentor}}照应后队，主角与{{follower}}接应落后的居民，在沟道与追军之间掩护行进的队伍。",
           "outcome": {
-            "result": "你已经有了实际行伍经验，旧人之间形成了协作；依附关系带来的供给、束缚与冲突都已落到生活里。",
+            "result": "护迁结束，主角被{{rebelAlly}}任命为领队，接下乡里的留守。",
             "endsFlow": true,
             "nextFlowIds": [
               "self-rise"
             ]
           },
           "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 3,
-            "context": "在已选择的队伍里生活与服役，写共同劳作、训练与同伴关系的变化；不把未选择的首领写成你的主将。"
+            "minYears": 3,
+            "maxYears": 5,
+            "purpose": "daily"
           }
         }
+      ],
+      "assetRoles": [
+        "rebelAlly",
+        "camp",
+        "mentor",
+        "follower"
+      ]
+    },
+    {
+      "id": "join-provisioned",
+      "actIds": [
+        "ancient.sovereign-rise.foundation"
+      ],
+      "narrativeRole": "跟军成长的等价经历",
+      "label": "强营护运与旧部拆调",
+      "entry": "流亡者尚未依附其他武装，供给充足的强势首领正在收纳人手。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "provisioned-camp",
+          "kind": "life",
+          "entry": "主角与同行者来到强营，尚未成为其中一支部伍。",
+          "situation": "",
+          "actions": "主角与同行者到{{camp}}投军，听候{{rebelRival}}与营官编派。主角和{{follower}}随{{mentor}}操练短兵、行军与前后队接应，共同服役，亲属随队寻找营中住处。",
+          "outcome": {
+            "result": "主角在强营中安顿并具备基本作战能力。",
+            "nextEventIds": [
+              "provisioned-convoy"
+            ]
+          }
+        },
+        {
+          "id": "provisioned-convoy",
+          "kind": "scene",
+          "entry": "主角随所属部伍护送车队，正在山道行进。",
+          "situation": "来袭者从山道后侧冲向车队，主队已经走出一段距离。",
+          "actions": "主角与伙伴守护车后，利用山道掩护车马与伤者，{{mentor}}带伤者靠向路侧。后队相互接应，与折返的主队合力迎击来袭者。",
+          "outcome": {
+            "result": "来袭者被击退，车队与同行伤者得到接应，护运完成；主角与伙伴在共同作战中形成信任。",
+            "nextEventIds": [
+              "provisioned-separation"
+            ]
+          },
+          "lifeBefore": {
+            "minYears": 3,
+            "maxYears": 5,
+            "purpose": "daily"
+          }
+        },
+        {
+          "id": "provisioned-separation",
+          "kind": "scene",
+          "entry": "护运已经结束，主角与旧人回到营中。",
+          "situation": "{{rebelRival}}下令拆调各路旧部，将亲属迁入另处营地。",
+          "actions": "营官准备将原来一同服役的人分派到远近不同的部伍，家属随令迁居。主角在换防时与伙伴、亲人告别叮嘱，与愿意同行的同伴商议离营转驻。",
+          "outcome": {
+            "result": "原来的部众与家属被分开；同伴继续追随主角。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "self-rise"
+            ]
+          }
+        }
+      ],
+      "assetRoles": [
+        "rebelRival",
+        "camp",
+        "follower",
+        "mentor"
+      ]
+    },
+    {
+      "id": "join-stragglers",
+      "actIds": [
+        "ancient.sovereign-rise.foundation"
+      ],
+      "narrativeRole": "跟军成长的等价经历",
+      "label": "溃军求生",
+      "entry": "流亡者尚未依附其他武装，与缺乏统一号令的溃兵共同落脚。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "stragglers-camp",
+          "kind": "life",
+          "entry": "主角与同行者来到溃兵营地，尚未在其中生活。",
+          "situation": "营中头目各分粮马，前队抢来的东西很少分到后面。",
+          "actions": "主角和亲友在{{camp}}找住处与食物，随{{mentor}}学习短兵、掩护和行军。主角与{{follower}}同肯协作的人照应家属，共同应付争粮争马的乱营生活。",
+          "outcome": {
+            "result": "主角有了基本战斗力，少数旧人与家属在乱营中形成彼此依赖的生活关系。",
+            "nextEventIds": [
+              "stragglers-pursuit"
+            ]
+          }
+        },
+        {
+          "id": "stragglers-pursuit",
+          "kind": "scene",
+          "entry": "主角与旧人仍在溃兵营，官军追到营外。",
+          "situation": "头目带走马匹先逃，营中各队失去号令。",
+          "actions": "主角与{{follower}}护着家属进入沟道，{{mentor}}带肯协作的兵掩护后队，众人沿山水之间的缺口与追军周旋，携带兵械和行李向河岸撤退。",
+          "outcome": {
+            "result": "主角与同行者逃到河岸，原营已经瓦解；幸存者追随主角。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "self-rise"
+            ]
+          },
+          "lifeBefore": {
+            "minYears": 3,
+            "maxYears": 5,
+            "purpose": "daily"
+          }
+        }
+      ],
+      "assetRoles": [
+        "camp",
+        "mentor",
+        "follower"
       ]
     },
     {
@@ -361,37 +431,24 @@
       ],
       "narrativeRole": "自立",
       "label": "带人自立",
-      "entry": "在所选队伍服役后，你与原有伙伴已能协同行动。守纪队伍需要分担地方战事的独立伙伴，受控队伍收紧对旧人的支配，溃兵则在追击中瓦解；承接实际依附，处理组织独立队伍这件事。",
+      "entry": "主角已有共同随军的伙伴，要带愿意同行的人转驻并组织自己的队伍。",
       "routing": "planned",
       "assetRoles": [
-        "camp",
-        "road",
         "rebelAlly",
         "rebelRival",
-        "follower",
         "mentor",
-        "tally"
+        "follower",
+        "elder"
       ],
       "events": [
         {
-          "id": "rise-dispute",
-          "kind": "scene",
-          "entry": "实际依附关系已在服役中发展，旧人面对新的出路。",
-          "situation": "若依附{{rebelAlly}}，他要分兵保护失序乡里，由你组织熟悉的人独立承担；若依附{{rebelRival}}，他要拆散旧人调往自己的亲军，你们商议脱离；若随溃兵，原队伍在追击中失去主事者，你和幸存者组织自保。{{mentor}}与{{follower}}各自承担已经获得的职责。",
-          "outcome": {
-            "result": "实际依附关系使你与旧人走到组织独立行动的关口。合作分兵保留友谊，脱离控制留下冲突，溃散后重组承接失散与损失。",
-            "nextEventIds": [
-              "rise-choice"
-            ]
-          }
-        },
-        {
           "id": "rise-choice",
           "kind": "choice",
-          "entry": "旧人需要组织独立行动，尚未完成转驻与集结。",
-          "situation": "你要把实际愿意同行的人带到乡里，组织由自己指挥的队伍。依附守纪义军时，独立分兵已获首领同意，他交付原有伙伴并协助转驻，行动阻力来自乡外乱兵与道路；受控路线面对原首领拦阻，溃散路线面对沿途追击。",
-          "question": "怎样组织这支独立队伍？",
-          "stakes": "实际同行的人、可用装备与原依附关系。",
+          "entry": "主角要带同行旧人转驻，独立队伍尚未集结成行。",
+          "situation": "",
+          "actions": "主角与骨干联络愿意同行的旧人，安排家属、兵械与部众转移；各队沿选定路线行进，前后相互掩护，接应掉队者并应对沿途的阻截。主角与{{follower}}商议同行部伍的带领和转驻分担，安排其带领一队行动。",
+          "question": "怎样带同行者完成集结转驻？",
+          "stakes": "同行亲友的安危、能够带出的部众与装备。",
           "check": {
             "stat": "charisma",
             "difficulty": 15
@@ -399,72 +456,137 @@
           "options": [
             {
               "id": "safe",
-              "label": "带核心伙伴转驻",
-              "action": "由愿意同行的核心伙伴组成先遣队，按已有分兵安排沿熟路转驻乡里，护送同行家属。",
+              "label": "先护核心伙伴",
+              "action": "由核心伙伴护着家属，携带随身兵械，沿熟悉的小路转驻乡里。",
               "success": {
-                "result": "你把核心伙伴安全带出，在乡里暂时安顿，形成一支规模小但能独立行动的队伍；与原势力的关系承接此前实际依附。",
-                "nextEventIds": [
-                  "rise-band"
+                "result": "核心伙伴与家属抵达乡里，随身兵械得以带出，主角有了一支规模较小、能够独立行动的队伍。{{follower}}成为本部能够独立带队的战斗骨干。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
                 ]
               },
               "failure": {
-                "result": "转驻遭阻，部分旧人失散，现有装备与行李损失；你带少数幸存者脱险，还未组织起完整队伍。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "scattered-band"
+                "result": "转驻遭到阻截，部分伙伴与家属失散，行李和兵械丢失；主角带少数幸存者脱险。",
+                "nextEventIds": [
+                  "scattered-gather"
                 ]
               }
             },
             {
               "id": "balanced",
-              "label": "组织现有部伍同行",
-              "action": "以已经协作的队官分路掩护，把所属人手与共同置办的装备带往新驻地。",
+              "label": "分队掩护转驻",
+              "action": "命令带队的骨干分路掩护，分批转移同行者、家属与装备，向乡里的会合处行进。",
               "success": {
-                "result": "所属部伍按安排抵达新驻地，实际带出的装备支撑独立行动；协助与阻拦者分别留下合作或敌对关系。",
-                "nextEventIds": [
-                  "rise-band"
+                "result": "各队带人手与装备抵达会合处，同行者得到照应，主角开始独立带领这支部伍。{{follower}}成为本部能够独立带队的战斗骨干。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
                 ]
               },
               "failure": {
-                "result": "部伍会合被打断，有人被追兵截住、有人留在原队伍，只有幸存者跟你脱险。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "scattered-band"
+                "result": "分路会合被打断，有的部伍遭追截，有人滞留原地，装备散失；主角仅与部分脱险者会合。",
+                "nextEventIds": [
+                  "scattered-gather"
                 ]
               }
             },
             {
               "id": "risky",
-              "label": "争取整支所部自领",
-              "action": "公开带领本部承担独立守卫，集中转驻并护送原队伍中的家属。",
+              "label": "集中带出本部",
+              "action": "集中愿意跟随的本部人手与家属，护着装备辎重成队转驻，合力迎击沿途的拦截者。",
               "success": {
-                "result": "本部愿意跟随的人实际完成转驻，开始由你自主带领；只取得已经同行的队伍，尚无县城或新地盘。",
-                "nextEventIds": [
-                  "rise-band"
+                "result": "愿意跟随的本部与家属完成转驻，带出的装备支撑共同生活与守卫，部伍开始由主角自主带领。{{follower}}成为本部能够独立带队的战斗骨干。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
                 ]
               },
               "failure": {
-                "result": "集中转驻暴露了行踪，护送与集结失败，旧人死散或被收编；你带少数人离开，独立力量尚未站住。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "scattered-band"
+                "result": "集中转驻暴露行踪，部伍遭到截击，出现伤亡、失散或被截留，辎重丢失；主角带少数幸存者离开，原来的队伍被打散。",
+                "nextEventIds": [
+                  "scattered-gather"
                 ]
               }
             }
           ]
         },
         {
-          "id": "rise-band",
-          "kind": "life",
-          "entry": "你有了第一支自己的队伍。",
-          "situation": "你把实际带出的旧人安顿下来，为自己的队伍安排职责与落脚之处。离开时得到或失去的粮械、朋友及敌对关系继续有效。",
-          "outcome": {
-            "result": "实际跟随的部众形成了独立队伍；人数与家底沿用脱身结果，尚未取得的地盘没有增加。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "base-established"
-            ]
-          }
+          "id": "scattered-gather",
+          "kind": "choice",
+          "entry": "转驻已经失败，主角与少数伙伴脱险，仍有失散旧人可以接应。",
+          "situation": "失散者滞留沿路乡里与渡口，追兵封住其中一处渡路，被困者无法自行脱身。",
+          "actions": "主角与身边伙伴寻找接应之处，计划收复旧人。",
+          "question": "怎样把失散旧人接回来，重新组成队伍？",
+          "stakes": "幸存亲友与旧人的安危，以及剩余的共同生活与行动力量。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 12
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "依靠乡邻接应",
+              "action": "向乡邻寻求庇护，以协助守护乡里换取接应旧人的住处和口粮，通过乡亲联络失散者。",
+              "success": {
+                "result": "乡邻提供接应之处，愿意返回的旧人重新集结成小队，主角承担附近乡里的守护。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
+                ]
+              },
+              "failure": {
+                "result": "乡邻不敢收留，失散旧人各自另投他处；剩下的人依附别的武装谋生，主角未能再聚起独立队伍。",
+                "endsFlow": true,
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "alive"
+                }
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "循路接应旧人",
+              "action": "带领幸存伙伴沿乡路与渡口寻找失散者，分头联络愿意同行的人，向约定的会合处护送。",
+              "success": {
+                "result": "失散旧人带着剩下的家底返回，伤者得到照护，部众用带回的人手与物资重新组成队伍。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
+                ]
+              },
+              "failure": {
+                "result": "接应遭到追截，寻找旧人耗尽了家底，旧人分投他处；余下的人接受别人的收编，独立队伍解散。",
+                "endsFlow": true,
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "alive"
+                }
+              }
+            },
+            {
+              "id": "risky",
+              "label": "穿过封锁接人",
+              "action": "带核心伙伴冒险冲击追兵封锁，接应渡路另一侧的被困旧人，交替掩护向会合处撤退。",
+              "success": {
+                "result": "被困旧人随主角越过封锁，与幸存伙伴会合；亲友重新同行，核心队伍得以重组。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "base-established"
+                ]
+              },
+              "failure": {
+                "result": "接应途中遭追兵围截，最后一批肯随主角行动的旧人死散；主角带幸存亲友脱身，已经失去独立组织部众的力量。",
+                "endsFlow": true,
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "alive"
+                }
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.prisoners_retreat"
+          ]
         }
       ]
     },
@@ -475,183 +597,53 @@
       ],
       "narrativeRole": "本幕结果",
       "label": "第一块基业",
-      "entry": "已有独立行动的队伍，尚未取得稳定据点；须用现有力量取得落脚处并守住。",
+      "entry": "主角已有能够独立行动的队伍，尚无共同长住的驻地。",
       "routing": "planned",
       "assetRoles": [
-        "county",
-        "camp",
         "elder",
+        "base",
+        "artisan",
+        "mentor",
         "follower",
-        "clerk",
-        "magistrate",
-        "tally"
+        "magistrate"
       ],
       "events": [
         {
-          "id": "base-organize",
-          "kind": "life",
-          "entry": "你有了队伍，还没有能守的地方。",
-          "situation": "{{elder}}指引附近废弃寨子和渡口，{{artisan}}查看能修复的住处，{{mentor}}教新人互相掩护。你安排旧人照顾伤者与家属，为取得落脚处作准备。",
-          "outcome": {
-            "result": "现有队伍能够协同行动，家属与伤者得到临时照应；仍需要一处实际能守住的落脚地。",
-            "nextEventIds": [
-              "base-first-stand"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 3,
-            "context": "独立队伍在西洲边地寻找落脚处，旧人学习共同守卫，家属与乡邻互相安顿，部众保持实际依附关系。"
-          }
-        },
-        {
           "id": "base-first-stand",
           "kind": "scene",
-          "entry": "你带人拿下第一个能站住的地方。",
-          "situation": "你依靠现有部众与乡邻的协作，驱逐盘踞在一处废弃渡口或山寨的散兵，修复能住人的地方；{{artisan}}和{{follower}}各自承担实际工作。",
+          "entry": "独立队伍已经形成，同行者抵达河岸旧寨外。",
+          "situation": "{{base}}已有寨主与部众驻守，屋舍和渡船失修。",
+          "actions": "主角在寨外暂时安置同行者，率部众尝试进寨：以攻寨要挟寨主进行谈判。",
           "outcome": {
-            "result": "你实际控制了第一处可守的据点，乡邻开始在这里避难和生活；这是现有队伍的立足之地。",
+            "result": "主角与寨主约定共同驻守，部众进入旧渡寨安家，众人协同避难者修复屋舍和渡船，生活安定。",
             "nextEventIds": [
               "base-recognition"
             ]
-          }
+          },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan",
+            "ancient.domain.sovereignty.stronghold_campaign",
+            "ancient.culture.market_and_craft"
+          ]
         },
         {
           "id": "base-recognition",
           "kind": "scene",
-          "entry": "据点已经取得，官署的征逼抵达，避难者仍住在里面。",
-          "situation": "官署要求交还避难者并恢复原有征逼。你拒绝交人，以现有部众守住寨门，邻近乡里继续在这里生活；官署撤去来人，转而封锁与监视这处独立据点。",
+          "entry": "部众已经取得旧渡寨，县署追索寨中的逃户与避难者。",
+          "situation": "{{magistrate}}派县军来到寨外，要求交出逃户并恢复征发。",
+          "actions": "主角率部在寨门和渡岸布防，组织住处与生计的防护，派人同县署来使交涉。",
           "outcome": {
-            "result": "避难者与部众守住据点，你独立承担此地守卫和生活；与官署的冲突已经发生，第一块基业实际成立。",
+            "result": "主角守住旧渡寨；县军暂时撤离。",
             "endsFlow": true,
             "nextFlowIds": [],
             "grantItems": [
               "command-tally"
             ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "scattered-band",
-      "actIds": [
-        "ancient.sovereign-rise.foundation"
-      ],
-      "narrativeRole": "失败后的转向",
-      "label": "队伍被打散",
-      "entry": "上一组自立/立足失败，队伍被打散或被义军/官军吞并，主角仍活着。",
-      "routing": "planned",
-      "assetRoles": [
-        "home",
-        "camp",
-        "elder",
-        "follower"
-      ],
-      "events": [
-        {
-          "id": "scattered-choice",
-          "kind": "decision",
-          "entry": "独立行动受挫，仍有少数旧人活着。",
-          "situation": "{{follower}}与幸存者已经脱险，继续独立就需要重新争取人手和庇护；原势力提出接收这些人的条件。",
-          "question": "继续独立，还是接受编入？",
-          "stakes": "旧人是否还能作为你自己的队伍存在。",
-          "options": [
-            {
-              "id": "regroup",
-              "label": "争取重新聚拢",
-              "action": "带幸存者联系乡邻和旧友，重新组织独立力量。",
-              "outcome": {
-                "result": "你决定继续独立，并开始向仍能联系的旧友争取帮助；尚未召回的人与粮械没有凭空回来。",
-                "nextEventIds": [
-                  "scattered-gather"
-                ]
-              }
-            },
-            {
-              "id": "submit",
-              "label": "接受编入",
-              "action": "交出独立指挥权，让幸存者随你进入别人的编制。",
-              "outcome": {
-                "result": "你交出独立指挥权，幸存旧人被分入接收方部伍；你也成为受调遣的部将，自己的独立基业至此结束。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            }
-          ]
-        },
-        {
-          "id": "scattered-gather",
-          "kind": "choice",
-          "entry": "主角已决定继续独立，还没有重新取得队伍。",
-          "situation": "{{elder}}能联系乡邻，{{follower}}认识失散旧人。你需要在现有信用、危险与家底下把人真正聚回来。",
-          "question": "怎样重新组织旧人？",
-          "stakes": "这次行动关系到现有部众、实际控制的地方与同伴安危。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 12
           },
-          "options": [
-            {
-              "id": "safe",
-              "label": "依靠乡邻",
-              "action": "以守护乡里换取一处安顿旧人的地方。",
-              "success": {
-                "result": "乡邻收留你们，愿意回来的旧人组成了小队；你承担守护这一片乡里的责任。",
-                "nextEventIds": [
-                  "scattered-recovery"
-                ]
-              },
-              "failure": {
-                "result": "乡邻不敢收留，失散旧人另投他处；你没有再聚起独立部众，只能依附别人谋生。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "逐一招回",
-              "action": "带幸存者寻找失散旧人，许诺共同承担此后的生活。",
-              "success": {
-                "result": "旧人实际归来，你们用剩余家底重新组成队伍；失去的兵械与战死者没有回来。",
-                "nextEventIds": [
-                  "scattered-recovery"
-                ]
-              },
-              "failure": {
-                "result": "旧人不肯再跟，追索又耗尽家底；剩下的人接受别人的收编，独立队伍解散。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            },
-            {
-              "id": "risky",
-              "label": "夺取立足资源",
-              "action": "带最核心的人袭取原势力的小型转运队，换取安顿条件。",
-              "success": {
-                "result": "转运队被击退，所得足以安顿核心旧人；原势力成为明确的敌人。",
-                "nextEventIds": [
-                  "scattered-recovery"
-                ]
-              },
-              "failure": {
-                "result": "行动失败，核心旧人死散；你脱身却已无独立力量，起兵之路结束。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            }
-          ]
-        },
-        {
-          "id": "scattered-recovery",
-          "kind": "life",
-          "entry": "聚拢行动已经取得实际力量。",
-          "situation": "按聚拢结果安置旧人、伤者与家属，重新分工；关系、物资和必须承担的责任来自这次实际行动。",
-          "outcome": {
-            "result": "你以实际聚回的力量重新出发，准备取得自己的立足之地。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "base-established"
-            ]
+          "lifeBefore": {
+            "minYears": 1,
+            "maxYears": 3,
+            "purpose": "daily"
           }
         }
       ]
@@ -663,58 +655,37 @@
       ],
       "narrativeRole": "掌军起点",
       "label": "从队伍到成军",
-      "entry": "已有据点/队伍，但还没有成军的编制、纪律和常备粮。",
+      "entry": "主角带领独立部众，与寨主共同守驻，尚未组织过这一轮操练和护民行动。",
       "routing": "planned",
       "assetRoles": [
-        "camp",
         "mentor",
         "follower",
         "artisan",
-        "clerk",
-        "tally"
+        "base"
       ],
       "events": [
         {
           "id": "army-service",
           "kind": "life",
-          "entry": "队伍还只是一群愿意跟你走的人。",
-          "situation": "{{mentor}}把旧人分成能互相接应的部伍，{{follower}}带骨干，{{artisan}}修械、教新人；你亲自处理训练、守卫与家属安置中的实际分歧。",
+          "entry": "主角已有自己的部众与共同驻地，新人随旧伙伴服役。",
+          "situation": "邻近乡里遭散兵侵扰，居民需要经渡岸与窄路迁往安全处。",
+          "actions": "主角与{{mentor}}出兵护民，驻军留守{{base}}，{{follower}}带前队照应道路转折处，主角随后队护送居民，遇袭时交替掩护。",
           "outcome": {
-            "result": "骨干与新人形成持续协作，能轮换守卫和随队外出，家属在据点逐渐安顿。",
-            "nextEventIds": [
-              "army-first-command"
+            "result": "部伍具备分队作战能力，骨干能够独自带队出门。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "attack-county"
             ]
           },
+          "worldCardRefs": [
+            "ancient.domain.military.training_command",
+            "ancient.domain.military.raid_siege",
+            "ancient.culture.household_and_clan"
+          ],
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "在据点度过整军与共同生活的岁月：骨干带新人、工匠修械、家属落脚，部伍通过共同经历逐渐协作；本阶段不预写扩张战果。"
-          }
-        },
-        {
-          "id": "army-first-command",
-          "kind": "scene",
-          "entry": "你第一次以主将身份带这支队伍出去。",
-          "situation": "邻近乡里遭散兵侵扰，你带现有部伍护送居民、守住通路。{{mentor}}留守据点，{{follower}}负责前队，新人第一次按协作安排承担实际任务。",
-          "outcome": {
-            "result": "这次护卫任务完成，原来各自行动的部伍学会接应；主角与骨干取得了实际带队经验，未因此取得县城或正式官职。",
-            "nextEventIds": [
-              "army-coordination"
-            ]
-          }
-        },
-        {
-          "id": "army-coordination",
-          "kind": "life",
-          "entry": "队伍回来了，开始像一支军。",
-          "situation": "你根据护卫经历调整队官与协作，安排部众轮换回家，修复实际损坏的器械，并与周边乡里形成稳定的守护关系。",
-          "outcome": {
-            "result": "现有部伍能够守护据点并承担对外行动，附近县城的守军正在征讨这支独立力量。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "attack-county",
-              "ally-rebels"
-            ]
+            "purpose": "daily"
           }
         }
       ]
@@ -725,35 +696,74 @@
         "ancient.sovereign-rise.contention"
       ],
       "narrativeRole": "扩张：攻县城",
-      "label": "攻县城",
-      "entry": "已成军，县城、豪强或官军是下一个目标；县城里有粮、有官署，也有守军。",
+      "label": "联合夺县",
+      "entry": "部伍已经能够守驻与出战，县军威胁共同驻地，主角准备争夺县城。",
       "routing": "planned",
       "assetRoles": [
-        "county",
         "magistrate",
+        "mentor",
+        "clerk",
         "follower",
-        "tally"
+        "base",
+        "rebelRival",
+        "rebelAlly"
       ],
       "events": [
         {
-          "id": "county-arrives",
-          "kind": "scene",
-          "entry": "已成军，县城守军正在组织征讨原据点。",
-          "situation": "{{magistrate}}控制县城与邻近乡里，向独立据点派出征讨人手。你带现有部众抵达城外，{{mentor}}观察城防，熟悉当地的{{clerk}}接触城中旧人，既有盟方按约牵制外援。",
-          "outcome": {
-            "result": "县城守军、城内接应与可用通路已明确，夺城行动尚未实施。",
-            "nextEventIds": [
-              "county-choice"
-            ]
-          }
+          "id": "ally-choice",
+          "kind": "decision",
+          "entry": "主角准备夺县，本次合作方式尚未决定。",
+          "situation": "{{magistrate}}正在组织县军征讨{{base}}。{{rebelAlly}}提出各自统军、牵制援兵；{{rebelRival}}提出由他统一调度、各队官仍带原部。",
+          "actions": "主角同两方来人商谈出兵、供给与接应，比较各方要求，选择本次战役的合作方式。主角与{{clerk}}商议县城的守备、城内来往和进兵办法，邀请其随本部参与筹划。",
+          "question": "这场夺县行动采取哪种合作关系？",
+          "stakes": "本次战役中由谁调度、各军承担什么接应。",
+          "options": [
+            {
+              "id": "mutual",
+              "label": "互助结盟",
+              "action": "与{{rebelAlly}}商定分路出兵，相互牵制县军援路。",
+              "outcome": {
+                "result": "主角与{{rebelAlly}}订立此次互助约定，各带原部，分别承担约定的战线与接应。{{clerk}}加入主角部伍并承担筹划。",
+                "nextEventIds": [
+                  "county-choice"
+                ]
+              }
+            },
+            {
+              "id": "combined",
+              "label": "接受联合调度",
+              "action": "接受{{rebelRival}}主持这次战役，商谈本部的出兵任务和接应。",
+              "outcome": {
+                "result": "主角与{{rebelRival}}约定本次夺县由其统一调度，各队官仍带原部，战后各自回驻。{{clerk}}加入主角部伍并承担筹划。",
+                "nextEventIds": [
+                  "county-choice"
+                ]
+              }
+            },
+            {
+              "id": "independent",
+              "label": "独立作战",
+              "action": "回绝两方合作，以本部安排进攻与后路。",
+              "outcome": {
+                "result": "主角自行指挥本部夺县。{{clerk}}加入主角部伍并承担筹划。",
+                "nextEventIds": [
+                  "county-choice"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.absorb_forces"
+          ]
         },
         {
           "id": "county-choice",
           "kind": "choice",
-          "entry": "已探明县城防守，尚未实施夺城。",
-          "situation": "守军依城防与外援支撑，城里居民也承受征逼。你有现有部众、沿路供给与已成立的协作，可以选择围困、内外协同或集中强攻。",
+          "entry": "本次合作方式已经选定，主角率部到达县城外。",
+          "situation": "县军依城防、仓粮与外援支撑，{{clerk}}能够联络城中旧人，守军在城外保有运粮通路。",
+          "actions": "主角与{{mentor}}察看城防、援路与接近城门的地方，协商安排本部具体进攻战术。",
           "question": "县城怎么打？",
-          "stakes": "这座县城的归属、参战者伤亡及此后的地方责任。",
+          "stakes": "县城归属、本部伤亡与投入的粮械。",
           "check": {
             "stat": "physique",
             "difficulty": 16
@@ -762,158 +772,108 @@
             {
               "id": "safe",
               "label": "围城断粮",
-              "action": "先断县城粮道，等守军自乱。",
+              "action": "分兵围城，截住外来粮道，以轮换守驻压迫守军。",
               "success": {
-                "result": "县城粮尽开城，你拿下官署与仓场；部众伤亡不大，但官军已经注意到你。",
+                "result": "守军粮尽开城，主角的部众进驻城门、官署与仓场，取得县城；参战部伍伤亡较少。",
                 "nextEventIds": [
                   "county-return"
                 ]
               },
               "failure": {
-                "result": "围城拖得太久，自己粮先见底；你只能退，县城仍在官军手里。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
+                "result": "围城拖延，本部粮秣先耗尽，主角收兵退回{{base}}，伤者交由亲友照护；县城仍由县军掌握。",
+                "nextEventIds": [
+                  "county-setback"
                 ]
               }
             },
             {
               "id": "balanced",
               "label": "接城中内应",
-              "action": "让旧吏开仓接应，里应外合。",
+              "action": "经{{clerk}}联络城中旧吏，在约定时段接近仓门与城门，内外配合进攻。",
               "success": {
-                "result": "旧吏开了仓门，你拿下县城；{{magistrate}}被擒或逃走，你得了粮和官署。",
+                "result": "城中接应者打开通路，主角率部占住县城与仓场；{{magistrate}}失去对县城的控制。",
                 "nextEventIds": [
                   "county-return"
                 ]
               },
               "failure": {
-                "result": "内应被查出，城门没开；{{magistrate}}借机向官军求援，你只能退。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
+                "result": "内应被发现，接应通路未开，县军援兵抵近，主角带受损部伍退回{{base}}，交护伤者；县城未得。",
+                "nextEventIds": [
+                  "county-setback"
                 ]
               }
             },
             {
               "id": "risky",
               "label": "趁夜强攻",
-              "action": "带{{follower}}趁夜爬城，一战拿下。",
+              "action": "主角带{{follower}}与突击部伍趁夜攀城，后队在城下接应。",
               "success": {
-                "result": "你带部众突破城防，实际占领县城，守军溃退；城中居民、战损与投降者需要安顿。",
+                "result": "突击队突破城防，守军溃退，主角部众进驻县城，接住投降者与受伤的参战者。",
                 "nextEventIds": [
                   "county-return"
                 ]
               },
               "failure": {
-                "result": "夜攻受挫，{{follower}}折了人；官军援兵到了，你只能退，粮也耗了大半。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
+                "result": "夜攻受阻，{{follower}}所部遭到严重损失，县军援兵赶到，主角带幸存者退回{{base}}；大量军粮与器械耗失，伤者在驻地得到接护。",
+                "nextEventIds": [
+                  "county-setback"
                 ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.raid_siege",
+            "ancient.domain.sovereignty.stronghold_campaign"
           ]
         },
         {
           "id": "county-return",
           "kind": "life",
-          "entry": "县城已在夺城行动中取得。",
-          "situation": "原据点与县城之间开始有稳定往来，旧人承担城防，{{clerk}}协助居民处理生计和旧官署留下的争端，实际投降守军进入新的生活。你面对领兵之外的地方责任。",
+          "entry": "主角已经取得县城，本部驻守城门与官署。",
+          "situation": "",
+          "actions": "主角分派部众轮守城门与周边通路，同城中居民商议恢复街市、生业与住处。{{follower}}带队巡守，{{clerk}}联络城中人办理日常事务；亲友往来于{{base}}与县城，共同修补住屋和运送日用。",
           "outcome": {
-            "result": "县城和原据点已经由实际部众驻守，居民生活开始恢复；控制西洲通路的军阀把你视为争夺区域的对手。",
+            "result": "本部承担起县城的城防与地方事务，县城、旧寨之间建立日常往来；此地成为实际根据地。",
             "endsFlow": true,
             "nextFlowIds": [
               "fight-warlord",
+              "relieve-neighbor",
               "court-offer",
               "cut-grain-road"
             ]
           },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan",
+            "ancient.domain.military.prisoners_retreat"
+          ],
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "已经取得县城，旧据点与城中居民往来，骨干接手守卫与地方事务，亲人与新来的家庭各自安顿；尚未取得西洲其他辖地。"
+            "purpose": "aftermath"
           }
-        }
-      ]
-    },
-    {
-      "id": "ally-rebels",
-      "actIds": [
-        "ancient.sovereign-rise.contention"
-      ],
-      "narrativeRole": "夺县的合作条件",
-      "label": "联义军",
-      "entry": "准备夺取县城，现有义军伙伴因共同敌人提出协同，合作条件尚未确定。",
-      "routing": "planned",
-      "assetRoles": [
-        "road",
-        "rebelAlly",
-        "rebelRival",
-        "covenant"
-      ],
-      "events": [
-        {
-          "id": "ally-choice",
-          "kind": "decision",
-          "entry": "夺县行动前，附近义军提出共同作战的条件。",
-          "situation": "{{rebelAlly}}愿各自统军、共同牵制县城援兵；{{rebelRival}}要求统一调度、由各队官带原部。你也能拒绝合作，以现有力量独自行事。",
-          "question": "这场夺县行动采取哪种合作关系？",
-          "stakes": "指挥权、实际援助与此后共同承担的责任。",
-          "options": [
-            {
-              "id": "mutual",
-              "label": "互助结盟",
-              "action": "与{{rebelAlly}}各自统军，相互牵制援兵。",
-              "outcome": {
-                "result": "互助盟约成立，各自指挥已有部众，共同承担约定的作战责任。",
-                "nextEventIds": [
-                  "ally-return"
-                ],
-                "grantItems": [
-                  "alliance-pact"
-                ]
-              }
-            },
-            {
-              "id": "combined",
-              "label": "接受联合调度",
-              "action": "接受{{rebelRival}}的共同调度，旧部仍由原队官带领。",
-              "outcome": {
-                "result": "你接受共同调度，盟方按约提供实际援助；旧部和现有辖地没有凭盟约扩大。",
-                "nextEventIds": [
-                  "ally-return"
-                ],
-                "grantItems": [
-                  "alliance-pact"
-                ]
-              }
-            },
-            {
-              "id": "independent",
-              "label": "独立作战",
-              "action": "拒绝联合要求，以自己现有的队伍承担夺县行动。",
-              "outcome": {
-                "result": "你保留独立指挥，其他人马不承担援助责任；夺县只能使用现有人手与条件。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "attack-county"
-                ]
-              }
-            }
-          ]
         },
         {
-          "id": "ally-return",
-          "kind": "scene",
-          "entry": "合作方式已选定，落实本次实际协同。",
-          "situation": "你与实际盟方分担牵制和接应，各部进入自己的位置；原投军关系在合作中继续变化。",
+          "id": "county-setback",
+          "kind": "life",
+          "entry": "夺县失利，幸存部伍已经退回共同驻地，伤者已由亲友接护。",
+          "situation": "县军重新加固县城，周边一些原来观望的人转向县军；{{rebelRival}}沿关道兼并地方。",
+          "actions": "主角在{{base}}整补缺员与受损器械，安排能够服役的人轮换守驻；{{follower}}带新人接手队内差事，伤者在亲友照顾下休养。",
           "outcome": {
-            "result": "约定的协同已经实施，下一步面对县城守军；不再重问结盟，也未取得城池。",
+            "result": "主角所部实力受损，韬光养晦。",
             "endsFlow": true,
             "nextFlowIds": [
-              "attack-county"
+              "fight-warlord",
+              "relieve-neighbor"
             ]
+          },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan",
+            "ancient.domain.military.prisoners_retreat"
+          ],
+          "lifeBefore": {
+            "minYears": 1,
+            "maxYears": 2,
+            "purpose": "aftermath"
           }
         }
       ]
@@ -924,158 +884,70 @@
         "ancient.sovereign-rise.contention"
       ],
       "narrativeRole": "西洲争夺的任职与合作",
-      "label": "受招安",
-      "entry": "县城已经取得，控制西洲要地的军阀同时威胁朝廷军镇；朝廷因此提出任职与共同作战条件。",
+      "label": "招安交涉",
+      "entry": "主角已夺取县城，官署为牵制关道军阀提出任职与协同，本次招安尚未处理。",
       "routing": "planned",
       "assetRoles": [
-        "county",
         "courtier",
-        "eunuch",
-        "general",
-        "edict"
+        "general"
       ],
       "events": [
         {
-          "id": "offer-arrives",
-          "kind": "scene",
-          "entry": "朝廷因共同对手派来使者。",
-          "situation": "{{courtier}}提出以现有县城的守卫职司换取你协同对付西洲军阀，{{general}}的实际军镇要求共同承担战线。任职牵涉旧部是否接受上级调度，尚未成立。",
-          "outcome": {
-            "result": "任职与差遣的具体条件已经摆明，你还没有接受或拒绝。",
-            "nextEventIds": [
-              "offer-choice"
-            ]
-          }
-        },
-        {
           "id": "offer-choice",
           "kind": "decision",
-          "entry": "朝廷已提出招安条件。",
-          "situation": "{{courtier}}提出授官与供给，并要求接受调令；你可以接受条件、为自主权进一步交涉，或明确拒绝。",
+          "entry": "主角已经控制县城，朝廷使者就这处地方及现有部伍提出任命。",
+          "situation": "{{courtier}}带来守卫现有县城的职司与赏封条件，要求主角接受调令，同{{general}}所属军镇协力对付关道军阀。",
+          "actions": "主角接见{{courtier}}，听取任职、供给与差遣条件，同伙伴商量旧部指挥和军镇合作，回应这次招安。",
           "question": "如何回应招安？",
-          "stakes": "是否接受朝廷体系，以及现有部众的处置。",
+          "stakes": "是否受任，以及本部服从何种差遣、取得什么供给。",
           "options": [
             {
               "id": "accept",
               "label": "接受条件",
-              "action": "接受已摆明的官职、调度与供给条件。",
+              "action": "接受使者提出的任职、调令与供给安排，同其办理受任交接。",
               "outcome": {
-                "result": "你接受招安条件并进入朝廷编制；所授职务与实际指挥范围依现有兵力和任官规则交付，不能凭官身另得地盘。",
-                "nextEventIds": [
-                  "offer-return"
+                "result": "主角受任守卫现有县城，所领部伍按已定范围接受差遣，议定的赏封交付，本次任命生效。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "fight-warlord",
+                  "relieve-neighbor"
+                ],
+                "grantItems": [
+                  "imperial-edict"
                 ]
               }
             },
             {
               "id": "negotiate",
               "label": "交涉自主范围",
-              "action": "明确愿意受任，但要求谈定旧部指挥与辖地范围。",
+              "action": "表明愿意协商赋税，恢复生产，搪塞招安。",
               "outcome": {
-                "result": "你表明愿受任的立场，开始就旧部与辖地进行具体交涉。",
-                "nextEventIds": [
-                  "offer-negotiation"
+                "result": "不接受招安，但恢复两地正常交流，主角继续发育。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               }
             },
             {
               "id": "refuse",
               "label": "拒绝招安",
-              "action": "拒绝官身与收编要求，继续独立承担与朝廷的关系。",
+              "action": "回绝所提任命与编调要求，送使者离开。",
               "outcome": {
-                "result": "你拒绝任职，以现有独立力量面对西洲对手，朝廷不承担所提议的供给和协同。",
+                "result": "本次招安结束，主角仍独立统带现有部伍。",
                 "endsFlow": true,
                 "nextFlowIds": [
                   "fight-warlord",
-                  "cut-grain-road"
+                  "relieve-neighbor"
                 ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.court.audience_appointment",
+            "ancient.domain.sovereignty.absorb_forces"
           ]
-        },
-        {
-          "id": "offer-negotiation",
-          "kind": "choice",
-          "entry": "主角已表明受任立场，双方还需裁定具体条件。",
-          "situation": "{{courtier}}要求交出部分旧部，你要争取实际指挥范围；现有兵力和盟友构成交涉筹码。",
-          "question": "怎样争取旧部与辖地？",
-          "stakes": "这次行动关系到现有部众、实际控制的地方与同伴安危。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 18
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "以守土换辖区",
-              "action": "承担现有地方的守卫与供给责任，争取保留原部。",
-              "success": {
-                "result": "交涉达成，你受任守现有辖区并保留原部；相应调令与供给义务成立。",
-                "nextEventIds": [
-                  "offer-return"
-                ]
-              },
-              "failure": {
-                "result": "朝廷坚持拆编，你未能保住完整旧部，只保有原据点的一部分力量。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "联络军镇斡旋",
-              "action": "请已有关系的军镇担保，明确你的调度边界。",
-              "success": {
-                "result": "军镇担保生效，你取得具体职司与调度范围，也承担与担保方合作的义务。",
-                "nextEventIds": [
-                  "offer-return"
-                ]
-              },
-              "failure": {
-                "result": "军镇借斡旋夺走部分辖地与旧部，你保住据点却失去原有的行动范围。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "坚持独立统军",
-              "action": "以现有地盘与军事力量要求不拆旧部。",
-              "success": {
-                "result": "对方接受不拆旧部的条件，你取得官职并保持实际指挥，但须承担明确的战时差遣。",
-                "nextEventIds": [
-                  "offer-return"
-                ]
-              },
-              "failure": {
-                "result": "交涉破裂，军镇发兵施压；你保住核心旧人撤回原据点，招安没有成立。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "lost-territory"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "offer-return",
-          "kind": "life",
-          "entry": "招安的风波过去，朝廷和义军都在重新看你。",
-          "situation": "招安或交涉的实际条件已成立。落实原有部众在新编制中的职责、已经授予的差遣与真实供给；旧人的生活和相处随实际关系改变。",
-          "outcome": {
-            "result": "任职与差遣按已定条件交付，你使用实际部众和权限参与西洲战事；朝廷没有赠送新地盘。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "fight-warlord",
-              "cut-grain-road"
-            ],
-            "grantItems": [
-              "imperial-edict"
-            ]
-          }
         }
       ]
     },
@@ -1085,22 +957,22 @@
         "ancient.sovereign-rise.contention"
       ],
       "narrativeRole": "西洲争夺的补给条件",
-      "label": "截粮道",
-      "entry": "已取得县城，西洲军阀沿关道向争夺地区运输兵械；这支军运直接支撑其对现有辖地的进攻。",
+      "label": "截击军运",
+      "entry": "主角已据县城，关道军阀的一次兵械转运经过可出兵袭截的道路。",
       "routing": "planned",
       "assetRoles": [
-        "road",
-        "pass",
-        "follower"
+        "rebelRival",
+        "road"
       ],
       "events": [
         {
           "id": "road-choice",
           "kind": "choice",
-          "entry": "已探明对手军运路线，准备实施一次截断行动。",
-          "situation": "对手的军用车队沿{{pass}}进入西洲战线，护军与转运营互相接应；{{mentor}}熟悉道路，{{follower}}能带现有部众行动。",
+          "entry": "主角所部具备战斗力。",
+          "situation": "{{rebelRival}}将兵械粮草沿{{road}}转运到关前军营，车队分段行进，途中有护军与屯运主营接应。",
+          "actions": "主角依据车队行程与护军换接，分派牵制、伏击和接应人手，按所选办法袭截军运。",
           "question": "怎样截断对手这次军运？",
-          "stakes": "对手后续进攻的补给与你实际投入的兵力。",
+          "stakes": "这批兵械、敌军前线补给与本部投入的人手。",
           "check": {
             "stat": "intelligence",
             "difficulty": 17
@@ -1109,71 +981,72 @@
             {
               "id": "safe",
               "label": "袭截末队",
-              "action": "截击离主营最远的军运末队，完成后沿熟路撤离。",
+              "action": "袭击远离主营的军运末队，安排人手沿熟路接应撤回。",
               "success": {
-                "result": "末队兵械被截，这次军运只剩部分物资抵达；你的现有部众得到实际缴获，对手调整后续进军。",
-                "nextEventIds": [
-                  "road-return"
+                "result": "末队兵械被截，本部带着缴获回驻并接护伤者，军阀前线只收到这批军运的部分物资。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               },
               "failure": {
-                "result": "护军赶回，你未截下军运，损失人手后撤；对手补给抵达，接下来的进逼更强。",
+                "result": "护军折回截住袭击，本部损失人手后撤回，伤者在驻地接护；这批补给抵达军阀前线。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "fight-warlord"
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               }
             },
             {
               "id": "balanced",
               "label": "设伏转运口",
-              "action": "让旧部正面牵制护军，另一队伏击必须经过的转运口。",
+              "action": "一队正面牵制护军，另一队伏击车队必须经过的转运口。",
               "success": {
-                "result": "转运口被攻破，军用车队停止向前线输送；实际缴获与伤亡改变随后战事的条件。",
-                "nextEventIds": [
-                  "road-return"
+                "result": "转运口被攻破，车队停止向前线输送，本部把能够转运的兵械带回驻地；参战损失留下缺员与伤者。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               },
               "failure": {
-                "result": "护军识破配合，伏击失败，你带幸存者退回县城；军运沿替代通路抵达，对手获得补充。",
+                "result": "护军识破两队配合，伏击未成，本部带幸存者回到县城；军运改走替代通路抵达前线。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "fight-warlord"
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               }
             },
             {
               "id": "risky",
               "label": "深入军运主营",
-              "action": "集中骨干深入对手控制区，袭取屯运主营以截断整条军用补给。",
+              "action": "集中骨干深入对手控制区，袭击屯运主营及其转运通道。",
               "success": {
-                "result": "屯运主营被攻破，前线补给中断，你取得实际可带走的兵械；对手被迫在缺少补充的处境下作战。",
-                "nextEventIds": [
-                  "road-return"
+                "result": "屯运主营被攻破，这次前线补给中断，本部携实际缴获回驻，军阀此后的进军失去这批补充。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               },
               "failure": {
-                "result": "主营设防，骨干遭重创，行动未截断军运；县城仍由留守者控制，今后的区域战事只能使用受损力量。",
+                "result": "屯运主营守军夹击深入部伍，骨干遭重创，幸存者撤回县城；军运继续，留守部众仍守住县城。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "fight-warlord"
+                  "fight-warlord",
+                  "relieve-neighbor"
                 ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege",
+            "ancient.domain.military.prisoners_retreat"
           ]
-        },
-        {
-          "id": "road-return",
-          "kind": "life",
-          "entry": "本次军运截击已经成功。",
-          "situation": "把实际缴获送回现有驻地，安顿伤者并准备面对西洲主力；军阀按已经受损的补给调整部署。",
-          "outcome": {
-            "result": "这次截击已经结束，区域战事承接实际补给与伤亡；尚未夺取新的城镇。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "fight-warlord"
-            ]
-          }
         }
       ]
     },
@@ -1182,37 +1055,25 @@
       "actIds": [
         "ancient.sovereign-rise.contention"
       ],
-      "narrativeRole": "区域争夺",
-      "label": "争夺西洲要地",
-      "entry": "已夺县并经营原有据点，控制西洲相连城镇和关道的军阀前来压制，双方争夺使县城能持续立足的区域。",
+      "narrativeRole": "关道战争的等价经历",
+      "label": "关道阻击",
+      "entry": "关道军阀占住连接诸军的前堡，主角仍有能够出战的部众，从县城或共同驻地迎击。",
       "routing": "planned",
       "assetRoles": [
-        "county",
-        "prefecture",
         "rebelRival",
-        "general",
-        "tally"
+        "pass",
+        "rebelAlly",
+        "follower"
       ],
       "events": [
         {
-          "id": "warlord-arrives",
-          "kind": "scene",
-          "entry": "对手主力从西洲通路向实际辖地进逼。",
-          "situation": "西洲军阀从{{prefecture}}和{{pass}}调兵，要夺回你掌握的县城。你以县城与原据点互相接应，实际盟友、朝廷差遣和此前军运行动决定双方力量，周边乡里也在选择依靠谁。",
-          "outcome": {
-            "result": "区域双方的兵力与通路已经展开，决战将决定县城和相连要地的归属。",
-            "nextEventIds": [
-              "warlord-choice"
-            ]
-          }
-        },
-        {
           "id": "warlord-choice",
           "kind": "choice",
-          "entry": "对手区域主力进逼，县城与相连要地的归属尚未裁定。",
-          "situation": "你已取得并经营县城。对手沿关道分兵压来，{{follower}}带现有部伍，{{mentor}}熟悉城外道路；能调用的援助严格承接已成立的合作与任职。",
-          "question": "怎样击败这次区域进攻并掌握相连要地？",
-          "stakes": "县城、相连通路与可持续辖地，以及双方参战力量。",
+          "entry": "主角所部具备战斗力。",
+          "situation": "前堡具有大量辎重。{{rebelRival}}的先遣队占住前堡，后援经窄道从{{pass}}过来；{{follower}}熟悉能够接近堡侧的支路。",
+          "actions": "主角同伙伴察看前堡与援路，部署主队、支路部伍及后路接应，按所选办法与堡军交战。",
+          "question": "怎样攻取封锁道路的前堡？",
+          "stakes": "前堡和接应道路的控制、本部参战者的损益。",
           "check": {
             "stat": "physique",
             "difficulty": 18
@@ -1220,73 +1081,342 @@
           "options": [
             {
               "id": "safe",
-              "label": "依城出击",
-              "action": "依靠已有城防消耗进逼部队，再沿熟悉道路夺取其连接要地。",
+              "label": "断援围堡",
+              "action": "沿熟悉的支路截断前堡接应，主队围住堡外并守护后路。",
               "success": {
-                "result": "守军与出击部伍迫使对手主力退出，实际夺取连接县城与乡里的要地，县城及这些地方形成可以持续驻守的区域。",
+                "result": "前堡失援，守军撤走，本部驻入前堡，重新接通诸军道路；敌军退向关口。",
                 "nextEventIds": [
                   "warlord-return"
                 ]
               },
               "failure": {
-                "result": "要道失守，你带旧部退回剩余据点，实际外围与物资被对手夺走。",
+                "result": "敌援从另一条山路入堡，本部收兵回驻；军阀保住前堡和通路，沿线更多人马接受其招揽。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "lost-territory"
+                  "regional-alliance"
                 ]
               }
             },
             {
               "id": "balanced",
-              "label": "协同截击",
-              "action": "用实有部伍和已约定的援助分担正面与侧翼，切断对手各部联络。",
+              "label": "两路夹击",
+              "action": "由伙伴在堡前牵制守军，主角率一队绕向堡后，攻击接援的窄道。",
               "success": {
-                "result": "协同截断对手各部，敌方退出相连城镇；你与实际参战方接管所得辖地，盟约和从属关系决定各自权限。",
+                "result": "前后夹攻夺下前堡，敌军退关，本部驻守的道路成为各路义军相互接应的通路。",
                 "nextEventIds": [
                   "warlord-return"
                 ]
               },
               "failure": {
-                "result": "配合被打断，敌军抢占外围，你带幸存旧部退守原有落脚地。",
+                "result": "两队被敌援截开，受损部伍退回驻地；军阀控制道路，一些原来响应主角的地方转向军阀。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "lost-territory"
+                  "regional-alliance"
                 ]
               }
             },
             {
               "id": "risky",
-              "label": "突击主军",
-              "action": "集中骨干突破对手主军，趁其指挥瓦解接管争夺中的关道与驻地。",
+              "label": "深入夺营",
+              "action": "率骨干沿狭路穿过敌前队，攻击连接前堡和主军的营道。",
               "success": {
-                "result": "主军被击溃，仍守在关道的对手放弃阵地；你实际驻守县城与所得要地，伤亡由参战旧部承担。",
+                "result": "营道被夺，前堡守军投降，本部接收降卒并占据前堡，军阀主军退回关内。",
                 "nextEventIds": [
                   "warlord-return"
                 ]
               },
               "failure": {
-                "result": "主营有备，突击惨败，你损失骨干与物资，敌军开始逼近剩余据点。",
+                "result": "深入部伍遭主军夹击，骨干与士兵严重伤亡，幸存者退回驻地；军阀占住通路并扩大前堡驻军。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "lost-territory"
+                  "regional-alliance"
                 ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.raid_siege"
           ]
         },
         {
           "id": "warlord-return",
           "kind": "life",
-          "entry": "本次区域争夺已取得实际辖地。",
-          "situation": "伤者和家属在现有城镇安顿，原队官承担新的驻守；盟友、官署与地方人按本次实际战果接管各自负责的部分。",
+          "entry": "主角已经取得前堡。",
+          "situation": "",
+          "actions": "主角命部下修复堡墙和驿路，打通根据地与前堡的通路；各路义军以人力支援和物资补给为好处申请共享前堡。",
           "outcome": {
-            "result": "县城与实际夺得的相连要地进入持续驻守，双方战果与既有政治关系明确；接下来落实这片区域的权力安排。",
+            "result": "诸军开始商讨建立反攻会盟。",
             "endsFlow": true,
             "nextFlowIds": [
-              "regional-lord"
+              "regional-alliance"
             ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.prisoners_retreat",
+            "ancient.culture.household_and_clan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "relieve-neighbor",
+      "actIds": [
+        "ancient.sovereign-rise.contention"
+      ],
+      "narrativeRole": "关道战争的等价经历",
+      "label": "邻城解围",
+      "entry": "军阀围困关道侧翼邻城，主角仍有可出兵的部众，城中守卫向其求援。",
+      "routing": "planned",
+      "assetRoles": [
+        "rebelRival",
+        "neighbor",
+        "rebelAlly",
+        "follower"
+      ],
+      "events": [
+        {
+          "id": "reduced-breakout",
+          "kind": "choice",
+          "entry": "主角所部具备战斗力。",
+          "situation": "{{rebelRival}}围住{{neighbor}}，截断渡路，城中缺食；{{rebelAlly}}的主力被牵在关道另一端。邻城守卫仍据城内，能从河门接应。",
+          "actions": "主角与{{follower}}率部沿水路接近围军，联络城内守卫，安排渡船、内外兵马和撤回路线，按所选办法解围。",
+          "question": "怎样解救受围邻城？",
+          "stakes": "邻城存亡、居民去向和援军伤亡。",
+          "check": {
+            "stat": "physique",
+            "difficulty": 18
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "护送开路",
+              "action": "护送渡船沿熟悉水路接近河门，同城内守卫逐段争夺渡路。",
+              "success": {
+                "result": "渡船接通城内，守卫沿河门出击，围军退走；原守卫继续守城，双方形成共同护卫渡路的协作，伤者得到城内后方接护。",
+                "nextEventIds": [
+                  "neighbor-return"
+                ]
+              },
+              "failure": {
+                "result": "接运遭围军截断，主角带接出的居民与幸存部伍撤回友方后方；邻城失守，军阀进驻，撤回者得到临时接护。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-alliance"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "内外接应",
+              "action": "同城内守卫约定出兵时机，由援军从渡路攻击，守卫出城夹攻围军。",
+              "success": {
+                "result": "内外夹攻击溃渡路围军，邻城保住，原守卫继续驻守；主角与守卫成为实际并肩作战的伙伴，伤者转往后方接护。",
+                "nextEventIds": [
+                  "neighbor-return"
+                ]
+              },
+              "failure": {
+                "result": "内外部伍被围军隔开，援军受损；主角与部分守卫掩护居民撤走，军阀占领邻城，撤回者在友方后方接护。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-alliance"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "直破围军主营",
+              "action": "以核心部众突击围军营道和主营，同城内守卫夹攻围困部队。",
+              "success": {
+                "result": "突击队攻入围军营道，守卫出城呼应，围军溃退；邻城仍由原守卫掌握，双方接回伤者，建立共同作战的协作。",
+                "nextEventIds": [
+                  "neighbor-return"
+                ]
+              },
+              "failure": {
+                "result": "突击陷入围军夹击，参战部伍严重伤亡；主角带幸存者及接出的居民、守卫退回原驻地，邻城失守，军阀进驻。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-alliance"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.raid_siege",
+            "ancient.domain.military.prisoners_retreat"
+          ]
+        },
+        {
+          "id": "neighbor-return",
+          "kind": "life",
+          "entry": "邻城解围已经成功。",
+          "situation": "",
+          "actions": "主角率众协助邻城守卫修补住处、车船，安排物资赈灾，组织恢复邻城生活。邻城守卫队长申请加入主角义军。",
+          "outcome": {
+            "result": "邻城守卫可听主角调度。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "regional-alliance"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.prisoners_retreat",
+            "ancient.culture.household_and_clan"
+          ],
+          "lifeBefore": {
+            "minYears": 2,
+            "maxYears": 4,
+            "purpose": "aftermath"
           }
         }
+      ]
+    },
+    {
+      "id": "regional-alliance",
+      "actIds": [
+        "ancient.sovereign-rise.contention"
+      ],
+      "narrativeRole": "等价战事的共同后续",
+      "label": "各路会盟",
+      "entry": "关道阻击或邻城解围已经结束，各路义军准备联合反攻军阀关口。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "alliance-command",
+          "kind": "settlement",
+          "entry": "各路准备共同出兵反攻军阀关口。",
+          "situation": "各路推主角为此次反攻的总统领，{{rebelAlly}}带自己的部伍参加联合。",
+          "actions": "主角与各路将领到会，向本次总统领陈说可出动的兵力、粮械与后方所需；军议围绕关前、侧路及接应的分担商议出兵。总统领下达各路任务，各将回营调动本部，留守者护卫驻地与家属。",
+          "rules": [
+            {
+              "id": "host-command",
+              "condition": "主角现有部众、驻地和供给足以承担多路接应，前役及各军往来已经形成由其统筹出兵的基础。",
+              "situation": "各路推主角为此次反攻的总统领，{{rebelAlly}}带自己的部伍参加联合。",
+              "disposition": "各部按主角军令进入关前、侧路与接应战线，{{rebelAlly}}率原部承担所领任务；共同指挥已经运转，各家继续带领自己的部众。",
+              "grantItems": [
+                "alliance-pact"
+              ],
+              "endsFlow": true,
+              "nextFlowIds": [
+                "joint-pass-campaign"
+              ]
+            },
+            {
+              "id": "allied-wing",
+              "condition": "主角本部需要诸军接应，{{rebelAlly}}现有部众和供给承担着各路联络与共同出兵的组织。",
+              "situation": "各路推{{rebelAlly}}为此次反攻的总统领，主角率本部担任一翼。",
+              "disposition": "各部按{{rebelAlly}}军令进入战线，主角直接统带本部执行一翼任务；家属转入联军保护的后方，共同出兵由{{rebelAlly}}调度。",
+              "grantItems": [
+                "alliance-pact"
+              ],
+              "endsFlow": true,
+              "nextFlowIds": [
+                "joint-pass-campaign"
+              ]
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.absorb_forces",
+            "ancient.domain.commerce.succession_public"
+          ]
+        }
+      ],
+      "assetRoles": [
+        "rebelAlly"
+      ]
+    },
+    {
+      "id": "joint-pass-campaign",
+      "actIds": [
+        "ancient.sovereign-rise.contention"
+      ],
+      "narrativeRole": "会盟后的共同战争",
+      "label": "合兵反攻关口",
+      "entry": "会盟共同军令已经生效，主角按主盟或一翼职责参加联合反攻。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "pass-battle",
+          "kind": "choice",
+          "entry": "联军按既定军令进入关口战场，本次反攻尚未结束。",
+          "situation": "{{rebelRival}}将主军驻在{{pass}}，关前坚垒与主军营道相连，联军可以从关前和侧路接战。",
+          "actions": "各部按会盟部署分路进兵，主角在所属职责内组织本部进攻、友军接应及后方护送，按所选办法同关口与主营守军交战。",
+          "question": "怎样同联军攻破关口与主营？",
+          "stakes": "关口和军阀主军的归属、联军及本部的存损。",
+          "check": {
+            "stat": "physique",
+            "difficulty": 18
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "稳占侧路",
+              "action": "向侧路据点逐步推进，依托友军牵制轮换进攻主营外围。",
+              "success": {
+                "result": "联军占住侧路后攻破主营，{{rebelRival}}被俘，主军投降或散去，联军各部进驻实际攻下的关口与营地，伤者随队送回后方。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              },
+              "failure": {
+                "result": "侧路进攻被压住，联军接应受阻，各部带损失退出关前并交护伤者；{{rebelRival}}仍独立控制主军与关口，继续吞并沿途驻地。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "两翼合击",
+              "action": "按共同军令同时进攻关前与营道，集中一部攻击两处守军的接合地带。",
+              "success": {
+                "result": "两路攻势接上，主营被破，{{rebelRival}}被俘；各部收下实际投降的军队、进驻攻下的地方，伤者和俘虏由后队接回。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              },
+              "failure": {
+                "result": "两路攻势被截开，各部受损退回后方并接护伤者；{{rebelRival}}仍领主军守关，掌握通路并继续向外扩张。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "突入主营",
+              "action": "率精锐穿过侧后险道，同正面牵制的友军配合，突击军阀发令的主营。",
+              "success": {
+                "result": "突击队攻入主营，擒获{{rebelRival}}，关前军缴械，联军接管关口；本部带回实际战果，后队接护幸存者与伤者。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              },
+              "failure": {
+                "result": "突击部伍遭主军截击，严重伤亡，联军掩护幸存者退向后方；{{rebelRival}}保有独立主军与关口，各路带受损部伍回驻。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "regional-lord"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege",
+            "ancient.domain.military.prisoners_retreat"
+          ]
+        }
+      ],
+      "assetRoles": [
+        "rebelRival",
+        "pass"
       ]
     },
     {
@@ -1294,837 +1424,51 @@
       "actIds": [
         "ancient.sovereign-rise.contention"
       ],
-      "narrativeRole": "本幕结果",
-      "label": "一方之势",
-      "entry": "主角已经从区域战事或援救邻地中实际取得县城及相连辖地，有足以持续守护的部众；现在处理这片区域的军政安排。",
+      "narrativeRole": "第二幕事业结果",
+      "label": "战后整军与部伍成长",
+      "entry": "关道反攻已经结束，主角存活并保有部众，进入战后处置。",
       "routing": "planned",
       "assetRoles": [
-        "prefecture",
-        "pass",
-        "camp",
-        "rebelAlly",
-        "courtier",
-        "elder",
-        "tally"
+        "rebelRival",
+        "rebelAlly"
       ],
       "events": [
         {
-          "id": "regional-arrives",
-          "kind": "scene",
-          "entry": "西洲各方都来试探你的位置。",
-          "situation": "{{elder}}带乡里代表来讨论已经掌握地区的权责，实际盟友与官署依现有关系提出安排；{{follower}}代表旧部参与。只处理当前已取得的地方，不把未取得的县城、州城或关隘当成你的领地。",
-          "outcome": {
-            "result": "已控制地方的兵民权责进入议定，参与各方提出自己的真实条件，主角尚未答复。",
-            "nextEventIds": [
-              "regional-choice"
-            ]
-          }
-        },
-        {
-          "id": "regional-choice",
-          "kind": "decision",
-          "entry": "主角已有实际力量，各方正在议定地方秩序。",
-          "situation": "{{elder}}代表乡里，既有盟友和官署按实际关系提出安排；你需要确定自己愿承担的政治位置。",
-          "question": "以什么方式经营这一方？",
-          "stakes": "主角的自主权、旧部归属和地方秩序。",
-          "options": [
-            {
-              "id": "self-rule",
-              "label": "独立立制",
-              "action": "以现有地盘和部众自行建立地方秩序，不接受新的朝廷收编。",
-              "outcome": {
-                "result": "你决定以现有力量独立立制，公开承担这片地方的军政责任；原来已接受的义务必须在随后处置中交代。",
-                "nextEventIds": [
-                  "regional-verdict"
-                ]
-              }
-            },
-            {
-              "id": "nominal-rule",
-              "label": "接受官身",
-              "action": "接受朝廷体系中的地方职司，按真实任命安排旧部。",
-              "outcome": {
-                "result": "你决定接受朝廷体系内的职司，现有兵权、辖地与调令按任官和收编规则处置。",
-                "nextEventIds": [
-                  "regional-verdict"
-                ]
-              }
-            },
-            {
-              "id": "shared-rule",
-              "label": "与地方共治",
-              "action": "与实际存在的盟友、乡里和旧吏共同承担地方事务。",
-              "outcome": {
-                "result": "你提出并参加地方共治，实际参与者及各自权限由已有力量与关系决定。",
-                "nextEventIds": [
-                  "regional-verdict"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "id": "regional-verdict",
-          "kind": "settlement",
-          "entry": "一方之势已经到最后一步，西洲各方要一个结果。",
-          "situation": "依据已选政治立场、真实兵权与辖地落实地方安排。旧部、乡里、实际盟友或上级按已有权力参与，不凭一次表态补发领土、兵力或承认。",
-          "rules": [
-            {
-              "id": "self-rule",
-              "condition": "主角已经选择自主承担所获区域，仍有实际部众与辖地。",
-              "disposition": "以现有部众和辖地承担独立军政职责；原有从属关系按这次明确选择解除，原上级和盟友作出相应回应，不要求重新取得已经占有的地方。",
-              "nextEventIds": [
-                "regional-aftermath"
-              ]
-            },
-            {
-              "id": "nominal-rule",
-              "condition": "主角已经选择朝廷体系内的地方职司，实际辖地与部众仍在。",
-              "disposition": "依任官规则落实所选职司及上级差遣；旧部承担已交付职责，官职对应真实辖地，不扩大未占有地区。",
-              "nextEventIds": [
-                "regional-aftermath"
-              ]
-            },
-            {
-              "id": "shared-rule",
-              "condition": "主角已经选择与实际盟友及地方力量共治，仍有自己的部众与明确辖地。",
-              "disposition": "按参与各方的实际力量落实共同军政责任；旧部有具体职守，原有盟约和损失继续生效。",
-              "nextEventIds": [
-                "regional-aftermath"
-              ]
-            }
+          "kind": "scene",
+          "entry": "关道反攻已经结束，主角存活并保有部众，进入战后处置",
+          "situation": "",
+          "actions": "主角和各路将领在联军指挥所召开战后议事，由总统领主持；各方依据本次作战的功过，通过‘世界规则’进行利益分配的博弈：谁都想要调拨更多的粮草、获取盐铁产区、提升军衔",
+          "outcome": {
+            "result": "军议结束，主角由博弈结果取得新职位和新的驻守范围；有实际的人手调度和物资变化",
+            "nextEventIds": [
+              "regional-aftermath"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.ranks_and_merit",
+            "ancient.domain.commerce.succession_public",
+            "ancient.domain.sovereignty.absorb_forces"
           ]
         },
         {
           "id": "regional-aftermath",
           "kind": "life",
-          "entry": "区域军政安排已经实际成立。",
-          "situation": "原来的伙伴有人守城，有人照顾家庭或回乡，{{clerk}}与地方人处理各自负责的生活。你以已确定的职权在这片区域主事，部众和居民承接此前的损失与收获。",
+          "entry": "战后军议已经结束，主角开始发展自己统带的部伍。",
+          "situation": "",
+          "actions": "主角在驻地招募人手、筹措粮械，组织各队合练战法、阵型和撤离，命骨干下属操练新兵体魄。",
           "outcome": {
-            "result": "实际辖地、部众和对外关系已经形成持续运转的一方力量，区域安排已落实，第二幕的问题已经得到回答。",
+            "result": "新旧部众能够按号令协同行动，守纪敢战。",
             "endsFlow": true,
             "nextFlowIds": []
           },
+          "worldCardRefs": [
+            "ancient.domain.military.training_command"
+          ],
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "区域权责已经成立，旧人承担不同职责，家人与居民在所得地方继续生活，盟友或上级按已定关系来往；尚未作出去向选择。"
-          }
-        }
-      ]
-    },
-    {
-      "id": "lost-territory",
-      "actIds": [
-        "ancient.sovereign-rise.contention"
-      ],
-      "narrativeRole": "受挫后的发展",
-      "label": "受挫与重整",
-      "entry": "上一行动未达成目标，尚有自己的落脚地与部众。承接这次已经发生的撤退、物资损失、伤亡或失地，处理返回后的生活与对手后续行动。",
-      "routing": "planned",
-      "assetRoles": [
-        "camp",
-        "follower",
-        "rebelAlly",
-        "artisan"
-      ],
-      "events": [
-        {
-          "id": "lost-grief",
-          "kind": "life",
-          "entry": "上次行动已经受挫，返回的人需要恢复生活。",
-          "situation": "撤回的部众与家人重新相处，修补这次真正损坏的器械与住处。若此前有伤亡或失地，处理其实际影响；若人手与原据点完整，则承接撤退劳顿、耗损和未达成的目标。{{follower}}与旧人依已有职责参与。",
-          "outcome": {
-            "result": "上次受挫已经落实到返回后的生活，原有人员、辖地与损耗依已发生的结果保留。",
-            "nextEventIds": [
-              "lost-rebuild"
-            ]
-          }
-        },
-        {
-          "id": "lost-rebuild",
-          "kind": "life",
-          "entry": "返回后的生活已经恢复，对手利用前一战的结果继续行动。",
-          "situation": "对手把兵力推向你仍保有的地方，旧友依已成立的关系来援或离开。你与现有骨干修复协作、部署守卫；接下来面对的是对手的新进逼。",
-          "outcome": {
-            "result": "现有部众在实际可用的地方安顿，守卫部署已经完成；人手、辖地和耗损沿用上次结果。",
-            "nextEventIds": [
-              "lost-defense"
-            ]
-          }
-        },
-        {
-          "id": "lost-defense",
-          "kind": "choice",
-          "entry": "实际重整已经完成，对手进逼尚存据点。",
-          "situation": "敌方试图夺取你剩下的立足之地，{{follower}}带幸存者守卫，旧友按真实盟约决定援助。",
-          "question": "怎样保住剩下的力量？",
-          "stakes": "这次行动关系到现有部众、实际控制的地方与同伴安危。",
-          "check": {
-            "stat": "physique",
-            "difficulty": 18
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "守住退路",
-              "action": "集中现有人手护住据点与居民撤离通路。",
-              "success": {
-                "result": "你守住剩下的立足之地，居民和幸存部众得以留下；此前失去的辖地没有回来。",
-                "nextEventIds": [
-                  "lost-return"
-                ]
-              },
-              "failure": {
-                "result": "剩余据点也失守，部众被打散或编走，主角失去独立基业。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "依地协防",
-              "action": "依靠熟悉的地形与已有盟友分担守卫。",
-              "success": {
-                "result": "协防挡住进逼，你以实际援助稳住剩余地方，相关盟约的责任更深。",
-                "nextEventIds": [
-                  "lost-return"
-                ]
-              },
-              "failure": {
-                "result": "协防失败，盟友与残部各自退走，你失去统合部众与保有地盘的能力。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            },
-            {
-              "id": "risky",
-              "label": "出击解围",
-              "action": "以现有骨干袭击对手进逼的侧翼。",
-              "success": {
-                "result": "侧击解除了眼前围困，你保住剩余据点但损失骨干，已失领土没有自动收复。",
-                "nextEventIds": [
-                  "lost-return"
-                ]
-              },
-              "failure": {
-                "result": "出击惨败，骨干死散，敌方接收剩余据点，自己的基业覆灭。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            }
-          ]
-        },
-        {
-          "id": "lost-return",
-          "kind": "scene",
-          "entry": "本次守卫已经完成，留下的地方与部众需要安顿。",
-          "situation": "剩余地方在本次守卫后保住。你让幸存者恢复生活，并按真实损失重新承担守土责任；下一次行动只能使用眼下的力量。",
-          "outcome": {
-            "result": "独立力量与实际地方保住，原有损失按已发生结果保留，此后以这些力量决定去向。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "reduced-future"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "capital-arrival",
-      "actIds": [
-        "ancient.sovereign-rise.order"
-      ],
-      "narrativeRole": "大战展开",
-      "label": "入京与京畿",
-      "entry": "你已经明确选择入京，带着实际拥有的力量与关系抵达京畿外围。",
-      "routing": "planned",
-      "assetRoles": [
-        "capital",
-        "road",
-        "pass",
-        "courtier",
-        "general",
-        "emperor"
-      ],
-      "events": [
-        {
-          "id": "capital-falls",
-          "kind": "scene",
-          "entry": "你率实际带来的部众抵达京畿外围。",
-          "situation": "外围城池已陷，残军与逃民往关门涌。{{general}}守不住全部城门，{{courtier}}急求接防；你依既定入京目的护送沿途军民并占据一段可守的位置。",
-          "outcome": {
-            "result": "你带来的人马与逃民在京畿外围落脚，接下一段实际能承担的防区；没有因此控制宫城。",
-            "nextEventIds": [
-              "capital-joint"
-            ]
-          }
-        },
-        {
-          "id": "capital-joint",
-          "kind": "scene",
-          "entry": "你已在京畿有落脚处，要与当地力量共同应对战事。",
-          "situation": "{{general}}有城防兵，{{courtier}}联络朝廷，{{rebelAlly}}有城外援军。沿用已成立的盟约与政治身份，处理交防、援军配合和保护百姓的实际事务。",
-          "outcome": {
-            "result": "实际合作方按约接防和协作，你在京畿有了可持续驻地；城内控制权与京外军镇仍各自掌握。",
-            "nextEventIds": [
-              "capital-rotation"
-            ]
-          }
-        },
-        {
-          "id": "capital-rotation",
-          "kind": "life",
-          "entry": "京畿各方暂时对峙。",
-          "situation": "旧部在防区轮换，伤者恢复，逃民重新谋生。{{courtier}}与{{general}}继续为各自立场争取支持，宫城的权力危机仍在发展。",
-          "outcome": {
-            "result": "你在京畿持续承担防区事务，部众与当地人有了真实联系，各方力量和立场已明。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "decisive-capital"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 3,
-            "context": "在已占防区经历战时生活、协作与损失，京畿争夺尚未裁定。"
-          }
-        }
-      ]
-    },
-    {
-      "id": "decisive-capital",
-      "actIds": [
-        "ancient.sovereign-rise.order"
-      ],
-      "narrativeRole": "天下争夺与人生后续",
-      "label": "京城与天下",
-      "entry": "已选择入京逐鹿并在外围立足，先处理京畿控制，随后面对仍据有外州的主要对手；不能从夺宫跳到天下太平。",
-      "routing": "planned",
-      "assetRoles": [
-        "capital",
-        "court",
-        "emperor",
-        "courtier",
-        "eunuch",
-        "general",
-        "rebelRival",
-        "throneSeal",
-        "contender",
-        "prefecture",
-        "follower",
-        "mentor",
-        "elder",
-        "home"
-      ],
-      "events": [
-        {
-          "id": "capital-founding-action",
-          "kind": "choice",
-          "entry": "已在京畿立足，尚未控制京城。",
-          "situation": "实际控制京城的守军掌着城门与宫防，旧朝官署各求出路。你以原有部众和已成立的协作夺取中枢；京外军镇和其他起兵者仍控制各自地方。",
-          "question": "怎样夺取京城的实际控制？",
-          "stakes": "京畿驻地、旧朝中枢与这次参战力量。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 22
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "分割守军",
-              "action": "争取已有盟友切断援军，再逐段攻取城防。",
-              "success": {
-                "result": "援军被阻，城防逐段失守，你控制京畿与宫城，旧朝失去实际权力。",
-                "nextEventIds": [
-                  "capital-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "援军突破封锁，你攻势受挫，失去外围阵地。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "内外合击",
-              "action": "与已成立的内应及盟军约定同时行动。",
-              "success": {
-                "result": "内外配合夺下城门与宫防，你实际控制京畿，反对者败退。",
-                "nextEventIds": [
-                  "capital-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "内应或盟军失约，合击失败，你带残部退离京畿核心。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "决战破城",
-              "action": "集中主力与京畿守军决战，突破后直接夺宫防。",
-              "success": {
-                "result": "守军主力败退，你实际取得城门、宫防与中枢驻地；京外辖地和军镇尚不在你掌握之中。",
-                "nextEventIds": [
-                  "capital-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "主力决战失利，京畿仍在敌手，你只能带残部撤走。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "capital-reckoning",
-          "kind": "settlement",
-          "entry": "京城已在本次行动中取得，京外尚未统一。",
-          "situation": "以实际控制的京城安顿守军与居民，处理退出中枢的旧朝势力；京外仍活跃的军镇与起兵者按自身利益部署。",
-          "rules": [
-            {
-              "id": "capital-held",
-              "condition": "本次京畿行动已实际取得京城与中枢驻地。",
-              "disposition": "接管京城军政，安顿本次参战者与居民，承担现有控制范围；尚未解决的主要对手依然控制各自地方。",
-              "nextEventIds": [
-                "realm-front"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "realm-front",
-          "kind": "life",
-          "entry": "京城控制已经落实，主要外部对手仍在争夺。",
-          "situation": "你从实际控制范围组织战线，旧部与驻地居民承受战时生活，{{contender}}联合京外反对力量；家人和留守者的生活承接长年征战。",
-          "outcome": {
-            "result": "本方与京外主要对手的战线实际展开，天下归属尚未裁定。",
-            "nextEventIds": [
-              "realm-campaign"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 3,
-            "context": "京城已控制，战事尚未结束。实际驻地轮换守卫、安顿家庭，外部对手继续行动；不预写全国归附或新朝太平。"
-          }
-        },
-        {
-          "id": "realm-campaign",
-          "kind": "choice",
-          "entry": "京畿已经控制，京外主要对手正联合进逼。",
-          "situation": "{{contender}}统合仍活跃的反对力量，依实际拥有的城镇和军队争夺通往京畿的战线。旧朝军镇与原有盟友依已发生的关系参战、守土或中立；你从京畿与西洲实有力量出发处理这场战役。",
-          "question": "怎样击破争夺天下的主力？",
-          "stakes": "主要战线、京畿与各地军政归属。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 22
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "稳住后方推进",
-              "action": "以现有驻地互相支援，集中兵力逐段切断对手主军的交通。",
-              "success": {
-                "result": "现有部伍与实际归附者协同推进，对手主军失去交通后战败，各主要战线的守军撤退或停止抵抗；具体归属尚待处置。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "推进被对手截断，外线驻地失守，你撤回仍由自己控制的京畿与西洲核心，转为守势；对手进入已经丢失的地方。",
-                "nextEventIds": [
-                  "realm-reverse"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "分化与会战并行",
-              "action": "以既有盟约争取实际愿意协作的力量，分担牵制，再集中旧部迎击对手主军。",
-              "success": {
-                "result": "实际合作方完成牵制，主军会战获胜；敌对军镇失去联合支撑，各自提出归附或退出战线的安排。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "协作失效，会战失利，实际参战旧部受损；你保有中枢和原有后方，敌方开始包围外线。",
-                "nextEventIds": [
-                  "realm-reverse"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "集中主力决战",
-              "action": "投入核心部伍突破对手联军的主阵，把主战线胜负押在这次集中交战。",
-              "success": {
-                "result": "对手联军主力被击溃，争天下的军事联合瓦解；你保有实有中枢与后方，接下来处置各地真实归属。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "决战失利，骨干损耗，外线被迫撤回；敌方沿胜势逼向中枢，你仍有实际留守力量可以组织防守。",
-                "nextEventIds": [
-                  "realm-reverse"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "realm-reverse",
-          "kind": "scene",
-          "entry": "外线战役已经失利，核心与后方仍在。",
-          "situation": "你安顿这次受损的部众，把前线转为守卫中枢与后方；实际盟友在压力下决定援助或离开，敌军沿夺得的道路进逼，幸存者重新承担防守。",
-          "outcome": {
-            "result": "先前战败的失地与伤亡已经落实，新的处境是核心遭围攻，双方力量与职责随之改变。",
-            "nextEventIds": [
-              "realm-counterstroke"
-            ]
-          }
-        },
-        {
-          "id": "realm-counterstroke",
-          "kind": "choice",
-          "entry": "前一战已败，敌军转而进逼保有的核心，守势部署已经完成。",
-          "situation": "{{contender}}率各主要对手的联军主力围攻中枢，各方指挥与精锐都投入了这场决定性战役。你据实际城防与后方迎战，{{follower}}带幸存者，仍在的伙伴各担职责。前一战失地与伤亡保留，这次战事决定双方还能否继续争天下。",
-          "question": "怎样守住中枢并击败主要对手的联军？",
-          "stakes": "仍保有的中枢、后方与独立力量。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 22
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "据守反击",
-              "action": "依靠真实城防消耗围攻，轮换骨干，待敌军分散后逐段反击。",
-              "success": {
-                "result": "守卫顶住围攻并在敌军分散后反击，{{contender}}的联军主力被击溃，联军指挥被俘，其余主要军镇交出兵权与辖地归附，争天下的军事联合终结；旧伤亡不会补回。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "核心城防失守，幸存者向实际仍可撤守的方向退去，天下争夺转入最后保全。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "内外协同解围",
-              "action": "由城内旧部守住主要防线，与实际仍在外的援手夹击围攻部队。",
-              "success": {
-                "result": "内外配合歼破围攻主力，{{contender}}败亡，参战军镇失去独立争夺力量并交出辖地与兵权；你保住中枢，取得主要对手的实际降附，前次伤亡仍在。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "内外协作被切断，核心无法守住，你带能带出的旧人退出，准备最后撤守。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "突击围攻主阵",
-              "action": "带现有骨干突入敌军围攻主阵，以留守部队掩护核心与居民。",
-              "success": {
-                "result": "围攻主阵被突破，{{contender}}及各方主将被擒，联军主力投降，剩余守军交出辖地；主要对手失去独立争夺天下的力量，骨干承担本次真实伤亡。",
-                "nextEventIds": [
-                  "realm-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "突击失败，核心旧部损耗，敌军攻入中枢；残部尚存，进入最后撤守与败局处置。",
-                "endsFlow": true,
-                "nextFlowIds": [
-                  "last-stand"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "realm-reckoning",
-          "kind": "settlement",
-          "entry": "主要对手的战役力量已经在实际行动中被解决。",
-          "situation": "主要对手已在上一战败亡、被俘或降附。处理其原有军镇、辖地与官署的实际交接，结束独立军令；合作方按已成立的盟约交付约定权力，原有军队与地方随之进入同一统辖。战死或失散的旧人不参与封赏。",
-          "rules": [
-            {
-              "id": "campaign-won",
-              "condition": "外线战役获胜，主要对手主军战败，各战线已撤退、投降或停止抵抗。",
-              "disposition": "按实际战果接管归附辖地，安置军队与地方；既有合作和任职通过此次权力更替处置，新秩序取得可持续运行的实际范围。",
-              "nextEventIds": [
-                "realm-foundation"
-              ]
-            },
-            {
-              "id": "core-defended",
-              "condition": "外线战败后转入守势，核心反击实际解决了主要对手的进逼与联合力量。",
-              "disposition": "接收已败主要对手交出的军队、辖地与官署，原军镇不再各发独立军令，战线随归附结束；此前人员与器械损失仍在，军政交接按本次胜利所得落实。",
-              "nextEventIds": [
-                "realm-foundation"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "realm-foundation",
-          "kind": "settlement",
-          "entry": "主要对手已解决，战后辖地与军队实际交付。",
-          "situation": "主要对手已退出争夺，辖地军政已经交付。你在京城建朝即位，确定国号与中枢，任命仍在的开国同伴及归附人才承担中央和地方职务，旧盟约转为新朝已经议定的权责。",
-          "rules": [
-            {
-              "id": "throne-established",
-              "condition": "主要对手得到实际解决，军政交付已经成立，可以在这些辖地建立新朝。",
-              "disposition": "在已经取得的统辖范围建立新朝并正式即位，交付各地任命与军令，主角以皇帝身份承担最高权力；授印记录此次建朝的既成结果。",
-              "nextEventIds": [
-                "new-court"
-              ],
-              "grantItems": [
-                "throne-seal"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "new-court",
-          "kind": "life",
-          "entry": "新朝已立，主角开始统治。",
-          "situation": "你以新朝统治者身份在宫城召集朝议，任用参与开国的人处理军队、州县与百姓安顿。家人从逃难者成为皇室，旧部有人领兵在外，有人留朝；他们对你的称呼与相处已不同从前。",
-          "outcome": {
-            "result": "新朝朝廷与地方开始实际运作，主角承担统治天下的责任，旧朝权力已经退出。",
-            "nextEventIds": [
-              "new-reign-years"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 4,
-            "maxYears": 7,
-            "context": "新朝初年的朝政、战后恢复与家人生活：旧部进入新职，州县恢复交通耕作，主角在宫中与家人适应新的身份。"
-          }
-        },
-        {
-          "id": "new-reign-years",
-          "kind": "life",
-          "entry": "新朝持续运转，开国之后进入长期治理。",
-          "situation": "在已经建立的新朝里，你处理州县争端、守边将领与朝臣的分歧，看到战后的村镇重新有了市集。开国同伴有人成家、有人成为朝臣，有人老病归乡；你的子女在宫中长大，逐渐理解这份权力所承担的责任。",
-          "outcome": {
-            "result": "新朝经历实际治理，百姓与旧部的生活已有持续变化，主角仍是承担最高军政权力的统治者。",
-            "nextEventIds": [
-              "new-crown-transfer"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 5,
-            "maxYears": 8,
-            "context": "新朝的长期治理、家人相处和旧臣变化。表现不同地方恢复的生活，以及统治者与亲友的距离和牵挂。"
-          }
-        },
-        {
-          "id": "new-crown-transfer",
-          "kind": "settlement",
-          "entry": "执政多年，新朝需要完成最高权力的正式交接。",
-          "situation": "你按本朝已经成立的继位制度确定接手者，交付朝政与军队的统辖权，朝臣和地方依制度承认继任者。",
-          "rules": [
-            {
-              "id": "crown-transferred",
-              "condition": "主角建立的新朝仍在运转，继任者按已经成立的制度接掌最高权力。",
-              "disposition": "新君实际即位并接掌朝政与军队，主角退位，日常政务由新君与朝臣承担。",
-              "nextEventIds": [
-                "retired-sovereign"
-              ]
-            }
-          ],
-          "lifeBefore": {
-            "minYears": 4,
-            "maxYears": 7,
-            "context": "执政后期的家人、旧臣和后来人：继任者逐渐承担政务，老臣交替，主角经历老病与相处方式的改变。"
-          }
-        },
-        {
-          "id": "retired-sovereign",
-          "kind": "life",
-          "entry": "最高权力已经正式交接，主角退位生活。",
-          "situation": "你住在退居之所，与尚在的家人、故交相处。旧臣来探望时会说起新朝的人事和家乡变化；新君处理朝政，你不再亲自主持。故友的去世与晚辈的成长成为生活的一部分。",
-          "outcome": {
-            "result": "主角已退位并经历实际退居，新君持续治理，新朝与百姓生活没有因主角退出而停止。",
-            "nextEventIds": [
-              "dynasty-legacy"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 5,
-            "maxYears": 8,
-            "context": "退位后的日常、旧友探访、家人聚散与身体老去；新君实际主政，主角以退居者身份看见新朝的后续。"
-          }
-        },
-        {
-          "id": "dynasty-legacy",
-          "kind": "life",
-          "entry": "退位多年，开国的一代渐渐老去。",
-          "situation": "在退居生活里，你看见自己建立的朝廷仍在运转，故土的后来人已有不同于逃难年代的生活。尚在的旧友、家人和晚辈各有归处，你面对一生的所得与牺牲。",
-          "outcome": {
-            "result": "这一生从布衣、聚众与征战走到建立新朝、执政和正式传承，主角已经退位；实际留下的秩序与损失均已可见。",
-            "endsFlow": true,
-            "nextFlowIds": []
-          },
-          "lifeBefore": {
-            "minYears": 3,
-            "maxYears": 6,
-            "context": "退位后的晚年：故土与宫中的后人、开国故交的离去，以及新朝持续运转带来的生活变化。"
-          }
-        }
-      ]
-    },
-    {
-      "id": "last-stand",
-      "actIds": [
-        "ancient.sovereign-rise.order"
-      ],
-      "narrativeRole": "败势中的最终取舍",
-      "label": "最后一线",
-      "entry": "京畿或天下战事失败，幸存部众尚在，处理撤守与最后保全；是否仍有地方以实际历史为准。",
-      "routing": "planned",
-      "assetRoles": [
-        "capital",
-        "general",
-        "rebelRival",
-        "follower",
-        "elder"
-      ],
-      "events": [
-        {
-          "id": "last-choice",
-          "kind": "choice",
-          "entry": "败局已经压到眼前，残部和百姓还有最后一次选择。",
-          "situation": "实际仍在追击的敌军控制主要通路，幸存旧部护送居民离开失守地区。{{follower}}等人只按真实生死参与；你们必须用现有力量争取一条撤守通路。",
-          "question": "护人撤守、合残部再守，还是决死反击？",
-          "stakes": "残部与百姓的性命、最后一点基业，都在这一选择里。",
-          "check": {
-            "stat": "charisma",
-            "difficulty": 21
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "护人撤守",
-              "action": "带百姓与残部退到能守的地方，放弃京畿。",
-              "success": {
-                "result": "你护送居民与残部退出京畿，抵达仍实际可守的地方，未能完成此前的入京目标。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "退路被截，百姓失散；你只带少数人脱身，基业去了大半。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "合残部再守",
-              "action": "收拢残部与百姓，在城门/旧宅再守一次。",
-              "success": {
-                "result": "你借地形守到对方退兵，保住残部与百姓；京畿仍在敌手，你却留下了一线。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "旧宅守不住，{{follower}}被擒；你保住了少数人，基业散了。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "决死反击",
-              "action": "以残部突击追兵打开撤离通路，掩护幸存者抵达实际可守的地方。",
-              "success": {
-                "result": "夜袭打穿追兵的包围，你带残部和居民撤到仍可守的旧地；京畿仍在敌手，未因此夺回天下。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              },
-              "failure": {
-                "result": "夜袭中伏，{{follower}}战死；你只身脱身，基业覆灭。",
-                "nextEventIds": [
-                  "last-reckoning"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "id": "last-reckoning",
-          "kind": "settlement",
-          "entry": "最后行动已经结束，你与残部的去向要落定。",
-          "situation": "在最后行动留下的真实据点或避难处，幸存者处理伤亡与去向；已死或被擒的人不重新出现。",
-          "rules": [
-            {
-              "id": "line-preserved",
-              "condition": "最后行动保住了残部与百姓，还有一块可守的地方。",
-              "disposition": "你退守实际保住的地方，安顿残部与居民，不再争夺京畿。",
-              "nextEventIds": [
-                "last-aftermath"
-              ]
-            },
-            {
-              "id": "line-broken",
-              "condition": "基业已散，但你与少数人活着退出。",
-              "disposition": "独立基业已经终结，你与少数幸存者退出争夺，不以从头再来延续已经结束的事业。",
-              "endsFlow": true,
-              "nextFlowIds": []
-            },
-            {
-              "id": "line-extinguished",
-              "condition": "最后行动失败，残部覆灭，只剩极少数人。",
-              "disposition": "残部与基业覆灭，幸存者面对实际损失，逐鹿事业已经结束。",
-              "endsFlow": true,
-              "nextFlowIds": []
-            }
-          ]
-        },
-        {
-          "id": "last-aftermath",
-          "kind": "life",
-          "entry": "最后行动保住了残部、百姓和可守的地方，撤守后的生活已经开始。",
-          "situation": "你仍承担现有地方与幸存者的安顿责任，伤者恢复，旧部各寻生计。已死亡、被俘和失散的人按真实状态留在此后生活中，不恢复失去的权力与队伍。",
-          "outcome": {
-            "result": "撤守后的地方生活与现有职责已经落实，你仍承担幸存者和地方的责任，随后处理这些职责的交接与退居。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "western-succession"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 3,
-            "maxYears": 6,
-            "context": "最后行动之后幸存者的实际生活；承接失去的权力与同伴，不恢复已经覆灭的基业。"
+            "purpose": "aftermath"
           }
         }
       ]
@@ -2135,51 +1479,683 @@
         "ancient.sovereign-rise.order"
       ],
       "narrativeRole": "人生道路",
-      "label": "入京或留守",
-      "entry": "你已在西洲形成一方势力，上一幕的实际权力安排已经落定。",
+      "label": "入京或自立",
+      "entry": "第二幕部伍成长已经结束，主角仍统带本部。",
       "routing": "planned",
       "assetRoles": [
-        "home",
-        "court",
-        "courtier",
         "follower",
-        "elder"
+        "clerk"
       ],
       "events": [
         {
           "id": "future-choice",
           "kind": "decision",
-          "entry": "京畿局势动荡，各方争夺朝廷；西洲也需要有人继续主持。",
-          "situation": "{{courtier}}带来京畿的消息与邀约，{{follower}}愿随你行动，{{elder}}希望故土不再失守。是否离开西洲是你本人的道路取舍。",
-          "question": "入京争取天下，还是留守西洲？",
-          "stakes": "入京把你卷入天下争夺，留守把余生重心放在已建成的地方与旧人。",
+          "entry": "主角统带第二幕形成的部伍。",
+          "situation": "旧朝军队正在向西洲集结。",
+          "actions": "主角与{{follower}}、{{clerk}}商议本部的政治道路，向会盟各方说明自己的决定。",
+          "question": "接下来以什么身份争天下？",
+          "stakes": "本部在会盟中的政治位置，以及军令、任官由谁掌握。",
           "options": [
             {
               "id": "capital",
               "label": "入京",
-              "action": "带愿随行的力量赴京，西洲按现有权责留下守土者。",
+              "action": "以会盟共同旗号参与东进，商定本部与各军的协作。",
               "outcome": {
-                "result": "你决定入京争取天下，已有力量与政治关系随你进入京畿，故土按真实安排留守。",
+                "result": "主角以会盟成员身份参加共同战争，本部与诸军按已成立的联合军令协作。",
                 "endsFlow": true,
                 "nextFlowIds": [
-                  "capital-arrival"
+                  "outer-warlord",
+                  "capital-arrival",
+                  "outer-garrison"
                 ]
               }
             },
             {
-              "id": "west",
-              "label": "留守西洲",
-              "action": "拒绝赴京邀约，继续经营西洲与现有部众、盟友的生活。",
+              "id": "independent",
+              "label": "自立",
+              "action": "召集所辖地方与部伍的主事者，提出以自己的名义组织政权。",
               "outcome": {
-                "result": "你决定留守西洲，不参加京畿争夺；实际拥有的地盘、兵权与外部约束都继续存在。",
+                "result": "主角与本部确定建立独立地方政权的政治道路，并向会盟说明这一决定。",
+                "nextEventIds": [
+                  "local-regime"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.absorb_forces"
+          ]
+        },
+        {
+          "id": "local-regime",
+          "kind": "scene",
+          "entry": "主角已经选择自立。",
+          "situation": "",
+          "actions": "主角与{{clerk}}召集所属地方的主事者和部将，商定自己的正式旗号和符号，给部下和骨干授职赏俸；{{follower}}参与本部统带的分工。",
+          "outcome": {
+            "result": "主角建立独立的地方政权；与会盟保持共同对敌的合作。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "outer-warlord",
+              "capital-arrival",
+              "outer-garrison"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.absorb_forces"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outer-warlord",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "京外战争的适用经历",
+      "label": "尚存地方军阀",
+      "entry": "关道军阀主军仍在，主角仍有可参战的部众。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "realm-campaign",
+          "kind": "choice",
+          "entry": "关道军阀仍有主军，主角能够率部参战。",
+          "situation": "{{rebelRival}}以关口与沿路驻军控制西洲向东的通路。",
+          "actions": "主角与{{clerk}}依据地形商议本部与友军的分担；{{follower}}率所属部伍按选定办法进攻。",
+          "question": "怎样对付控制关道的军阀主军？",
+          "stakes": "关道、军阀主军和主角部众的损益。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "切断关外接应",
+              "action": "由本部逐段争夺外侧军路，依托友军牵制主营，封阻关外驻军往来。",
+              "success": {
+                "result": "关外接应被截，主营守军投降，{{rebelRival}}被俘；联军接管关口，本部接收所攻取的驻地与降附人手。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              },
+              "failure": {
+                "result": "本部在外侧军路受挫，损失兵员与粮械；{{rebelAlly}}率会盟另一路攻下主营，俘获{{rebelRival}}，关口与主要降军归会盟接管，主角带受损部伍参加后续战争。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "合击关口主营",
+              "action": "与友军约定正面和谷地的进兵时机，由本部与另一翼交相攻打关口主营。",
+              "success": {
+                "result": "两路兵马攻破主营，{{rebelRival}}被擒，其直属军队交兵；关隘与相连驻地由参战各部接管，本部力量扩大。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              },
+              "failure": {
+                "result": "本部攻势被军阀截断，折损兵员并放弃前沿；{{rebelAlly}}调集会盟另一翼攻破关口，军阀主军交兵，主要驻地由会盟掌握，主角依靠共同调度继续参战。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "穿阵袭取主帅",
+              "action": "以正面兵马牵制关军，主角率精锐沿侧后险道突袭{{rebelRival}}所在主营。",
+              "success": {
+                "result": "突击部伍攻入主帐，{{rebelRival}}被俘，主营失去号令，所属驻军交兵；本部取得该路的营地与归降部伍。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              },
+              "failure": {
+                "result": "突击部伍陷入夹击，骨干和士兵严重伤亡；会盟主力随后攻下主营并擒获{{rebelRival}}，主角率幸存者并入共同进军，主要战果与新增部伍掌握在会盟手中。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "capital-arrival",
+                  "outer-garrison"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege"
+          ]
+        }
+      ],
+      "assetRoles": [
+        "rebelRival",
+        "follower",
+        "clerk",
+        "rebelAlly"
+      ]
+    },
+    {
+      "id": "capital-arrival",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "从西洲进入中枢战争",
+      "label": "突破渡防",
+      "entry": "关道再战已经结束，或关道军阀已在第二幕被击败。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "east-passage",
+          "kind": "choice",
+          "entry": "主角仍率部参加共同战争。",
+          "situation": "旧朝封住通往京畿的正渡，岸上弓弩与调度战船相互照应，重兵把守。",
+          "actions": "主角与{{clerk}}依据地形商议本部与友军的渡河办法。",
+          "question": "怎样越过旧朝封锁的渡防？",
+          "stakes": "本部东进通路、兵力与船只，以及对友军的依靠。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "接应侧渡",
+              "action": "借友军牵制正渡，沿支汊以小舟分批运送本部，布置两岸接应。",
+              "success": {
+                "result": "本部在侧岸站住，船队接通后续兵马，联军从侧渡进入京畿；主角保有较完整的部众与运输船只。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "本部侧渡受阻，部分船只与兵员损失；{{rebelAlly}}从另一渡段上岸，派舟接应，本部依靠他的渡路进入京畿。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "两岸夹击",
+              "action": "由一部沿河牵制岸军，主角与{{follower}}率另一部渡向侧岸，与友军约时夹攻渡头。",
+              "success": {
+                "result": "两岸兵马夹攻夺下渡头，旧朝河防退却，本部掌握可供各军使用的正渡，联军东进通路贯通。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "本部夹击被截开，失去部分兵力与船只；友军在下游立足并接纳退回部伍，主角随其东进，本部不再独掌渡运。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "夺敌指挥船",
+              "action": "主角率亲随穿过敌岸封锁，突击调度渡防的主船，由{{follower}}带后队沿河接应。",
+              "success": {
+                "result": "主船被夺，河防号令断开，联军趁势渡河；本部取得主渡的船只与岸防位置。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "亲随被截在敌岸，骨干与船只损失惨重；友军接走幸存者，主角率受损本部经盟军渡段进入京畿，行动更加依靠对方。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege"
+          ]
+        }
+      ],
+      "assetRoles": [
+        "rebelRival",
+        "rebelAlly",
+        "clerk",
+        "follower"
+      ]
+    },
+    {
+      "id": "outer-garrison",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "京外战争的适用经历",
+      "label": "攻破军镇",
+      "entry": "关道再战已经结束，或关道军阀已在第二幕被击败。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "garrison-campaign",
+          "kind": "choice",
+          "entry": "主角率部参加共同战争。",
+          "situation": "{{general}}据守通往京畿的陆路；{{rebelAlly}}的部伍在另一条山路与镇军相持。",
+          "actions": "主角与{{clerk}}依据地形分派本部与友军的牵制、进攻及接应。",
+          "question": "怎样突破旧朝军镇的陆路防线？",
+          "stakes": "主寨及通京军路、本部伤亡和能够带入京畿的力量。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "断运逼营",
+              "action": "占住谷地的转运岔口，截断主寨外来供给，依托友军牵制营垒。",
+              "success": {
+                "result": "主寨供给中断，{{general}}与直属部伍交兵，沿路驻军撤下阻拦；本部接管转运通路及投降兵员。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "镇军保住本部所攻的转运线，本部消耗粮械而未得主寨；{{rebelAlly}}率会盟另一路攻入后寨，{{general}}与镇军交兵，主要军路与降军由会盟接管，主角随军进入京畿。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "攻隘牵后",
+              "action": "以一部牵制主寨，主角率另一部争夺山口，配合友军从外侧攻打镇军后路。",
+              "success": {
+                "result": "山口与后路同时失守，{{general}}交出主寨，镇军主力放下兵器；主角与友军分别接管通京军路和营地。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "本部攻隘受挫，前队折损；会盟另一翼攻下主寨，{{general}}交出军令，主角带余部随军进入京畿，主要接应、降军与军路掌握在会盟手中。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "突袭主寨",
+              "action": "主角率精锐沿山后小径穿插主寨，由{{follower}}配合友军在寨外牵制镇军。",
+              "success": {
+                "result": "精锐突入主寨，{{general}}被擒，镇军失去指挥，营垒向联军交付；本部接收该路兵马与营地。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              },
+              "failure": {
+                "result": "突击遭主寨围截，骨干与兵员重损；会盟主力随后攻破营垒、俘获{{general}}，主角带幸存者随军进入京畿，以受损本部继续行动，镇军与营地由会盟接管。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "decisive-capital"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege"
+          ]
+        }
+      ],
+      "assetRoles": [
+        "general",
+        "follower",
+        "rebelAlly",
+        "clerk"
+      ]
+    },
+    {
+      "id": "decisive-capital",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "推翻旧朝的共同战事",
+      "label": "京城易手",
+      "entry": "旧朝防线一役已经结束，主角仍率部随军。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "capital-founding-action",
+          "kind": "choice",
+          "entry": "主角与诸军已经进入京畿。",
+          "situation": "旧朝仍守宫禁与城门，援军正从外地赶来。",
+          "actions": "主角与{{clerk}}商议城内联络和城外援路，同友军划分进攻地段；{{follower}}带本部前队，主角按所选办法争夺所负责的入城通路。",
+          "question": "怎样打开本部负责的入城通路？",
+          "stakes": "本部的战果、伤亡与入京后的军政位置。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "动摇城内人心",
+              "action": "{{clerk}}派部下乔装普通百姓，提前散播“天命转移”叙事。",
+              "success": {
+                "result": "城内人心惶惶，守军松懈，本部先占城门并护送各军入城，宫禁守军交兵；主角部众掌握该门与相连街区。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              },
+              "failure": {
+                "result": "朝廷官员出面宣示旧朝仍承天命，守军维持城防，本部攻门受阻；{{rebelAlly}}另一路夺取东门、接收宫禁守军投降并接应本部，主角带余部随军入京，入城调度掌握在盟友手中。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "截援合攻",
+              "action": "由一部与友军截阻城外援兵，主角集中所属兵马攻打约定城门，{{follower}}带队接应前锋。",
+              "success": {
+                "result": "援兵被截，本部攻破城门，联军随之入京，宫禁守军交兵；主角取得所攻地段的驻军与城防职责。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              },
+              "failure": {
+                "result": "本部截援受挫，攻城者伤亡并退离所攻城门；{{rebelAlly}}的另一翼夺取东门、接收宫禁守军投降，本部随其入城，主角带兵守住分派的城防。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "率亲军夺门",
+              "action": "主角率骨干突击城门，{{follower}}带后队配合外侧友军，在增援到达前攻打门楼与守军。",
+              "success": {
+                "result": "亲军夺下城门，联军进入城中截断宫禁援路，旧朝中枢军队投降；本部取得突击战果与对应驻地。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              },
+              "failure": {
+                "result": "亲军在门内遭围击，骨干与士兵惨重伤亡；盟军从别门进城、迫使宫禁守军交兵后接出幸存者，主角带受损本部入京，主要军令与城防由盟友掌握。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "external-settlement"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.raid_siege"
+          ],
+          "lifeBefore": {
+            "minYears": 1,
+            "maxYears": 3,
+            "purpose": "aftermath"
+          }
+        }
+      ],
+      "assetRoles": [
+        "rebelAlly",
+        "clerk",
+        "follower"
+      ]
+    },
+    {
+      "id": "external-settlement",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "共同战争形成的实际地位",
+      "label": "会盟权力冲突",
+      "entry": "联军已经入京。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "realm-reckoning",
+          "kind": "decision",
+          "entry": "主角与诸军已经入京。",
+          "situation": "",
+          "actions": "主角与{{clerk}}在京中参加诸军议事，围绕地方任官、部伍指挥与最高权力同{{rebelAlly}}交涉，向本部将领说明最终决定。",
+          "question": "是否接受{{rebelAlly}}长期统掌军令与地方任官？",
+          "stakes": "主角的政治身份、本部与辖地的最高权力，以及与旧盟友的关系。",
+          "options": [
+            {
+              "id": "independent-command",
+              "label": "争取自主军令",
+              "action": "坚持由本部决定所属军令与地方任命，回绝将最高权力交给{{rebelAlly}}。",
+              "outcome": {
+                "result": "双方会盟破裂，原联合驻军各归所属，互相军令不再适用；主角与{{rebelAlly}}成为争夺天下的对手。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "realm-rivalry"
+                ]
+              }
+            },
+            {
+              "id": "allied-service",
+              "label": "接受盟主统辖",
+              "action": "接受{{rebelAlly}}主持最高军令与任官，以本部参与新朝建立。",
+              "outcome": {
+                "result": "主角与诸军共奉{{rebelAlly}}为君，所领地方与部众纳入新朝军令及任官，主角成为开国臣属。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "minister-life"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.court.faction_coalition",
+            "ancient.domain.sovereignty.absorb_forces"
+          ],
+          "lifeBefore": {
+            "minYears": 1,
+            "maxYears": 3,
+            "purpose": "aftermath"
+          }
+        }
+      ],
+      "assetRoles": [
+        "rebelAlly",
+        "clerk"
+      ]
+    },
+    {
+      "id": "realm-rivalry",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "最高军令的决定性争夺",
+      "label": "一统会盟",
+      "entry": "主角与{{rebelAlly}}已经决裂，双方各有能独立发令的部众。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "rival-campaign",
+          "kind": "choice",
+          "entry": "双方会盟已经破裂，各自统带部众。",
+          "situation": "{{rebelAlly}}以直属军队控制连接京畿与诸地的军路，主角所属驻地受到其前锋威胁。",
+          "actions": "主角与{{clerk}}派所属将领分担牵制和进攻，{{follower}}率本部一翼与主角协同作战。",
+          "question": "怎样与旧盟友争夺天下军令？",
+          "stakes": "双方主军、所辖地方及最高军令。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "稳占军路",
+              "action": "以本部守备为依托争夺相连军路，牵制对方驻军，逐步压缩其主营接应。",
+              "success": {
+                "result": "对方外营与主营的联系被切断，主军交兵，{{rebelAlly}}被俘；所属将领向主角交付军令与辖地，天下最高军令归于主角。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "本部在军路争夺中失利，失去前沿驻地，退入仍掌握的核心城防；{{rebelAlly}}的主军追近。",
+                "nextEventIds": [
+                  "rival-counterstroke"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "合击主营",
+              "action": "主角率正面部伍牵制对手，命{{follower}}与所属另一翼绕击主营侧后，约时合攻。",
+              "success": {
+                "result": "正面与侧翼攻破主营，{{rebelAlly}}被擒，其直属部队放下兵器；各镇交出独立军令，主角统合主要辖地与军队。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "合击被对手分开，参战部伍折损并退守核心，{{rebelAlly}}继续指挥主军追击。",
+                "nextEventIds": [
+                  "rival-counterstroke"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "穿阵擒帅",
+              "action": "以各路牵制敌军，主角率精锐穿插主帐方向，{{follower}}带后队沿突击路线接应。",
+              "success": {
+                "result": "主角部众攻入主帐，{{rebelAlly}}被俘，所属军队向主角交兵、交驻地；原竞争军令归为一体。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "突击遭夹击，精锐与骨干严重伤亡，主角带幸存者退入核心城防；{{rebelAlly}}率主军进逼。",
+                "nextEventIds": [
+                  "rival-counterstroke"
+                ]
+              }
+            }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege"
+          ]
+        },
+        {
+          "id": "rival-counterstroke",
+          "kind": "choice",
+          "entry": "主角前役失利。",
+          "situation": "{{rebelAlly}}的围军封锁核心城防；城外一支本部骑兵尚未被围，与城内仍有联络。",
+          "actions": "主角与{{clerk}}比较围军部署，联络城外所属将领，商定出城与外侧进兵的时机，按所选办法反击围军。",
+          "question": "怎样以现有力量打破围军？",
+          "stakes": "核心驻地、本部存亡与对方主军。",
+          "check": {
+            "stat": "charisma",
+            "difficulty": 22
+          },
+          "options": [
+            {
+              "id": "safe",
+              "label": "夺路分围",
+              "action": "以守城兵牵制围军，命外侧所属部伍争夺营外通路，分割主营与侧翼。",
+              "success": {
+                "result": "围军主营失援，内外兵马攻入营中，{{rebelAlly}}被擒，主军交兵；各镇向主角交付军令与辖地。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "外侧骑兵被击溃，核心城防失守，本部缴械解散，辖地与军械由胜方接收；主角失去军队与政权。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "western-settlement"
+                ]
+              }
+            },
+            {
+              "id": "balanced",
+              "label": "内外合击",
+              "action": "约定城内出击与外侧进兵的时机，由主角率本部直击围军前阵，外侧兵马攻其主营。",
+              "success": {
+                "result": "内外夹击攻破主营，{{rebelAlly}}被俘，其所属军队交出号令与驻地，最高军令归于主角。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "城内外两路被分别击破，核心城防陷落，本部被击溃，余众被缴械，全部辖地由胜方接管，主角的争霸事业覆亡。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "western-settlement"
+                ]
+              }
+            },
+            {
+              "id": "risky",
+              "label": "亲军突营",
+              "action": "主角率亲军从围军薄处突向主帐，命城内外所属兵马同时牵制各路围军。",
+              "success": {
+                "result": "亲军攻入主帐，{{rebelAlly}}被擒，围军交兵，所属各地交付军令；主角以剩余部伍接掌最高权力。",
+                "endsFlow": true,
+                "nextFlowIds": [
+                  "founder-life"
+                ]
+              },
+              "failure": {
+                "result": "主角与亲军陷入主营包围，突击部伍覆灭，核心城防被攻破，原有军队与政权由胜方接收。",
                 "endsFlow": true,
                 "nextFlowIds": [
                   "western-settlement"
                 ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.reconnaissance",
+            "ancient.domain.military.raid_siege"
           ]
         }
+      ],
+      "assetRoles": [
+        "rebelAlly",
+        "follower",
+        "clerk"
       ]
     },
     {
@@ -2188,289 +2164,22 @@
         "ancient.sovereign-rise.order"
       ],
       "narrativeRole": "地方守成",
-      "label": "守土与地方生活",
-      "entry": "你已明确留守西洲，未参加京畿争夺；沿用实际地盘、部众与对外关系。",
+      "label": "归乡与晚年",
+      "entry": "主角争霸失败。",
       "routing": "planned",
       "assetRoles": [
-        "home",
-        "county",
-        "pass",
-        "road",
         "follower",
-        "elder",
-        "artisan",
-        "rebelRival",
-        "general"
-      ],
-      "events": [
-        {
-          "id": "west-council",
-          "kind": "scene",
-          "entry": "留守决定已经成立，旧地进入持续经营。",
-          "situation": "{{follower}}主持部众轮换，{{artisan}}修复真实受损的道路与寨防，乡里继续耕作。朝廷与其他军镇不再把你放在天下争夺的中心，但依旧有守土、盟约和供给的责任。",
-          "outcome": {
-            "result": "你把重心放回地方，按已有权责安排日常军民事务；政治影响局限在实际掌握的范围。",
-            "nextEventIds": [
-              "west-defense"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 3,
-            "maxYears": 5,
-            "context": "地方生产、旧部家庭与军民协作持续发展，昔日战友逐渐各有生活。"
-          }
-        },
-        {
-          "id": "west-defense",
-          "kind": "choice",
-          "entry": "西洲既有边界与外部对手发生实际冲突。",
-          "situation": "既有敌对军镇或义军越过边界争夺要道，受威胁的是你真实拥有的土地与居民；未形成的地盘不被假定为你的领地。",
-          "question": "怎样守住地方？",
-          "stakes": "本次行动的实际目标、投入的人手与已有基业。",
-          "check": {
-            "stat": "physique",
-            "difficulty": 18
-          },
-          "options": [
-            {
-              "id": "safe",
-              "label": "护住要道",
-              "action": "以已有寨防保护居民与关键道路，放弃难以防守的外围。",
-              "success": {
-                "result": "你守住核心道路与居民，代价落在实际投入的人力物力，地方基业得以继续。",
-                "nextEventIds": [
-                  "west-repair"
-                ]
-              },
-              "failure": {
-                "result": "外围地段失守，部分居民迁入核心地区；你保住较小的基业，实力与收入下降。",
-                "nextEventIds": [
-                  "west-repair"
-                ]
-              }
-            },
-            {
-              "id": "balanced",
-              "label": "协同御敌",
-              "action": "按已成立的盟约与军镇关系协同防守。",
-              "success": {
-                "result": "援手与旧部配合击退入侵，原有边界保住，盟约责任实际加深。",
-                "nextEventIds": [
-                  "west-repair"
-                ]
-              },
-              "failure": {
-                "result": "协作未成，边界被压缩，部众伤亡；你带地方人退守剩下的据点，仍有生计与权责。",
-                "nextEventIds": [
-                  "west-repair"
-                ]
-              }
-            },
-            {
-              "id": "risky",
-              "label": "出境反击",
-              "action": "以现有主力攻击入侵者后方，迫其退兵。",
-              "success": {
-                "result": "反击迫使对手退出，地方得以恢复生活，你承担真实损耗而没有自动扩大地盘。",
-                "nextEventIds": [
-                  "west-repair"
-                ]
-              },
-              "failure": {
-                "result": "主力中伏，最后的独立守土力量崩溃；对手夺取现有据点，旧部与居民失散，你的地方基业覆亡。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            }
-          ]
-        },
-        {
-          "id": "west-repair",
-          "kind": "life",
-          "entry": "边界冲突已经裁定，幸存者承接实际得失。",
-          "situation": "伤者恢复、失去家园者重新安顿，{{follower}}与{{elder}}依真实存亡和关系参与生活；失去的土地不在日常叙述中自动归还。",
-          "outcome": {
-            "result": "地方人在战后恢复生计，你的兵力、地盘和关系承接实际守土结果。",
-            "nextEventIds": [
-              "west-years"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "context": "写守土之后的恢复与旧人生活，不重打上一场战争。"
-          }
-        },
-        {
-          "id": "west-years",
-          "kind": "life",
-          "entry": "地方重新形成可持续的生活。",
-          "situation": "旧部有人经营家业，有人继续服役，孩子们开始自己的婚事与营生；你仍总领地方，处理已有权责中的争端与外部关系，京畿的变局不再把你强拉回去。",
-          "outcome": {
-            "result": "地方生活已持续，旧部及其家人的处境有了变化；你仍承担地方总领职责，接下来另行处理权力交接。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "western-succession"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 5,
-            "maxYears": 8,
-            "context": "你仍在任上，旧部、家人及地方居民经历数年的生产、婚嫁与相处，守成的得失落实在他们的生活中。"
-          }
-        }
-      ]
-    },
-    {
-      "id": "western-succession",
-      "actIds": [
-        "ancient.sovereign-rise.order"
-      ],
-      "narrativeRole": "交接与退居",
-      "label": "旧部与后来人",
-      "entry": "主动留守或逐鹿失败后仍保有的地方已经历生活与压力，到了处理实际权责交接的阶段。",
-      "routing": "planned",
-      "assetRoles": [
-        "home",
-        "county",
-        "follower",
-        "elder",
-        "courtier"
-      ],
-      "events": [
-        {
-          "id": "west-handover",
-          "kind": "settlement",
-          "entry": "依据实际权力来源安排后来人接手。",
-          "situation": "年岁增长，旧部和地方已有能承担事务的人。{{follower}}、{{elder}}与实际权力关系中的人参与交接。",
-          "rules": [
-            {
-              "id": "independent-handover",
-              "condition": "主角实际自主掌握地方，没有上级任命关系。",
-              "disposition": "你依既有地方秩序交付军政职责，旧部与居民接受具体接手安排，保留已存在的权力边界。",
-              "nextEventIds": [
-                "west-retirement"
-              ]
-            },
-            {
-              "id": "appointed-handover",
-              "condition": "主角按朝廷或军镇授职承担地方职责。",
-              "disposition": "你依现有任命权限请求并落实继任，不把公职与军队私自当成家产；退居后保留实际所得待遇与关系。",
-              "nextEventIds": [
-                "west-retirement"
-              ]
-            },
-            {
-              "id": "shared-handover",
-              "condition": "地方由主角与其他势力共同治理。",
-              "disposition": "各方按已成立的共同权责确定继任与分工，你交回自己承担的部分，地方不因退居自动归一家。",
-              "nextEventIds": [
-                "west-retirement"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "west-retirement",
-          "kind": "life",
-          "entry": "交接已经完成，后来人开始实际承担职责。",
-          "situation": "你退出日常军政事务，与尚在的家人、旧部相处，看到过去的安排怎样影响后来人；有人离去，有人仍回来探望。",
-          "outcome": {
-            "result": "接手者已实际承担地方事务，你的生活从争夺与执掌转为退居，保住与失去的东西都已明确。",
-            "nextEventIds": [
-              "west-legacy"
-            ]
-          },
-          "lifeBefore": {
-            "minYears": 5,
-            "maxYears": 8,
-            "context": "退居后的日常、老朋友的变化和后来人的生活；不重新索取已交出的权力。"
-          }
-        },
-        {
-          "id": "west-legacy",
-          "kind": "life",
-          "entry": "退居生活已经持续，地方与旧人的后续可见。",
-          "situation": "故土依真实结果继续运作，幸存者各有去处。你面对自己的选择给家人、旧部和地方留下的生活。",
-          "outcome": {
-            "result": "留守道路已有完整人生结果：按实际守成与交接留下地方秩序及旧人归处；未争得天下，也不补写入京定鼎。",
-            "endsFlow": true,
-            "nextFlowIds": []
-          },
-          "lifeBefore": {
-            "minYears": 3,
-            "maxYears": 6,
-            "context": "在晚年生活中看见地方与旧人的真实后续，不以年龄数字自动判定成功。"
-          }
-        }
-      ]
-    },
-    {
-      "id": "reduced-future",
-      "actIds": [
-        "ancient.sovereign-rise.contention"
-      ],
-      "narrativeRole": "有限力量的最后去向",
-      "label": "小据点与未竟之路",
-      "entry": "夺县或西洲争夺受挫后，已处理损失并保住实际剩余力量；按现有地方决定守成、援救邻地另立区域，或交出独立指挥权。这里不接已经完成一方区域安排的人。",
-      "routing": "planned",
-      "assetRoles": [
-        "camp",
-        "road",
-        "follower",
-        "mentor",
         "elder"
       ],
       "events": [
         {
-          "id": "reduced-choice",
-          "kind": "decision",
-          "entry": "受挫后的剩余地方已经守住，尚未决定此后的去向。",
-          "situation": "幸存旧人已安顿。你能经营真实留下的地方；相邻城镇因军阀内争遭到劫掠，居民向这支仍有组织的力量求援。接收方也提出吞并旧部的条件。",
-          "question": "怎样使用实际保住的力量？",
-          "stakes": "幸存者的生活、独立指挥权和此后承担的事业。",
-          "options": [
-            {
-              "id": "local",
-              "label": "守住眼下的生活",
-              "action": "不再扩张，以剩余据点保护旧人，逐渐把地方事务交给后来人。",
-              "outcome": {
-                "result": "你决定经营实际剩余地方，不再扩张；仍有的城镇和部众全部保留，随后完成生活与交接。",
-                "nextEventIds": [
-                  "reduced-local-life"
-                ]
-              }
-            },
-            {
-              "id": "last-campaign",
-              "label": "承担最后的突破",
-              "action": "以现有独立力量援救受劫掠的邻近城镇，与居民共同守卫新地方。",
-              "outcome": {
-                "result": "你决定援救遭劫掠的邻地，承担接管和守卫的责任；此次行动不同于先前失败的攻城或军运，尚未取得邻地。",
-                "nextEventIds": [
-                  "reduced-breakout"
-                ]
-              }
-            },
-            {
-              "id": "submit",
-              "label": "交出指挥权",
-              "action": "接受编入别人的部伍，让幸存者按对方条件安顿。",
-              "outcome": {
-                "result": "你交出独立指挥，部众归入接收方，自己的逐鹿事业实际结束。",
-                "endsFlow": true,
-                "nextFlowIds": []
-              }
-            }
-          ]
-        },
-        {
-          "id": "reduced-breakout",
+          "id": "west-defense",
           "kind": "choice",
-          "entry": "已决定援救邻地，居民受围困，地方尚未取得。",
-          "situation": "军阀内争使邻近城镇的守卫瓦解，劫掠军队困住居民。你只能使用损失后尚存的骨干，乡邻和实际盟友协助接应。",
-          "question": "怎样解救邻地并接手守卫？",
-          "stakes": "剩余部众与受围居民，以及这次援救能够建立的实际辖地。",
+          "entry": "主角争霸失败。",
+          "situation": "老寨附近有流散匪众，抢夺村人的粮食与牲畜。",
+          "actions": "主角归返老寨，同乡邻商议寨门、村路和田间的防护，按所选办法抵御匪众。",
+          "question": "怎样保护老寨乡邻？",
+          "stakes": "村人的性命、粮食、牲畜与住屋。",
           "check": {
             "stat": "physique",
             "difficulty": 18
@@ -2478,128 +2187,354 @@
           "options": [
             {
               "id": "safe",
-              "label": "护送开路",
-              "action": "依熟悉道路先护送外围居民，联合本地守卫逐处清退劫掠军。",
+              "label": "凭寨自守",
+              "action": "与乡邻修补围栅，在村口轮值看守，把人手集中到寨门与通往田间的道路。",
               "success": {
-                "result": "你护住居民并与本地守卫清退劫掠军，邻地实际交由共同守卫；所得城镇与原落脚处形成可驻守的区域。",
+                "result": "匪众未能进入老寨，退离村口，乡邻保住粮食、牲畜和住屋。",
                 "nextEventIds": [
-                  "reduced-order"
+                  "west-years"
                 ]
               },
               "failure": {
-                "result": "援救被劫掠军截断，核心部众覆灭，原有地方失去守卫后被接收，独立基业覆亡。",
-                "endsFlow": true,
-                "nextFlowIds": []
+                "result": "匪众绕过村口抢走部分牲畜与粮食，几处屋舍受损，村人守住其余住处。",
+                "nextEventIds": [
+                  "west-years"
+                ]
               }
             },
             {
               "id": "balanced",
-              "label": "内外接应",
-              "action": "组织愿意守乡的居民，与旧部内外夹击围困者。",
+              "label": "邻村共防",
+              "action": "与相邻村落约定示警和接应，由各村乡勇相互照应，围堵前来劫掠的匪众。",
               "success": {
-                "result": "内外接应击退围困军队，你依实际参战力量接手邻地守卫；新区域成立，旧伤亡与债务仍在。",
+                "result": "各村乡勇共同击退匪众，乡邻保住财物，邻村之间开始共同巡护村路。",
                 "nextEventIds": [
-                  "reduced-order"
+                  "west-years"
                 ]
               },
               "failure": {
-                "result": "夹击失败，剩余部众死散或被编走，你失去独立控制地方的力量。",
-                "endsFlow": true,
-                "nextFlowIds": []
+                "result": "接应没有赶上，村寨遭到抢掠，乡勇有人受伤，牲畜与余粮损失。",
+                "nextEventIds": [
+                  "west-years"
+                ]
               }
             },
             {
               "id": "risky",
-              "label": "直破围困主营",
-              "action": "以核心部众突击围困者主力，为居民与本地守卫夺回城防。",
+              "label": "寨外伏击",
+              "action": "主角带乡勇在匪众往来的路上设伏，借夜色袭击抢掠者，接应村人搬走遭劫的财物。",
               "success": {
-                "result": "围困主力溃退，居民与旧部共同掌握城防，你承担所得区域的守护；骨干的实际伤亡不会被补回。",
+                "result": "匪众在伏击中溃散，被劫财物送回村里，老寨摆脱这股匪众的侵扰。",
                 "nextEventIds": [
-                  "reduced-order"
+                  "west-years"
                 ]
               },
               "failure": {
-                "result": "夜袭中伏，核心部众覆灭，最后据点被接收，逐鹿事业终结。",
-                "endsFlow": true,
-                "nextFlowIds": []
+                "result": "设伏被识破，乡勇伤亡，主角受重伤，村寨遭到抢掠。",
+                "nextEventIds": [
+                  "west-years"
+                ]
               }
             }
+          ],
+          "worldCardRefs": [
+            "ancient.domain.military.raid_siege"
           ]
         },
         {
-          "id": "reduced-order",
-          "kind": "settlement",
-          "entry": "援救邻地已经成功，居民与旧部取得实际城防，按已有关系落实权责。",
-          "situation": "本次新增地方与原有据点相连。已经选择自主、受编或共治的，沿用该立场；此前尚未议定的，按目前实际统属和协作关系接管，不在收尾中替主角决定新的政治道路。",
-          "rules": [
-            {
-              "id": "independent",
-              "condition": "此前明确自主，且没有后来接受上级统属。",
-              "disposition": "把本次实际控制的区域纳入自主守土秩序，以已有部众承担实际职责。",
-              "nextEventIds": [
-                "reduced-aftermath"
-              ]
-            },
-            {
-              "id": "appointed",
-              "condition": "此前已经接受上级任命，仍处于该指挥与职司范围。",
-              "disposition": "按既有权限交付本次守土成果，接下明确的地方职责，不自行取得越权封赏。",
-              "nextEventIds": [
-                "reduced-aftermath"
-              ]
-            },
-            {
-              "id": "shared",
-              "condition": "此前选择共治或已经形成联合权责。",
-              "disposition": "按已成立的各方权责共同接管本次区域，主角保留自己的实际部众与职司。",
-              "nextEventIds": [
-                "reduced-aftermath"
-              ]
-            },
-            {
-              "id": "existing-command",
-              "condition": "此前尚未作出自主、受编或共治的政治选择。",
-              "disposition": "按本次行动已有的指挥、协作和守土关系安顿区域，不增加新官身或新的臣属义务。",
-              "nextEventIds": [
-                "reduced-aftermath"
-              ]
-            }
-          ]
-        },
-        {
-          "id": "reduced-aftermath",
+          "id": "west-years",
           "kind": "life",
-          "entry": "区域控制与职责已经成立。",
-          "situation": "幸存旧人安顿在实际取得的地方，居民恢复生活，主角承担与过往损失相称的守土与对外责任。",
+          "entry": "主角已经返回老寨。",
+          "situation": "",
+          "actions": "主角同残部安排耕作与日常活计，借用农具耕牛，下田劳作、修整住处，以现有劳力和手艺参与村里的生产。",
           "outcome": {
-            "result": "本次所得区域与原据点形成持续运转的一方之势，先前失去的人与物没有恢复，已有权责得到实际落实。",
-            "endsFlow": true,
-            "nextFlowIds": [
-              "regional-lord"
+            "result": "主角回归平淡生活。",
+            "nextEventIds": [
+              "west-retirement"
             ]
           },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan"
+          ],
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "经历新区域的恢复、部众安顿与地方事务，留下真实损失。"
+            "purpose": "aftermath"
           }
         },
         {
-          "id": "reduced-local-life",
+          "id": "west-retirement",
           "kind": "life",
-          "entry": "决定经营真实保住的地方，不再逐鹿。",
-          "situation": "按剩余辖地和政治关系承担地方生活，旧部成家或退出行伍，亲人走向各自晚年；后来人实际接过你原来总领的职责，你交出指挥并退居。",
+          "entry": "主角已经在乡里安居。",
+          "situation": "",
+          "actions": "主角回顾从流亡、驰骋沙场到战败失势的经历，把亲历的行军、营生和处世经验讲给家中晚辈。",
           "outcome": {
-            "result": "经营剩余地方的决定已经落实为持续生活与实际交接，你经历退居；此前有多少辖地就留下多少，不补发失去的地盘。",
+            "result": "家中晚辈长大并开始支撑家计，主角逐渐放下重活度过晚年。",
             "endsFlow": true,
             "nextFlowIds": []
           },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan"
+          ],
           "lifeBefore": {
-            "minYears": 10,
-            "maxYears": 15,
-            "context": "真实保住的地方经历长期生活，旧人与家庭改变，后来人接手职责，主角交权并退居；县城或小据点的规模均按实际历史。"
+            "minYears": 13,
+            "maxYears": 22,
+            "purpose": "daily"
           }
         }
+      ]
+    },
+    {
+      "id": "founder-life",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "取得天下后的完整人生",
+      "label": "建朝、纳士与旧部归老",
+      "entry": "天下军令与主要辖地已经归于主角。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "realm-foundation",
+          "kind": "scene",
+          "entry": "主角已经取得天下军令。",
+          "situation": "",
+          "actions": "主角在{{capital}}召集文武与地方代表，举行建朝大典，议定朝号、年号，宣读开国诏书。",
+          "outcome": {
+            "result": "新朝成立，朝号与年号公布，主角正式即位，{{throneSeal}}交付使用。",
+            "nextEventIds": [
+              "founding-honors"
+            ],
+            "grantItems": [
+              "throne-seal"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.legitimacy_enthronement"
+          ]
+        },
+        {
+          "id": "founding-honors",
+          "kind": "scene",
+          "entry": "新朝已经成立。",
+          "situation": "",
+          "actions": "主角在朝会上与文武评议开国功劳，听旧伙伴与归附将领对爵位、俸禄、职任和所领兵马的请求，依据本朝制度论功行赏。",
+          "outcome": {
+            "result": "开国功臣按功取得爵位与实职，主角的旧伙伴分任新朝军政，所领兵马与地方职权按本次任命确定。",
+            "nextEventIds": [
+              "new-court"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.ranks_and_merit",
+            "ancient.domain.court.audience_appointment"
+          ]
+        },
+        {
+          "id": "new-court",
+          "kind": "life",
+          "entry": "新朝文武已经受任。",
+          "situation": "",
+          "actions": "主角与{{clerk}}及朝臣在朝会上讨论田租、徭役、刑罚和地方官军的权限，听取各地意见，审议法令，向中央与地方颁诏。",
+          "outcome": {
+            "result": "新朝法令颁行，各地依新的田租、徭役与刑罚办法办事，官署与驻军的职权划分确定。",
+            "nextEventIds": [
+              "new-reign-years"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.postwar_order",
+            "ancient.domain.court.audience_appointment"
+          ],
+          "lifeBefore": {
+            "minYears": 4,
+            "maxYears": 7,
+            "purpose": "aftermath"
+          }
+        },
+        {
+          "id": "new-reign-years",
+          "kind": "life",
+          "entry": "新朝已经开始施政。",
+          "situation": "",
+          "actions": "主角下诏开科，命朝廷组织考试，与考官评议文章，在殿试中询问{{scholar}}等士子对民生与政务的见解，商议取用人选。",
+          "outcome": {
+            "result": "{{scholar}}取得状元科名，与同科士子受任入朝，新一代官员开始参与新朝政务。",
+            "nextEventIds": [
+              "veteran-retirement"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.institution.academy_and_examination",
+            "ancient.domain.court.audience_appointment"
+          ],
+          "lifeBefore": {
+            "minYears": 5,
+            "maxYears": 8,
+            "purpose": "daily"
+          }
+        },
+        {
+          "id": "veteran-retirement",
+          "kind": "scene",
+          "entry": "新朝已经有新一代官员任事。",
+          "situation": "",
+          "actions": "主角在朝会上听早年骨干的告老奏请，同他们谈归乡的打算，与朝臣议定接替人选，依任官制度办理交职并为旧友送行。",
+          "outcome": {
+            "result": "告老骨干交出职务、归乡生活，后来者接掌原职；主角与这些旧友不再同朝任事。",
+            "nextEventIds": [
+              "new-crown-transfer"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.court.audience_appointment",
+            "ancient.domain.sovereignty.postwar_order"
+          ]
+        },
+        {
+          "id": "new-crown-transfer",
+          "kind": "scene",
+          "entry": "主角仍在位。",
+          "situation": "",
+          "actions": "主角召集宗室与重臣，依继位制度议定太子，交代国政与军令，举行传位仪式。",
+          "outcome": {
+            "result": "继任者正式即位，接掌朝政与军队，主角退位。",
+            "nextEventIds": [
+              "retired-sovereign"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.sovereignty.postwar_order"
+          ],
+          "lifeBefore": {
+            "minYears": 4,
+            "maxYears": 7,
+            "purpose": "daily"
+          }
+        },
+        {
+          "id": "retired-sovereign",
+          "kind": "life",
+          "entry": "主角已经退位。",
+          "situation": "",
+          "actions": "主角同家人出游，回访早年生活过的地方，与尚在的旧伙伴小聚，陪晚辈读书、习武，谈各自亲历的世事。",
+          "outcome": {
+            "result": "主角在亲友与晚辈陪伴下度过退位后的岁月，年轻一代逐渐独立生活，早年同伴也先后老去。",
+            "endsFlow": true,
+            "nextFlowIds": []
+          },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan"
+          ],
+          "lifeBefore": {
+            "minYears": 8,
+            "maxYears": 14,
+            "purpose": "aftermath"
+          }
+        }
+      ],
+      "assetRoles": [
+        "capital",
+        "throneSeal",
+        "clerk",
+        "scholar"
+      ]
+    },
+    {
+      "id": "minister-life",
+      "actIds": [
+        "ancient.sovereign-rise.order"
+      ],
+      "narrativeRole": "部将参与建朝的后半生",
+      "label": "功臣、旧主与归老",
+      "entry": "主角已经接受{{rebelAlly}}的最高统辖。",
+      "routing": "planned",
+      "events": [
+        {
+          "id": "minister-appointment",
+          "kind": "scene",
+          "entry": "主角已经接受新君统辖。",
+          "situation": "",
+          "actions": "主角参加新君的开国朝会，陈说本部战功，对本人的爵位、职任和俸禄提出请求，同新君和朝臣议论封赏。",
+          "outcome": {
+            "result": "主角获得与功业相应的爵位和军镇职任，按新朝任命统带所属部伍、负责驻防。",
+            "nextEventIds": [
+              "minister-service"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.ranks_and_merit",
+            "ancient.domain.court.audience_appointment"
+          ]
+        },
+        {
+          "id": "minister-service",
+          "kind": "life",
+          "entry": "主角已经受任军镇。",
+          "situation": "",
+          "actions": "主角在任所修筑营防、操练所属部伍，与地方官商议粮械供给和驻军轮换，命年轻将领带队驻守、出巡。",
+          "outcome": {
+            "result": "军镇能够按新朝军令驻防和轮换，年轻将领承担实际带队职责，主角所部成为新朝常备力量。",
+            "nextEventIds": [
+              "minister-handover"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.military.training_command",
+            "ancient.domain.military.logistics_morale"
+          ],
+          "lifeBefore": {
+            "minYears": 4,
+            "maxYears": 7,
+            "purpose": "aftermath"
+          }
+        },
+        {
+          "id": "minister-handover",
+          "kind": "scene",
+          "entry": "主角仍在军镇任职。",
+          "situation": "",
+          "actions": "主角向新君上奏乞骸骨，同新君和朝臣商议继任人选，依任官制度办理交职，辞别同僚。",
+          "outcome": {
+            "result": "新君批准主角告老，继任者接掌军镇，主角交出原职、归乡。",
+            "nextEventIds": [
+              "minister-retirement"
+            ]
+          },
+          "worldCardRefs": [
+            "ancient.domain.court.audience_appointment",
+            "ancient.domain.sovereignty.postwar_order"
+          ],
+          "lifeBefore": {
+            "minYears": 5,
+            "maxYears": 8,
+            "purpose": "daily"
+          }
+        },
+        {
+          "id": "minister-retirement",
+          "kind": "life",
+          "entry": "主角已经交职归乡。",
+          "situation": "",
+          "actions": "主角同家人经营俸产与家中生计，探访旧亲友，与返乡的旧部相聚，把带兵和处世的经验讲给后辈。",
+          "outcome": {
+            "result": "后辈逐渐承担家中营生，主角与旧友在乡里养老。",
+            "endsFlow": true,
+            "nextFlowIds": []
+          },
+          "worldCardRefs": [
+            "ancient.culture.household_and_clan"
+          ],
+          "lifeBefore": {
+            "minYears": 9,
+            "maxYears": 16,
+            "purpose": "aftermath"
+          }
+        }
+      ],
+      "assetRoles": [
+        "rebelAlly",
+        "follower"
       ]
     }
   ],

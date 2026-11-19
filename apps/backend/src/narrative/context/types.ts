@@ -24,6 +24,8 @@ export type NarrativeContextSection =
   | "locations"
   | "abilities"
   | "assets"
+  | "assetState"
+  | "eventMaterials"
   | "memories"
   | "digests"
   | "ending"

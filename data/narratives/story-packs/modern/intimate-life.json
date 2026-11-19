@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "modern.intimate-life",
   "revision": "1.3.0",
   "worldId": "modern",
   "name": "相伴此生",
   "tagline": "在相遇、共同生活与漫长照料中，回答爱如何成为选择。",
   "summary": "以亲情、友情、爱情与家庭边界为中心的人生路线，不把婚姻视作唯一终点，而关注关系如何经受现实年月。",
-  "routePromise": "人物将从原生家庭和早年关系中理解亲密，在相遇与共同生活中学习承诺、边界和照料，最终形成自己愿意承担的家庭与关系方式。",
-  "protagonistTrajectory": "从受原生关系影响而学习靠近他人的人，成长为能表达需要、守住边界并承担长期陪伴的人。",
-  "coreOpposition": "个人需求、原生家庭、现实生计与亲密关系承诺之间反复出现的矛盾。",
-  "stakesProgression": "从一次相遇和自我袒露，扩大到共同生活与家庭责任，最终面对照料、失去和代际延续。",
-  "endingQuestion": "人物最终学会的爱，是占有与牺牲，还是能让彼此作为完整的人共同生活？",
   "centralConflict": "原生家庭期待、现实生计与伴侣之间的信任不断发生冲突，人物必须在重要关系遭遇距离、失望或责任压力时重新决定何为承诺与边界。",
   "entryLens": "依据人设适配青梅旧友、校园相识、工作伙伴、网络相遇、重组家庭、独身互助或其他长期关系入口。",
-  "originSeeds": [
-    "早年家庭中的亲近与缺失影响了人物表达感情的方式",
-    "一段友谊或被照料的经验成为理解关系的起点"
-  ],
-  "stakeAxes": [
-    "信任",
-    "共同生活",
-    "家庭责任",
-    "个人边界",
-    "经济安排",
-    "离别与照料"
-  ],
   "focusForceIds": [
     "modern.family",
     "modern.peers",
@@ -45,16 +28,6 @@
         "modern.domain.intimacy.shared_life",
         "modern.domain.city.network_belonging"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "家庭期待与对方自己的生活计划冲突",
-          "crisis": "一次离别、搬迁或照护需求迫近",
-          "entry": "在真实学校、邻里或工作关系中相识，不能凭好感跳过相处",
-          "allies": "共同朋友提供相识场合，彼此通过具体帮助认识",
-          "escalation": "时间与距离限制相处，误会需要实际沟通",
-          "stakes": "相互信任、边界或分开成为持续状态；拒绝也应形成清楚的新关系"
-        }
-      ],
       "entryRequirements": {
         "charisma": 9,
         "physique": 8
@@ -71,16 +44,6 @@
         "modern.domain.intimacy.shared_life",
         "modern.domain.intimacy.care_change",
         "modern.domain.career.project_team"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "双方家人与雇主争夺时间，经济压力侵入共同生活",
-          "crisis": "住房、职业与照护无法同时满足",
-          "entry": "承接真实关系与承诺，协商共同生活的权责",
-          "allies": "亲友与社区提供有限支持，不能自动替代当事人承担",
-          "escalation": "疾病、失业或异地使旧分工失效",
-          "stakes": "形成可持续相处方式或真正分离；代价体现时间、资源与关系改变"
-        }
       ],
       "entryRequirements": {
         "charisma": 16,
@@ -99,36 +62,26 @@
         "modern.domain.intimacy.form_legacy",
         "modern.domain.city.long_home"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "长期照护与个人未竟愿望冲突，亲属对安排意见分裂",
-          "crisis": "衰老、病情或晚辈离家改变生活结构",
-          "entry": "以实际共同经历面对相伴的终局，不自动预设婚姻",
-          "allies": "老友、家人与专业照护各提供有限帮助",
-          "escalation": "健康与经济条件变化迫使重新兑现承诺",
-          "stakes": "和解、独立生活、告别或相守交代人的实际处境，不用人生感言代替结果"
-        }
-      ],
       "entryRequirements": {
         "charisma": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次争吵、分离或关系形式改变不等于坏结局；控制、失信或推卸责任已使重要关系与自我破裂时可提前坏结局。关系虽有遗憾但仍有承担属于普通结局。",
+        "good": [
+          "建立有边界、有照料也允许彼此成长的长期关系",
+          "即使关系形式改变，仍保有诚实、尊重与共同承担"
+        ],
+        "normal": [
+          "在现实妥协中维持重要关系，并接受部分遗憾无法消除"
+        ],
+        "bad": [
+          "因控制、逃避或长期失信使重要关系破裂",
+          "把责任完全交给他人，最终失去亲近与自我"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次争吵、分离或关系形式改变不等于坏结局；控制、失信或推卸责任已使重要关系与自我破裂时可提前坏结局。关系虽有遗憾但仍有承担属于普通结局。",
-    "good": [
-      "建立有边界、有照料也允许彼此成长的长期关系",
-      "即使关系形式改变，仍保有诚实、尊重与共同承担"
-    ],
-    "normal": [
-      "在现实妥协中维持重要关系，并接受部分遗憾无法消除"
-    ],
-    "bad": [
-      "因控制、逃避或长期失信使重要关系破裂",
-      "把责任完全交给他人，最终失去亲近与自我"
-    ]
-  },
   "worldCardRefs": [
     "modern.snapshot.family_care",
     "modern.snapshot.housing_and_mobility",

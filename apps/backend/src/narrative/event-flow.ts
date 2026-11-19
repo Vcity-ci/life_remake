@@ -1,30 +1,44 @@
 import { z } from "zod";
 import seedrandom from "seedrandom";
 import type { NarrativeActOutline, NarrativeEventFlowDefinition, NarrativeEventFlowGroup, NarrativeEventNode,
-  NarrativeEventResult, NarrativeStoryPackDefinition } from "@reroll/shared";
+  NarrativeEventResult, NarrativeStoryPackDefinition, Stats } from "@reroll/shared";
 import type { InternalRunState } from "../engine.js";
 
 const text = z.string().trim().min(1);
+const positiveStats = z.object({ intelligence: z.number().int().positive().optional(),
+  charisma: z.number().int().positive().optional(), family: z.number().int().positive().optional(),
+  fortune: z.number().int().positive().optional(), physique: z.number().int().positive().optional() })
+  .strict().refine(value => Object.keys(value).length > 0, "attribute_map_empty");
 const lifeBeforeSchema = z.object({ minYears: z.number().int().nonnegative(),
-  maxYears: z.number().int().nonnegative(), context: text }).strict()
+  maxYears: z.number().int().nonnegative(), purpose: z.enum(["daily", "aftermath"]).optional() }).strict()
   .refine((range) => range.maxYears >= range.minYears, "life_interval_range_invalid");
+const worldCardRefs = z.array(text).optional();
+const unitFields = { actions: text.optional(), situation: z.string().trim() };
+const endingSchema = z.object({ polarity: z.enum(["good", "normal", "bad"]),
+  lifeStatus: z.enum(["alive", "dead"]), deathCause: text.optional() }).strict()
+  .refine(value => value.lifeStatus === "dead" ? Boolean(value.deathCause) : value.deathCause === undefined, "ending_death_cause_invalid");
 const resultSchema = z.object({ result: text, grantItems: z.array(text).optional(),
+  ending: endingSchema.optional(),
+  attributeRewards: positiveStats.optional(),
   consumeItems: z.array(text).optional(), endsFlow: z.boolean().optional(),
   nextEventIds: z.array(text).optional(), nextFlowIds: z.array(text).optional() }).strict();
 const eventSchema = z.union([
-  z.object({ id: text, kind: z.enum(["life", "scene"]), entry: text.optional(), lifeBefore: lifeBeforeSchema.optional(), situation: text, outcome: resultSchema }).strict(),
-  z.object({ id: text, kind: z.literal("choice"), entry: text.optional(), lifeBefore: lifeBeforeSchema.optional(), situation: text, question: text, stakes: text,
+  z.object({ id: text, kind: z.enum(["life", "scene"]), entry: text.optional(), worldCardRefs, lifeBefore: lifeBeforeSchema.optional(), ...unitFields, outcome: resultSchema }).strict(),
+  z.object({ id: text, kind: z.literal("choice"), entry: text.optional(), worldCardRefs, lifeBefore: lifeBeforeSchema.optional(), ...unitFields, question: text, stakes: text,
     check: z.object({ stat: z.enum(["intelligence", "charisma", "family", "fortune", "physique"]), difficulty: z.number().positive() }).strict(),
     options: z.array(z.object({ id: z.enum(["safe", "balanced", "risky"]), label: text, action: text,
       success: resultSchema, failure: resultSchema }).strict()).length(3) }).strict(),
-  z.object({ id: text, kind: z.literal("decision"), entry: text.optional(), lifeBefore: lifeBeforeSchema.optional(), situation: text, question: text, stakes: text,
-    options: z.array(z.object({ id: text, label: text, action: text, outcome: resultSchema }).strict()).min(2) }).strict(),
-  z.object({ id: text, kind: z.literal("settlement"), entry: text.optional(), lifeBefore: lifeBeforeSchema.optional(), situation: text,
-    rules: z.array(z.object({ id: text, condition: text, disposition: text, grantItems: z.array(text).optional(),
+  z.object({ id: text, kind: z.literal("decision"), entry: text.optional(), worldCardRefs, lifeBefore: lifeBeforeSchema.optional(), ...unitFields, question: text, stakes: text,
+    options: z.array(z.object({ id: text, label: text, action: text, outcome: resultSchema,
+      visibleWhen: z.object({ minStats: positiveStats }).strict().optional() }).strict()).min(2) }).strict(),
+  z.object({ id: text, kind: z.literal("settlement"), entry: text.optional(), worldCardRefs, lifeBefore: lifeBeforeSchema.optional(), ...unitFields,
+    rules: z.array(z.object({ id: text, condition: text, situation: z.string().trim().optional(), disposition: text, grantItems: z.array(text).optional(),
+      ending: endingSchema.optional(),
+      attributeRewards: positiveStats.optional(),
       consumeItems: z.array(text).optional(), endsFlow: z.boolean().optional(), nextEventIds: z.array(text).optional(), nextFlowIds: z.array(text).optional() }).strict()).min(1) }).strict()
 ]);
 const flowSchema = z.object({ id: text, revision: text,
-  protocolVersion: z.literal(2).optional(),
+  protocolVersion: z.union([z.literal(2), z.literal(3)]).optional(),
   actEntries: z.record(z.array(text).min(1)).optional(),
   roles: z.array(z.object({ id: text, kind: z.enum(["character", "location", "item", "ability"]), identity: text, name: text.optional() }).strict()),
   originRoles: z.array(text).optional(),
@@ -33,12 +47,12 @@ const flowSchema = z.object({ id: text, revision: text,
     entry: text, requiresItems: z.array(text).optional(), assetRoles: z.array(text).optional(),
     entryRequirements: z.object({ intelligence: z.number().nonnegative().optional(), charisma: z.number().nonnegative().optional(),
       family: z.number().nonnegative().optional(), fortune: z.number().nonnegative().optional(), physique: z.number().nonnegative().optional() }).strict().optional(),
-    preparation: text.optional(), routing: z.literal("planned").optional(), events: z.array(eventSchema).min(1) }).strict()).min(1)
+    routing: z.literal("planned").optional(), events: z.array(eventSchema).min(1) }).strict()).min(1)
 }).strict();
 
 export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeStoryPackDefinition, "id" | "acts" | "eventFlowId">): NarrativeEventFlowDefinition {
   const flow = flowSchema.parse(raw);
-  if (flow.protocolVersion === 2 && !flow.actEntries) throw new Error("event_flow_act_entry_missing");
+  if (flow.protocolVersion && !flow.actEntries) throw new Error("event_flow_act_entry_missing");
   if (flow.id !== pack.eventFlowId || flow.id !== pack.id) throw new Error("event_flow_identity_invalid");
   const unique = (ids: string[]) => new Set(ids).size === ids.length;
   const actIds = new Set(pack.acts.map((act) => act.id));
@@ -57,11 +71,18 @@ export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeSto
         : event.kind === "choice" ? event.options.flatMap((option) => [option.success, option.failure])
         : event.kind === "settlement" ? event.rules : [event.outcome];
       if ((event.kind === "choice" || event.kind === "decision") && !unique(event.options.map((option) => option.id))) throw new Error("event_flow_options_invalid");
+      if (event.kind === "decision" && event.options.filter(option => !option.visibleWhen).length < 2) throw new Error("event_flow_unconditional_options_missing");
+      if (flow.protocolVersion !== 3 && (results.some(result => result.attributeRewards) ||
+          event.kind === "decision" && event.options.some(option => option.visibleWhen))) throw new Error("event_flow_protocol_capability_invalid");
       if (event.kind === "settlement" && !unique(event.rules.map((rule) => rule.id))) throw new Error("event_flow_rules_invalid");
       if (group.routing === "planned" && !event.entry) throw new Error("event_flow_unit_entry_missing");
-      hasExit ||= results.some((result) => result.endsFlow === true);
+      hasExit ||= results.some((result) => result.endsFlow === true || result.ending);
       if (results.some((result) => [...(result.grantItems ?? []), ...(result.consumeItems ?? [])].some((id) => !itemIds.has(id)))) throw new Error("event_flow_result_item_invalid");
       for (const result of results) {
+        if (result.ending) {
+          if (result.nextEventIds !== undefined || result.nextFlowIds !== undefined) throw new Error("event_flow_ending_has_continuation");
+          continue;
+        }
         if (result.nextEventIds?.some((id) => !group.events.some((node) => node.id === id)) ||
             result.nextFlowIds?.some((id) => !flow.groups.some((candidate) => candidate.id === id && candidate.actIds.some((act) => group.actIds.includes(act))))) throw new Error("event_flow_continuation_invalid");
         if (flow.actEntries && (result.endsFlow ? result.nextEventIds !== undefined || result.nextFlowIds === undefined
@@ -80,8 +101,8 @@ export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeSto
 }
 
 /** Runtime capability is authored by the protocol, never selected by a route ID. */
-export function eventFlowRuntimeVersion(definition?: NarrativeEventFlowDefinition): 18 | 20 | 22 {
-  return definition?.protocolVersion === 2 ? 22 : definition ? 20 : 18;
+export function eventFlowRuntimeVersion(definition?: NarrativeEventFlowDefinition): 18 | 24 {
+  return definition ? 24 : 18;
 }
 
 /** A newly published protocol makes its old saves read-only, without migrating them. */
@@ -105,14 +126,18 @@ export function eventFlowCatalog(definition: NarrativeEventFlowDefinition, actId
 }
 
 /** The act card owns run-local role names only; flow selection is a routing concern. */
-export function validateEventFlowBindings(run: InternalRunState, card: NarrativeActOutline): void {
+export function validateEventFlowBindings(run: InternalRunState, card: NarrativeActOutline,
+  suppliedBindings?: Array<{ roleId: string; name: string }>): void {
   const definition = run.narrative.version >= 19 ? run.storyPackSnapshot?.eventFlow : undefined;
   if (!definition) return;
-  const bindings = card.flowBindings ?? [];
   const roles = eventFlowRoles(definition, card.actId);
+  const bindings = suppliedBindings ?? (run.narrative.version >= 24
+    ? roles.flatMap(role => run.narrative.eventFlow?.bindings[role.id] ? [{ roleId: role.id, name: run.narrative.eventFlow.bindings[role.id] }] : [])
+    : card.flowBindings ?? []);
   if (new Set(bindings.map((binding) => binding.roleId)).size !== bindings.length ||
-      bindings.some((binding) => !roles.some((role) => role.id === binding.roleId) || !binding.name.trim()) ||
-      roles.some((role) => !bindings.some((binding) => binding.roleId === role.id))) throw new Error("event_flow_bindings_invalid");
+      bindings.some((binding) => !roles.some((role) => role.id === binding.roleId) || !binding.name.trim())) throw new Error("event_flow_bindings_invalid");
+  const missing = roles.filter(role => !bindings.some(binding => binding.roleId === role.id)).map(role => role.id);
+  if (missing.length) throw new Error("event_flow_bindings_invalid:missing:" + missing.join(","));
   for (const binding of bindings) {
     const previous = run.narrative.eventFlow?.bindings[binding.roleId];
     if (previous && previous !== binding.name) throw new Error("event_flow_binding_changed");
@@ -144,7 +169,7 @@ export function currentEventFlowStep(run: InternalRunState): EventFlowStep | und
   if (!definition || !runtime?.outline || runtime.admittedAtAge === undefined) return;
   validateEventFlowBindings(run, runtime.outline);
   const state = run.narrative.eventFlow ??= { actId: runtime.actId, eventIndex: 0, bindings: {}, completed: [], completedFlows: [] };
-  Object.assign(state.bindings, Object.fromEntries(runtime.outline.flowBindings!.map((binding) => [binding.roleId, binding.name])));
+  if (run.narrative.version < 24) Object.assign(state.bindings, Object.fromEntries((runtime.outline.flowBindings ?? []).map((binding) => [binding.roleId, binding.name])));
   if (state.actId !== runtime.actId) {
     state.actId = runtime.actId; state.flowId = undefined; state.eventIndex = 0; state.lifeInterval = undefined;
   }
@@ -166,7 +191,7 @@ export function prepareEventFlowLifeInterval(run: InternalRunState) {
   const step = currentEventFlowStep(run);
   if (!step?.event.lifeBefore) return undefined;
   const state = run.narrative.eventFlow!;
-  const { minYears, maxYears, context } = step.event.lifeBefore;
+  const { minYears, maxYears, purpose = "daily" } = step.event.lifeBefore;
   let interval = state.lifeInterval;
   if (!interval || interval.actId !== state.actId || interval.flowId !== step.flow.id || interval.nodeId !== step.event.id) {
     const random = seedrandom(`${run.seed}:event-life:${state.actId}:${step.flow.id}:${step.event.id}`)();
@@ -175,8 +200,7 @@ export function prepareEventFlowLifeInterval(run: InternalRunState) {
       fromAge: run.age, throughAge: run.age + years };
   }
   const remainingYears = Math.max(0, interval.throughAge - run.age);
-  return remainingYears ? { ...interval, remainingYears,
-    context: bindEventFlowText(context, state.bindings) } : undefined;
+  return remainingYears ? { ...interval, remainingYears, purpose } : undefined;
 }
 
 /** Admission is latched at group entry, independently of the once-per-act admission. */
@@ -192,33 +216,72 @@ export function prepareEventFlowEntry(run: InternalRunState) {
     return run.stats[key] < target! ? [{ stat: key, value: run.stats[key], target: target! }] : [];
   });
   if (!deficits.length) { admitted.push(step.flow.id); return undefined; }
-  return { flowId: step.flow.id, label: step.flow.label, context: step.flow.preparation ?? step.flow.entry, deficits };
+  return { flowId: step.flow.id, deficits };
 }
 
 export interface EventFlowRenderInput {
   flowId: string;
-  label: string;
-  narrativeRole: string;
   eventIndex: number;
   kind: NarrativeEventNode["kind"];
   situation: string;
+  actions?: string;
+  worldCardRefs?: string[];
   result?: string;
+  attributeRewards?: Partial<Stats>;
+  ruleStats?: Stats;
   question?: string;
   stakes?: string;
   options?: Array<{ id: string; label: string; action: string }>;
-  rules?: Array<{ id: string; condition: string; disposition: string }>;
+  rules?: Array<{ id: string; condition: string; situation?: string; disposition: string }>;
 }
 
 export function eventFlowRenderInput(run: InternalRunState, step: EventFlowStep): EventFlowRenderInput {
   const bind = (text: string) => bindEventFlowText(text, run.narrative.eventFlow!.bindings);
   const event = step.event;
-  return { flowId: step.flow.id, label: step.flow.label, narrativeRole: step.flow.narrativeRole,
+  return { flowId: step.flow.id,
     eventIndex: step.eventIndex, kind: event.kind, situation: bind(event.situation),
+    ...(event.actions ? { actions: bind(event.actions) } : {}),
+    ...(event.worldCardRefs ? { worldCardRefs: [...event.worldCardRefs] } : {}),
+    ...(run.storyPackSnapshot?.eventFlow?.protocolVersion === 3 ? { ruleStats: { ...run.stats } } : {}),
     ...(event.kind === "choice" || event.kind === "decision" ? { question: bind(event.question), stakes: bind(event.stakes),
-      options: event.options.map((option) => ({ id: option.id, label: bind(option.label), action: bind(option.action) })) }
+      options: event.kind === "decision" ? visibleEventDecisionOptions(run, step).map(({ highlighted: _highlighted, ...option }) => option)
+        : event.options.map((option) => ({ id: option.id, label: bind(option.label), action: bind(option.action) })) }
       : event.kind === "settlement" ? { rules: event.rules.map((rule) => ({ id: rule.id,
-        condition: bind(rule.condition), disposition: bind(rule.disposition) })) }
-      : { result: bind(event.outcome.result) }) };
+        condition: bind(rule.condition), ...(rule.situation ? { situation: bind(rule.situation) } : {}), disposition: bind(rule.disposition) })) }
+      : { result: bind(event.outcome.result), attributeRewards: event.outcome.attributeRewards ? effectiveAttributeRewards(run.stats, event.outcome.attributeRewards) : undefined }) };
+}
+
+export function visibleEventDecisionOptions(run: InternalRunState, step: EventFlowStep) {
+  if (step.event.kind !== "decision") throw new Error("event_flow_not_direct_choice");
+  const state = run.narrative.eventFlow!;
+  const saved = state.preparedChoice;
+  if (saved?.flowId === step.flow.id && saved.nodeId === step.event.id && saved.eventIndex === step.eventIndex) return saved.options;
+  const options = step.event.options.filter(option => !option.visibleWhen ||
+    Object.entries(option.visibleWhen.minStats).every(([stat, minimum]) => run.stats[stat as keyof Stats] >= minimum!))
+    .map(option => ({ id: option.id, label: bindEventFlowText(option.label, state.bindings),
+      action: bindEventFlowText(option.action, state.bindings), ...(option.visibleWhen ? { highlighted: true } : {}) }));
+  state.preparedChoice = { flowId: step.flow.id, nodeId: step.event.id, eventIndex: step.eventIndex, options };
+  return options;
+}
+
+/** Only the authored result owns numeric rewards; a model cannot supply them. */
+export function eventFlowAttributeRewards(run: InternalRunState, source?: import("@reroll/shared").NarrativeEventFlowSource) {
+  if (!source || run.storyPackSnapshot?.eventFlow?.protocolVersion !== 3) return undefined;
+  const step = currentEventFlowStep(run);
+  if (!step || step.flow.id !== source.flowId || step.event.id !== source.nodeId || step.eventIndex !== source.eventIndex) throw new Error("event_flow_reward_source_invalid");
+  return eventFlowResult(run, source.outcome).attributeRewards;
+}
+
+/** A committed authored terminal takes precedence over an annual survival roll. */
+export function eventFlowEnding(run: InternalRunState, source?: import("@reroll/shared").NarrativeEventFlowSource) {
+  if (!source || source.outcome === "pending") return undefined;
+  const step = currentEventFlowStep(run);
+  if (!step || step.flow.id !== source.flowId || step.event.id !== source.nodeId || step.eventIndex !== source.eventIndex) throw new Error("event_flow_ending_source_invalid");
+  return eventFlowResult(run, source.outcome).ending;
+}
+
+export function effectiveAttributeRewards(stats: Stats, rewards: Partial<Stats>): Partial<Stats> {
+  return Object.fromEntries(Object.entries(rewards).map(([stat, amount]) => [stat, Math.min(amount!, Math.max(0, 100 - stats[stat as keyof Stats]))]));
 }
 
 export function eventFlowResult(run: InternalRunState, outcome: string): NarrativeEventResult {

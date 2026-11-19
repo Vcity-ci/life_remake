@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "fantasy.city-lord",
   "revision": "1.3.0",
   "worldId": "fantasy",
   "name": "仙城争衡",
   "tagline": "在家族、城邦与修行资源之间，掌握一座城的命运。",
   "summary": "以修行城邦、家族网络、资源贸易和防卫秩序为中心，从基层事务进入权力核心，最终面对守城、夺城或改制。",
-  "routePromise": "人物将从城邦或修行家族中的具体位置起步，通过本领、经营与关系获得决定权，并在内外危机中回答力量如何成为可持续的治理。",
-  "protagonistTrajectory": "从仙城秩序中的普通一员，成长为能调动修士、资源和防务并承担一城命运的治理者。",
-  "coreOpposition": "城内派系与资源争夺、城外敌对势力和禁区扩张对共同秩序的夹击。",
-  "stakesProgression": "从一家一坊的生计，扩大到派系与城防，最终决定整座仙城的制度和存亡。",
-  "endingQuestion": "掌握一城力量之后，人物能否让秩序服务众人，而不是成为另一种掠夺？",
   "centralConflict": "城邦赖以生存的灵脉、贸易或防护体系正在遭受外敌与内部争权的双重冲击，人物必须把个人力量转化为足以保护居民并约束强者的治理。",
   "entryLens": "依据人设适配家族子弟、坊市学徒、守卫、客卿、流民、异族商旅、被夺舍的继承人或偶然得到资源经营权等入口。",
-  "originSeeds": [
-    "人物较早看见修行资源如何决定普通人的安全与机会",
-    "家庭生计与一座城的家族、坊市或防御体系相连"
-  ],
-  "stakeAxes": [
-    "城防",
-    "修行资源",
-    "家族联盟",
-    "坊市信用",
-    "居民支持",
-    "外部势力"
-  ],
   "focusForceIds": [
     "fantasy.cities",
     "fantasy.sects",
@@ -45,16 +28,6 @@
         "fantasy.domain.city.resource_governance",
         "fantasy.domain.cultivation.foundation"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "帮派收保护费，城中官吏出售外来者居住资格",
-          "crisis": "一处街区断水，移民与原住民争夺水井",
-          "entry": "主角以手艺、家族或旧友在城中谋生，接一项公共修复",
-          "allies": "工匠懂水渠，街坊能出人，行动赢取互信",
-          "escalation": "帮派封锁修复现场，官府要求交人",
-          "stakes": "解决问题得到落脚地、伙伴与有限职务；失败失财、被逐或留下居民债务"
-        }
-      ],
       "entryRequirements": {
         "charisma": 9,
         "intelligence": 8
@@ -71,16 +44,6 @@
         "fantasy.domain.city.resource_governance",
         "fantasy.domain.city.long_order",
         "fantasy.domain.sect.faction_crisis"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "城主派系挪用防阵资源，外部商团操控物价",
-          "crisis": "城防失灵与兽潮同时威胁居民",
-          "entry": "凭已有街区支持接手实际治理，不凭名望自动掌城",
-          "allies": "守卫、行会和阵师提供兵力、供给与修复技术",
-          "escalation": "兽潮逼近，派系拒绝合作，资源只能保住部分城区",
-          "stakes": "实际组织改变防务与治理权；失败造成城破、失民和联盟瓦解"
-        }
       ],
       "entryRequirements": {
         "charisma": 16,
@@ -99,36 +62,26 @@
         "fantasy.domain.city.resource_governance",
         "fantasy.domain.city.long_order"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "邻城与上宗要求吞并，内部强人欲独占新权",
-          "crisis": "大战将临，城市长期供给与独立地位受威胁",
-          "entry": "以现有城区、盟友与制度承担全城选择",
-          "allies": "市民代表、军队和外部盟友各有支持条件",
-          "escalation": "围城与内部夺权交织，必须兑现此前保护责任",
-          "stakes": "守城、结盟、迁城或陷落均交代居民与权力去向，不能只授职便算治理完成"
-        }
-      ],
       "entryRequirements": {
         "charisma": 24,
         "intelligence": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次守城失利、资源短缺或派系冲突不等于城邦事业终结；城邦实际陷落或以抽取居民生机维持统治已经成为结果时可提前坏结局。保住城邦但留有矛盾属于普通结局。",
+        "good": [
+          "守住城邦并建立资源、修行与安全能够长期运转的秩序",
+          "让不同出身的居民拥有可预期的生活与上升道路"
+        ],
+        "normal": [
+          "保住城邦或取得统治权，但旧家族、资源不均与外部威胁仍然存在"
+        ],
+        "bad": [
+          "在内斗、压榨或错误防卫中使城邦陷落",
+          "成为只为自身修行抽取一城生机的强者"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次守城失利、资源短缺或派系冲突不等于城邦事业终结；城邦实际陷落或以抽取居民生机维持统治已经成为结果时可提前坏结局。保住城邦但留有矛盾属于普通结局。",
-    "good": [
-      "守住城邦并建立资源、修行与安全能够长期运转的秩序",
-      "让不同出身的居民拥有可预期的生活与上升道路"
-    ],
-    "normal": [
-      "保住城邦或取得统治权，但旧家族、资源不均与外部威胁仍然存在"
-    ],
-    "bad": [
-      "在内斗、压榨或错误防卫中使城邦陷落",
-      "成为只为自身修行抽取一城生机的强者"
-    ]
-  },
   "worldCardRefs": [
     "fantasy.snapshot.old_pact",
     "fantasy.snapshot.mortal_life",

@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "fantasy.sect-ascendant",
   "revision": "1.3.0",
   "worldId": "fantasy",
   "name": "宗门问道",
   "tagline": "从入门与传承起步，在道统兴衰中走出自己的大道。",
   "summary": "围绕修行成长、同门关系、秘境行动和道统危机展开；人物会实际运用并发展本领，在一次次行动中形成自己的道路。",
-  "routePromise": "人物将以独特身份接触一方道统，学习、试炼并实际运用本领，在同伴、强敌和宗门危机中取得能够改变局势的位置，最终决定这份传承与自身大道的去向。",
-  "protagonistTrajectory": "从初识灵机的门外之人，成长为能以自身本领迎战强敌、承担宗门存亡并开辟道路的修行者。",
-  "coreOpposition": "修行资源与道统竞争、异族和诡异威胁，以及宗门内部道路分歧共同形成的压力。",
-  "stakesProgression": "从个人入道与同伴安危，扩大到一脉传承和宗门存亡，最终触及修行道路与天地秩序。",
-  "endingQuestion": "人物走到道途尽头时，是继承既有道统、改造它，还是用自己的一生另开新路？",
   "centralConflict": "宗门正同时遭遇道统传承之争与外部强敌或灾劫的逼迫，内部继承、同门关系和对外存亡逐步汇成同一场危机，人物必须以真正的修行与行动改变结局。",
   "entryLens": "依据人设适配正式收徒、杂役旁听、家族举荐、异象觉醒、带艺投门、被夺舍后求庇护或敌对身份潜入等入口。",
-  "originSeeds": [
-    "人物较早接触一项无法仅凭常识解释的力量",
-    "一位师长、同伴或宗门来客改变了原有生活"
-  ],
-  "stakeAxes": [
-    "师承",
-    "功法与本领",
-    "同门关系",
-    "修行行动",
-    "秘境与强敌",
-    "外敌与内争"
-  ],
   "focusForceIds": [
     "fantasy.sects",
     "fantasy.cities",
@@ -46,16 +29,6 @@
         "fantasy.domain.sect.trial_resource",
         "fantasy.practice.combat_exchange"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "外门管事争夺灵田配额，山兽受灵潮驱动下山",
-          "crisis": "试炼队被困旧矿口，低阶弟子无人接应",
-          "entry": "以入门身份与一门已学功法参与采药或巡山",
-          "allies": "同门会布阵、老役识矿路，互救才能建立信任",
-          "escalation": "灵潮封路，试炼与救人任务冲突",
-          "stakes": "实际应对取得修习资格、法器或同门；失败会受伤、失去配额并欠救命情"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 9,
         "physique": 8
@@ -73,16 +46,6 @@
         "fantasy.domain.sect.faction_crisis",
         "fantasy.domain.cultivation.spell_combat",
         "fantasy.domain.uncanny.expedition"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "支脉长老抢夺传承，敌宗趁内斗侵占灵脉",
-          "crisis": "驻地阵眼损坏，弟子与凡民一同受威胁",
-          "entry": "凭已有修为、信物与师友接手一处实际防务",
-          "allies": "阵师、同门和凡人向导各掌必要条件",
-          "escalation": "敌宗进逼，内门要求弃守以保秘藏",
-          "stakes": "守住或撤出驻地改变传承归属与带队资格；代价包括同门、灵脉和师门信任"
-        }
       ],
       "entryRequirements": {
         "intelligence": 16,
@@ -103,36 +66,26 @@
         "fantasy.domain.cultivation.spell_combat",
         "fantasy.domain.destiny.world_change"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "上宗欲抽尽灵脉完成飞升，旧盟约面临背弃",
-          "crisis": "界门开启将毁掉宗门与山下生计",
-          "entry": "以此前实际道基与同伴面对宗门存亡",
-          "allies": "旧敌和盟宗可合作但要求兑现旧承诺",
-          "escalation": "灵潮灾变与飞升机会同时到来",
-          "stakes": "飞升、守界、重建或毁灭以行动结果落定；修为突破不能自动替代危机解决"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次落败、派系受挫或突破失败不等于大道终结；传承已葬送，或同门、信念与自身道路实际丧失时可提前坏结局。保住一方道统但改革有限属于普通结局。",
+        "good": [
+          "保全值得延续的传承并开辟更完整的修行道路",
+          "让同门、后来者与所守之地不再只依赖个人强大"
+        ],
+        "normal": [
+          "继承或掌控一方道统，但改革、关系与个人大道只能完成一部分"
+        ],
+        "bad": [
+          "在派系、力量反噬或盲目守旧中葬送传承",
+          "登临高位却失去同门、信念与自身道路"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次落败、派系受挫或突破失败不等于大道终结；传承已葬送，或同门、信念与自身道路实际丧失时可提前坏结局。保住一方道统但改革有限属于普通结局。",
-    "good": [
-      "保全值得延续的传承并开辟更完整的修行道路",
-      "让同门、后来者与所守之地不再只依赖个人强大"
-    ],
-    "normal": [
-      "继承或掌控一方道统，但改革、关系与个人大道只能完成一部分"
-    ],
-    "bad": [
-      "在派系、力量反噬或盲目守旧中葬送传承",
-      "登临高位却失去同门、信念与自身道路"
-    ]
-  },
   "worldCardRefs": [
     "fantasy.snapshot.cultivation_cost",
     "fantasy.rule.power_has_trace",

@@ -3,7 +3,7 @@ import test from "node:test";
 import OpenAI from "openai";
 import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } from "@reroll/shared";
 import { createRun, applyNarrativeFactUpdates, applyNarrativeRelationshipUpdates, advanceWithDynamicNarrativeScene,
-  finalizeNarrativeActEvent, applyDirectedClosureRequest, canRequestDirectedClosure } from "../engine.js";
+  finalizeNarrativeActEvent, confirmNarrativeEnding, applyDirectedClosureRequest, canRequestDirectedClosure } from "../engine.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
 import { loadNarrativeStoryPack } from "../story-packs.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
@@ -17,7 +17,7 @@ import { finishPendingNarrativeActEvent } from "./finalization.js";
 import { commitNarrativeActOutline, parseNarrativeActWorldCard } from "./act-outline.js";
 import { hostingFixture } from "./hosting-fixture.js";
 import { dynamicBackgroundAttributePolicy, dynamicSceneAttributePolicy, resolveNarrativeStatTiers } from "../engine.js";
-import { narrativeObservationHistory } from "./observation.js";
+import { narrativeRoutingHistory } from "./observation.js";
 import { retireNarrativeAssets } from "./asset-scope.js";
 
 const world: WorldConfig = { id: "ancient", name: "边地", intro: "边地", milestoneAges: [], endAgeRange: { min: 90, max: 90 }, yearlyEventHints: [] };
@@ -149,13 +149,15 @@ test("维护失败不阻止已保存事件观察、换幕；重试不会重新�
   assert.equal(run.narrative.actCanon.length, 1); assert.equal(run.narrative.assetBuffer!.rounds[0].sourceEventId, source);
 });
 
-test("观察确认的提前败局不补造后续幕完成，高属性不能把坏结局改成好结局", async () => {
+test("确定的提前败局不补造后续幕完成，高属性不能把坏结局改成好结局", async () => {
   const { run, definition } = await fixture();
   for (const key of Object.keys(run.stats) as Array<keyof typeof run.stats>) run.stats[key] = 100;
   advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], narrative: "你和部曲被诱杀，守边事业至此败亡。", participants: [], nextClock: "hold", attributeOutcome: { effects: [] } });
   const pending = run.pendingActFinalization!;
   const observation = parseNarrativeActObservation({ decision: "run_ended", evidence: "你和部曲被诱杀", endingPolarity: "bad" }, pending.actId, pending.sourceEventId);
-  assert.equal(finalizeNarrativeActEvent(run, definition, observation), true);
+  assert.throws(() => finalizeNarrativeActEvent(run, definition, observation), /act_ending_not_available/);
+  confirmNarrativeEnding(run, definition, { actId: pending.actId, sourceEventId: pending.sourceEventId,
+    polarity: "bad", lifeStatus: "dead", deathCause: "被诱杀", evidence: "你和部曲被诱杀" });
   assert.equal(run.story.mainlineCompleted, false); assert.equal(run.narrative.actCanon.length, 0);
   assert.equal(run.narrative.endingPolarity, "bad"); assert.equal(canRequestDirectedClosure(run, definition), true);
   assert.equal(run.narrative.sceneClock.mode, "hold");
@@ -170,17 +172,29 @@ test("观察确认的提前败局不补造后续幕完成，高属性不能把�
 test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在动态输入且最后一幕不能只换幕", async (t) => {
   for (const apiPath of ["/chat/completions", "/responses"]) await t.test(apiPath, async (t) => {
     const { run, definition } = await fixture();
+    const card = run.narrative.actRuntime!.outline!;
+    card.situation = "旧背景不应进入观察";
+    card.actors![0].goal = "行动方旧目的不应进入观察";
+    (card.pressures[0] as { development: string }).development = "未来压力不应进入观察";
+    card.worldRules = [{ id: "rule:old", title: "旧制度", text: "制度全文不应进入观察" }];
     const captured: any[] = [];
     let finalAct = false, correction = false;
     const respond = (payload: any) => {
       captured.push(structuredClone(payload));
       const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
-      assert.deepEqual(tool.parameters.properties.decision.enum, ["ongoing", "act_closed", "run_ended"]);
+      assert.deepEqual(tool.parameters.properties.decision.enum, finalAct ? ["ongoing", "act_closed", "run_ended"] : ["ongoing", "act_closed"]);
       const text = JSON.stringify(apiPath === "/responses" ? payload.input : payload.messages);
-      assert.ok(text.includes(run.storyPackSnapshot!.endingDirections.closureBoundary!));
+      assert.equal(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), finalAct);
+      assert.equal(text.includes("本幕 IF 结局标准"), finalAct);
+      assert.ok(!text.includes("本幕序位"));
+      assert.ok(!text.includes("IF 人生成长方向"));
+      assert.doesNotMatch(text, /旧背景不应进入观察|行动方旧目的不应进入观察|未来压力不应进入观察|制度全文不应进入观察/);
+      assert.ok(text.includes("当前处境（本次已完成正文）"));
+      assert.ok(!text.includes("实际历史（含本次完整事件）"));
+      assert.ok(!text.includes("已提交事件组及确定结果"));
       const args = !finalAct ? { decision: "ongoing", evidence: null }
         : !correction ? { decision: "act_closed", evidence: "外敌已退，边境局势已定" }
-        : { decision: "run_ended", evidence: "守住一方但边患未尽", endingPolarity: "normal" };
+        : { decision: "run_ended", evidence: "守住一方但边患未尽", endingPolarity: "normal", lifeStatus: "alive" };
       if (finalAct) correction = true;
       return apiPath === "/responses" ? { id: "response", output: [{ type: "function_call", call_id: "call", name: tool.name, arguments: JSON.stringify(args) }] } : reply(tool.name, args);
     };
@@ -188,16 +202,23 @@ test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在�
     else t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => respond(payload));
     const ctx = { ...context, providerConfig: { ...context.providerConfig, apiPath }, narrativePlan: buildNarrativePromptPlan(run, definition, null, "observation")! };
     for (const age of [20, 21]) { run.age = age; await observeNarrativeAct(run, world, { callId: "observe", actId: run.narrative.actRuntime!.actId,
-      sourceEventId: "source:" + age, outline: run.narrative.actRuntime!.outline!, recentStory: "当年经历 " + age }, ctx); }
+      sourceEventId: "source:" + age, outline: run.narrative.actRuntime!.outline!, currentSituation: "当年经历 " + age }, ctx); }
     assert.deepEqual(captured[0].tools, captured[1].tools);
+    const stable = (payload: any) => (apiPath === "/responses" ? payload.input : payload.messages)
+      .find((entry: any) => entry.content?.startsWith("【长期设定】"))?.content;
+    assert.equal(stable(captured[0]), stable(captured[1]));
+    assert.ok(!JSON.stringify(captured).includes(card.objective));
+    assert.ok(!JSON.stringify(captured).includes("本幕目的"));
+    assert.ok(stable(captured[0]).includes(card.closureMeaning));
     const fixed = (payload: any) => apiPath === "/responses" ? payload.instructions : payload.messages[0].content;
     assert.equal(fixed(captured[0]), fixed(captured[1]));
-    assert.equal(String(fixed(captured[0])).includes(run.storyPackSnapshot!.endingDirections.closureBoundary!), false);
+    assert.equal(String(fixed(captured[0])).includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), false);
+    assert.doesNotMatch(JSON.stringify([fixed(captured[0]), captured[0].tools]), /run_ended|endingPolarity|lifeStatus|deathCause|整局|结局/);
     const last = definition.mainlineActs!.at(-1)!;
     const outline = parseNarrativeActWorldCard(hostingFixture(), last.id, { objective: last.objective!, closureMeaning: last.closureMeaning! });
     finalAct = true;
     const terminal = await observeNarrativeAct(run, world, { callId: "final", actId: last.id, sourceEventId: "final:source",
-      outline, recentStory: "守住一方但边患未尽" }, ctx);
+      outline, currentSituation: "守住一方但边患未尽" }, ctx);
     assert.equal(terminal.decision, "run_ended"); assert.equal(terminal.endingPolarity, "normal");
     assert.equal(captured.length, 4, "最后一幕错误返回沿用一次协议纠正，不追加评判请求");
     assert.equal(fixed(captured[2]), fixed(captured[3])); assert.deepEqual(captured[2].tools, captured[3].tools);
@@ -252,8 +273,7 @@ test("展示档案变化不改变最终正文请求；唯一同名登记和实�
       assetActivity: { locationIds: ["旧营"], abilityIds: ["骑术"], currentLocationId: "旧营" } });
   });
   const input: DynamicNarrativeSceneInput = { act, presentation: "scene", allowedTurnKinds: ["scene"], sceneAge: 20,
-    backgroundAgeRange: { fromAge: 20, toAge: 20 }, storyPatterns: [], socialForces: [], knownCharacters: [], statTiers: resolveNarrativeStatTiers(run.stats),
-    attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) };
+    backgroundAgeRange: { fromAge: 20, toAge: 20 }, socialForces: [], knownCharacters: [], attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) };
   const generate = () => generateDynamicNarrativeScene(run, world, input, { ...context, narrativePlan: buildNarrativePromptPlan(run, definition, null, "rendering") });
   const first = await generate();
   assert.equal(first.participants[0].characterRef, "character:hidden");
@@ -281,8 +301,7 @@ test("正文活动纠正不补回前端全目录；伪造 ID 仍被拒绝", asyn
       assetActivity: { locationIds: captured.length === 1 ? ["location:invented"] : [], abilityIds: [] } });
   });
   const result = await generateDynamicNarrativeScene(run, world, { act, presentation: "scene", allowedTurnKinds: ["scene"], sceneAge: 20,
-    backgroundAgeRange: { fromAge: 20, toAge: 20 }, storyPatterns: [], socialForces: [], knownCharacters: [], statTiers: resolveNarrativeStatTiers(run.stats),
-    attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
+    backgroundAgeRange: { fromAge: 20, toAge: 20 }, socialForces: [], knownCharacters: [], attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
     { ...context, narrativePlan: buildNarrativePromptPlan(run, definition, null, "rendering") });
   assert.equal(captured.length, 2);
   assert.deepEqual(result.assetUpdates!.locations, []);
@@ -300,8 +319,7 @@ test("展示归并、撤下或同名歧义不阻塞正文的名称活动登记",
       assetActivity: { locationIds: ["西岭关马道口"], currentLocationId: "西岭关马道口", abilityIds: [] } });
   });
   const generate = () => generateDynamicNarrativeScene(run, world, { act, presentation: "scene", allowedTurnKinds: ["scene"], sceneAge: 20,
-    backgroundAgeRange: { fromAge: 20, toAge: 20 }, storyPatterns: [], socialForces: [], knownCharacters: [], statTiers: resolveNarrativeStatTiers(run.stats),
-    attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
+    backgroundAgeRange: { fromAge: 20, toAge: 20 }, socialForces: [], knownCharacters: [], attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
     { ...context, narrativePlan: buildNarrativePromptPlan(run, definition, null, "rendering") });
   for (const locations of [[], ["one", "two"].map(id => ({ id: `location:${id}`, name: "西岭关马道口", introduced: { age: 0 }, lastSeen: { age: 0 } }))]) {
     run.narrative.assets = { locations, abilities: [] };
@@ -343,8 +361,7 @@ test("真实驿亭故障回放：本次新登记与当前活动同名时只分�
       assetActivity: { locationIds: ["马道口", "关外驿亭"], abilityIds: [], currentLocationId: "关外驿亭" } });
   });
   const result = await generateDynamicNarrativeScene(run, world, { act, presentation: "scene", allowedTurnKinds: ["scene"], sceneAge: 20,
-    backgroundAgeRange: { fromAge: 20, toAge: 20 }, storyPatterns: [], socialForces: [], knownCharacters: [], statTiers: resolveNarrativeStatTiers(run.stats),
-    attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
+    backgroundAgeRange: { fromAge: 20, toAge: 20 }, socialForces: [], knownCharacters: [], attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) },
     { ...context, narrativePlan: buildNarrativePromptPlan(run, definition, null, "rendering") });
   assert.equal(requests, 1, "不为已声明的同名活动重新请求正文");
   assert.equal(result.participants[0].characterRef, "character:zhou");
@@ -356,13 +373,13 @@ test("真实驿亭故障回放：本次新登记与当前活动同名时只分�
   assert.equal(applied.assets.locations.find(entry => entry.id === applied.assets.currentLocationId)!.name, "关外驿亭");
 });
 
-test("观察覆盖本幕全部未压缩经历，不再丢弃三年前的结果或重复当前正文", async () => {
+test("路由仍覆盖本幕全部未压缩经历，不丢弃早期结果或重复当前正文", async () => {
   const { run, act } = await fixture();
   const mk = (id: string, age: number, storyDelta: string) => ({ id, callId: id, sourceEventId: id, age, actId: act.id,
     turnKind: "scene" as const, memoryIds: [], factIds: [], characterIds: [], locationIds: [], abilityIds: [], storyDelta, createdAt: age });
   run.narrative.episodes = [mk("covered", 1, "已由摘要覆盖"), mk("old", 2, "多年前已经入伍"), mk("recent", 19, "近期带队"), mk("current", 20, "当前事件")];
   run.narrative.memoryDigests = [{ id: "run", format: "effective_facts", scope: "run", revision: 1, summary: "此前经历", throughEpisodeId: "covered", coveredEpisodeIds: ["covered"], activeFactIds: [], historicalFactIds: [], characterIds: [], updatedAt: 1 }];
-  const text = narrativeObservationHistory(run, { actId: act.id, sourceEventId: "current", age: 20, narrative: "当前事件" });
+  const text = narrativeRoutingHistory(run, { actId: act.id, sourceEventId: "current", age: 20, narrative: "当前事件" });
   assert.match(text, /多年前已经入伍/); assert.match(text, /近期带队/);
   assert.doesNotMatch(text, /已由摘要覆盖/); assert.equal(text.split("当前事件").length - 1, 1);
 });

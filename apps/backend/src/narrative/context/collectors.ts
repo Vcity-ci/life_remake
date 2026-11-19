@@ -60,7 +60,7 @@ const storyProvider: NarrativeContextProvider = {
     if (!plan?.task) return [];
     return [
       ...(plan.mainlineSkeleton ? fragment({ id: "runtime:mainline", layer: "runtime", section: "mainline", sourceType: "mainline", priority: 100, content: plan.mainlineSkeleton, required: true }) : []),
-      ...(plan.routeGuidance ? fragment({ id: "active:route", layer: "active", section: "route", sourceType: "route", priority: 100, content: plan.routeGuidance, required: true }) : []),
+      ...(plan.routeGuidance ? fragment({ id: "stable:route", layer: "stable", section: "route", sourceType: "route", priority: 100, content: plan.routeGuidance, required: true }) : []),
       ...(plan.authorNote ? fragment({
         id: "active:author-note",
         layer: "active",
@@ -83,11 +83,6 @@ const loreProvider: NarrativeContextProvider = {
       : plan.activeLore.map((text) => ({ id: narrativeContentId("lore", text), text }));
     return [
       ...sources.flatMap((lore) => fragment({ id: `recall:lore:${lore.id}`, layer: "recall", section: "lore", sourceType: "lore", sourceIds: [`lore:${lore.id}`], priority: 72, content: lore.text })),
-      ...(plan.activeSocialForces ?? []).flatMap((force) => fragment({
-        id: `recall:force:${force.id}`, layer: "recall", section: "lore", sourceType: "social-force",
-        sourceIds: [`force:${force.id}`], priority: 80,
-        content: [`相关势力：${force.label}。${force.summary}`, force.methods.length ? `行动方式：${force.methods.join("、")}` : ""].filter(Boolean).join("；")
-      }))
     ];
   }
 };
@@ -96,7 +91,7 @@ const worldCardProvider: NarrativeContextProvider = {
   id: "world-cards",
   collect: ({ plan }) => !plan?.task ? [] : (plan.activeWorldCardSources ?? []).flatMap((card) => {
     const role = card.contextRole ?? (card.placement === "world" && card.activationReason === "constant" && card.stickyTurns === 0 && card.cooldownTurns === 0 ? "foundation" : "knowledge");
-    const target = card.kind === "world_rule" || role === "foundation"
+    const target = (!plan.eventFlowMode && card.kind === "world_rule") || role === "foundation"
       ? { layer: "stable" as const, section: "world" as const, priority: 86 }
       : role === "situation"
         ? { layer: "stable" as const, section: "worldSituation" as const, priority: 84 }
@@ -119,6 +114,15 @@ const worldCardProvider: NarrativeContextProvider = {
       worldCardRemainingCooldownTurns: card.remainingCooldownTurns
     });
   })
+};
+
+const eventMaterialProvider: NarrativeContextProvider = {
+  id: "event-materials",
+  collect: ({ plan }) => (plan?.eventWorldCards ?? []).flatMap(card => fragment({
+    id: `active:event-material:${card.id}`, layer: "active", section: "eventMaterials", sourceType: "event-material",
+    sourceIds: [`world-card:${card.id}`], priority: 90, required: true, expiresAfterTurn: true,
+    content: `${card.title}：${card.text}`
+  }))
 };
 
 const characterProvider: NarrativeContextProvider = {
@@ -181,6 +185,14 @@ const protagonistProvider: NarrativeContextProvider = {
         priority: 100, required: true, content: parts.currentState }))
     ];
   }
+};
+
+const currentAssetStateProvider: NarrativeContextProvider = {
+  id: "current-asset-state",
+  collect: ({ plan }) => plan?.currentAssetState ? fragment({
+    id: "active:asset-state", layer: "active", section: "assetState", sourceType: "asset-state",
+    priority: 100, required: true, content: plan.currentAssetState
+  }) : []
 };
 
 const factProvider: NarrativeContextProvider = {
@@ -258,6 +270,8 @@ export const defaultNarrativeContextProviders: NarrativeContextProvider[] = [
   loreProvider,
   characterProvider,
   protagonistProvider,
+  currentAssetStateProvider,
+  eventMaterialProvider,
   storyHistoryProvider,
   factProvider,
   assetProvider,

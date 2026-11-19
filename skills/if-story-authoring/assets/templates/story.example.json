@@ -1,0 +1,214 @@
+{
+  "version": 10,
+  "worldId": "tideport",
+  "storyBible": "潮港群岛的岛民以渔业、造船和岛际航行为生。旧船逐渐退役，年轻匠人与老船主需要共同维持航线。",
+  "worldCore": {
+    "identity": "潮港群岛由多个港镇组成，港议会处理航道和码头公共事务，各船主与工坊独立经营。",
+    "powerStructure": "船主掌握船与订单，匠师依技术和合伙关系组织工坊；港议会无权强行征用私船。",
+    "everydayLife": "岛民在村镇学习、捕鱼、造舟和交易。往来依赖潮汐、风季与可停泊的港口。"
+  },
+  "socialForces": [
+    {
+      "id": "tideport.boatowners",
+      "label": "船主互助会",
+      "summary": "各自经营船只，共同分担救援与航道维护。",
+      "methods": [
+        "合伙",
+        "订造",
+        "救援"
+      ],
+      "tensions": [
+        "公用航道的费用分担"
+      ]
+    },
+    {
+      "id": "tideport.workshops",
+      "label": "港镇工坊",
+      "summary": "依学徒、熟练匠人和船主订单维持生活。",
+      "methods": [
+        "授艺",
+        "修船",
+        "合伙造船"
+      ]
+    }
+  ],
+  "opening": {
+    "earlyLife": {
+      "maxAge": 3
+    }
+  },
+  "worldCards": [],
+  "progression": {
+    "backgroundPacing": {
+      "minYears": 1,
+      "maxYears": 3
+    },
+    "gates": {
+      "opening": {
+        "weights": {
+          "intelligence": 0.2,
+          "charisma": 0.2,
+          "family": 0.2,
+          "fortune": 0.2,
+          "physique": 0.2
+        },
+        "threshold": 7
+      },
+      "escalation": {
+        "weights": {
+          "intelligence": 0.2,
+          "charisma": 0.2,
+          "family": 0.2,
+          "fortune": 0.2,
+          "physique": 0.2
+        },
+        "threshold": 13
+      },
+      "pressure": {
+        "weights": {
+          "intelligence": 0.2,
+          "charisma": 0.2,
+          "family": 0.2,
+          "fortune": 0.2,
+          "physique": 0.2
+        },
+        "threshold": 19
+      },
+      "climax": {
+        "weights": {
+          "intelligence": 0.2,
+          "charisma": 0.2,
+          "family": 0.2,
+          "fortune": 0.2,
+          "physique": 0.2
+        },
+        "threshold": 27
+      }
+    },
+    "statTiers": {
+      "lowMax": 8,
+      "highMin": 22,
+      "overrides": {
+        "physique": {
+          "lowMax": 4,
+          "highMin": 22
+        }
+      }
+    },
+    "statTierPresentation": {
+      "intelligence": {
+        "low": "学思未定",
+        "steady": "融会贯通",
+        "high": "见微知著"
+      },
+      "charisma": {
+        "low": "拘谨青涩",
+        "steady": "待人得体",
+        "high": "众望所归"
+      },
+      "family": {
+        "low": "根基未稳",
+        "steady": "家境可持",
+        "high": "根基丰足"
+      },
+      "fortune": {
+        "low": "时运未至",
+        "steady": "机缘恰逢",
+        "high": "顺势而起"
+      },
+      "physique": {
+        "low": "体弱易倦",
+        "steady": "精力充沛",
+        "high": "身心康健"
+      }
+    },
+    "growthFocuses": [
+      {
+        "id": "tideport.insight",
+        "label": "见闻与技艺",
+        "description": "侧重学习、观察与创造。"
+      },
+      {
+        "id": "tideport.bond",
+        "label": "关系与根基",
+        "description": "侧重关系、家庭与生活根基。"
+      },
+      {
+        "id": "tideport.resolve",
+        "label": "行动与韧性",
+        "description": "侧重行动、体魄与承受现实。"
+      }
+    ],
+    "completion": {
+      "requireDecisionConsequence": true,
+      "requireClimax": true,
+      "requirePayoff": true,
+      "requireResolvedCoreFacts": true,
+      "requireNoActiveScene": true,
+      "minCompletedSceneInstances": 3,
+      "requireAllMainlineActs": true
+    }
+  },
+  "mainlineFacts": [],
+  "sceneArchetypes": [],
+  "threads": [],
+  "characters": [],
+  "lore": [],
+  "eventBindings": [],
+  "endingBlueprints": [
+    {
+      "id": "tideport.world.good",
+      "worldId": "tideport",
+      "polarity": "good",
+      "title": "自成其路",
+      "premise": "人物把能力与选择变成了可延续的成果。",
+      "finalConflict": "回望最终保住和改变了什么。",
+      "payoffFocus": "依据本局事实、人物、能力和代价。",
+      "epilogueFocus": "交代成果、关系和后续影响。",
+      "statWeights": {
+        "intelligence": 0.2,
+        "charisma": 0.2,
+        "family": 0.2,
+        "fortune": 0.2,
+        "physique": 0.2
+      },
+      "requiredThreadIds": []
+    },
+    {
+      "id": "tideport.world.normal",
+      "worldId": "tideport",
+      "polarity": "normal",
+      "title": "此生有归",
+      "premise": "人物在得失之间留下可信的归处。",
+      "finalConflict": "回望最终保住和改变了什么。",
+      "payoffFocus": "依据本局事实、人物、能力和代价。",
+      "epilogueFocus": "交代有限成果、关系与生活。",
+      "statWeights": {
+        "intelligence": 0.2,
+        "charisma": 0.2,
+        "family": 0.2,
+        "fortune": 0.2,
+        "physique": 0.2
+      },
+      "requiredThreadIds": []
+    },
+    {
+      "id": "tideport.world.bad",
+      "worldId": "tideport",
+      "polarity": "bad",
+      "title": "未竟余响",
+      "premise": "代价改变了人生方向，但人物走过的路并非空白。",
+      "finalConflict": "回望最终失去和留下了什么。",
+      "payoffFocus": "依据本局事实、人物、能力和代价。",
+      "epilogueFocus": "交代失去、未竟之事和残留影响。",
+      "statWeights": {
+        "intelligence": 0.2,
+        "charisma": 0.2,
+        "family": 0.2,
+        "fortune": 0.2,
+        "physique": 0.2
+      },
+      "requiredThreadIds": []
+    }
+  ]
+}

@@ -40,14 +40,11 @@ export function validateNarrativeStoryPack(
   if (Object.prototype.hasOwnProperty.call(value, "worldCards")) {
     throw new Error(`${value?.id ?? "unknown"}_story_pack_embedded_world_cards_not_supported`);
   }
-  if (!value || value.version !== 1 || !nonEmpty(value.id) || value.id.length > 160 || !nonEmpty(value.revision) || value.worldId !== world.worldId) {
+  if (!value || value.version !== 2 || !nonEmpty(value.id) || value.id.length > 160 || !nonEmpty(value.revision) || value.worldId !== world.worldId) {
     throw new Error("story_pack_identity_invalid");
   }
   if (!nonEmpty(value.name) || !nonEmpty(value.tagline) || !nonEmpty(value.summary) ||
-      !nonEmpty(value.routePromise) || !nonEmpty(value.protagonistTrajectory) || !nonEmpty(value.coreOpposition) ||
-      !nonEmpty(value.stakesProgression) || !nonEmpty(value.endingQuestion) ||
       !nonEmpty(value.centralConflict) || !nonEmpty(value.entryLens) ||
-      !stringList(value.originSeeds, 1) || !stringList(value.stakeAxes, 1) ||
       !Array.isArray(value.acts) || value.acts.length !== 3) {
     throw new Error(`${value.id}_story_pack_content_invalid`);
   }
@@ -55,7 +52,7 @@ export function validateNarrativeStoryPack(
     ...(world.socialForces ?? []).map((force) => force.id),
     ...(world.narrativeFactions ?? []).map((force) => force.id)
   ]);
-  if (value.focusForceIds?.some((id) => !forceIds.has(id))) {
+  if (!value.eventFlowId && value.focusForceIds?.some((id) => !forceIds.has(id))) {
     throw new Error(`${value.id}_story_pack_force_reference_invalid`);
   }
   const knownCardIds = new Set((world.worldCards ?? []).map((card) => card.id));
@@ -64,31 +61,43 @@ export function validateNarrativeStoryPack(
     throw new Error(`${value.id}_story_pack_world_card_reference_invalid:${invalidPackCardRef}`);
   }
   const actIds = new Set<string>();
+  if (Object.prototype.hasOwnProperty.call(value, "endingDirections")) throw new Error(`${value.id}_story_pack_root_ending_not_supported`);
   for (const act of value.acts) {
     if (!nonEmpty(act.id) || !act.id.startsWith(`${value.id}.`) || actIds.has(act.id) ||
         !nonEmpty(act.label) || !nonEmpty(act.objective) ||
-        !Array.isArray(act.adventureSeeds) || !act.adventureSeeds.length ||
-        act.adventureSeeds.some((seed) => !seed || ![seed.opposition, seed.crisis, seed.entry, seed.allies, seed.escalation, seed.stakes].every(nonEmpty)) ||
         !act.entryRequirements || !Object.keys(act.entryRequirements).length ||
         Object.entries(act.entryRequirements).some(([key, target]) => !["intelligence", "charisma", "family", "fortune", "physique"].includes(key) || !Number.isFinite(target) || target! <= 0) ||
         !nonEmpty(act.payoffMeaning) ||
-        act.focusForceIds?.some((id) => !forceIds.has(id)) ||
+        (!value.eventFlowId && act.focusForceIds?.some((id) => !forceIds.has(id))) ||
         act.worldCardRefs?.some((id) => !knownCardIds.has(id))) {
       throw new Error(`${value.id}_story_pack_act_invalid:${act?.id ?? "unknown"}`);
     }
     actIds.add(act.id);
-  }
-  for (const polarity of ["good", "normal", "bad"] as const) {
-    if (!stringList(value.endingDirections?.[polarity], 1)) {
-      throw new Error(`${value.id}_story_pack_ending_invalid:${polarity}`);
+    if (act.endingDirections) {
+      const directions = act.endingDirections;
+      if (Object.keys(directions).some(key => !["closureBoundary", "good", "normal", "bad"].includes(key)) ||
+          !["good", "normal", "bad"].some(key => key in directions)) throw new Error(`${value.id}_story_pack_ending_invalid:${act.id}`);
+      for (const polarity of ["good", "normal", "bad"] as const) {
+        if (directions[polarity] !== undefined && !stringList(directions[polarity], 1)) throw new Error(`${value.id}_story_pack_ending_invalid:${act.id}:${polarity}`);
+      }
+      if (directions.closureBoundary !== undefined && !nonEmpty(directions.closureBoundary)) throw new Error(`${value.id}_story_pack_ending_boundary_invalid:${act.id}`);
     }
   }
-  if (value.endingDirections.closureBoundary !== undefined && !nonEmpty(value.endingDirections.closureBoundary)) throw new Error(`${value.id}_story_pack_ending_boundary_invalid`);
+  if (!value.acts.at(-1)?.endingDirections) throw new Error(`${value.id}_story_pack_final_ending_missing`);
   if (value.eventFlowId) {
     if (value.eventFlowId !== value.id || !value.eventFlow) throw new Error("story_pack_event_flow_missing");
     value.eventFlow = validateNarrativeEventFlow(value.eventFlow, value);
+    for (const group of value.eventFlow.groups) for (const event of group.events) {
+      const invalid = event.worldCardRefs?.find(id => !knownCardIds.has(id));
+      if (invalid) throw new Error(`${value.id}_event_world_card_reference_invalid:${event.id}:${invalid}`);
+    }
   }
-  return structuredClone(value);
+  const result = structuredClone(value);
+  if (result.eventFlowId) {
+    delete result.focusForceIds;
+    for (const act of result.acts) delete act.focusForceIds;
+  }
+  return result;
 }
 
 export async function loadNarrativeStoryPacksForWorld(

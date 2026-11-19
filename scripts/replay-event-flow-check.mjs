@@ -40,9 +40,12 @@ const previous = { id: 'map-delivery', label: '交付边道图', narrativeRole: 
   result: bindEventFlowText(observedRun.storyPackSnapshot.eventFlow.groups.find(group => group.id === 'map-delivery').events.at(-1).outcome.result,
     observedRun.narrative.eventFlow.bindings) };
 const recentStory = task.split('实际历史（含本次完整事件）：\n')[1];
+const observedSource = observedRun.pendingActFinalization?.sourceEventId
+  ?? observedRun.narrative.eventFlow.completed.findLast(entry => entry.flowId === 'map-delivery')?.sourceEventId;
+const currentSituation = observedRun.narrative.memoryEntries.find(entry => entry.id === 'memory:' + observedSource)?.text;
+if (!currentSituation) throw new Error('observation_replay_source_missing');
 const observation = await observeNarrativeAct(observedRun, world, { callId: 'replay:group', actId: act.id,
-  sourceEventId: 'replay:map-delivery', outline: observedRun.narrative.actRuntime.outline,
-  recentStory, eventFlow: previous },
+  sourceEventId: observedSource, outline: observedRun.narrative.actRuntime.outline, currentSituation, eventFlowMode: true },
   { ...ctx, narrativePlan: buildNarrativePromptPlan(observedRun, definition, null, 'observation') });
 const observationCalls = calls - preparationCalls;
 const nextFlowId = observation.decision === 'ongoing' ? await planNextEventFlow(observedRun, world, {

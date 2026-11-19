@@ -25,13 +25,56 @@ coverage/
 !/apps/frontend/.env.development
 !/apps/frontend/.env.production
 
-# Player data, local configuration, credentials, references and model captures
-/storage/
+# Player data, local configuration and model captures (including workspace-local storage)
+storage/
 /Material/
+
+# Local keys and authentication bundles, even when copied outside Material
+ak.txt
+apikey.txt
+api-key.txt
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Diagnostic exports and editor/backup files
+*.har
+*.heapsnapshot
+*.cpuprofile
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+
+# Local story drafts, audits, playtests and superseded implementation notes
+/docs/sovereign-story-review/
+/docs/*_PILOT.md
+/docs/*_VERIFICATION.md
+/docs/*_REVIEW.md
+/docs/*_PLAYTEST.md
+/docs/*_ROLLOUT.md
+/docs/FIELD_LIFECYCLE_AUDIT.md
+/docs/EVENT_FLOW_V20.md
+/docs/NARRATIVE_V*.md
+/docs/ORDINARY_LIFE_INTERVALS.md
+/docs/PERIOD_MEMORY_AND_EVENT_ROUTING.md
+/docs/DEV_LOG.md
+/docs/TECHNICAL.md
+
+# README uses one selected screenshot; alternate captures stay local
+/docs/assets/readme/screenshots/*
+!/docs/assets/readme/screenshots/3badb820dfa99846396fb1babed6769d.png
 
 # Local agent preferences; reusable project skills/instructions remain tracked
 /.agent/
 /.codex/config.toml
+/.codex/auth.json
+/.codex/sessions/
+/.codex/log/
 /.trae/skills/skill-config.json
 
 # Local authoring skill; development aid, not project content

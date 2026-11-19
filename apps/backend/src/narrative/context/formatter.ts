@@ -13,7 +13,7 @@ export function formatNarrativeProtagonistParts(plan: NarrativePromptPlan | unde
 const SECTION_ORDER: NarrativeContextSection[] = [
   "raw", "persona", "talents", "world", "worldSituation", "actWorld", "mainline", "route",
   "lore", "protagonist", "characters", "factDirectory", "facts", "resolvedFacts", "locations", "abilities",
-  "assets", "digests", "memories", "storyHistory", "ending", "authorNote", "task"
+  "assets", "assetState", "eventMaterials", "digests", "memories", "storyHistory", "ending", "authorNote", "task"
 ];
 
 function renderSection(section: NarrativeContextSection, values: string[]): string {
@@ -21,16 +21,18 @@ function renderSection(section: NarrativeContextSection, values: string[]): stri
   switch (section) {
     case "raw":
     case "assets":
+    case "assetState":
     case "task": return values.join("\n");
     case "persona": return `人物设定：${values[0]}`;
     case "protagonist": return `当前主角（行动与应对困难的依据）：\n${values.join("\n")}`;
     case "talents": return `本局天赋：${values.join("；")}`;
     case "world": return `世界设定：${values.join("\n")}`;
-    case "worldSituation": return `故事起点的世界局势（用于选定本幕冲突；当前现状以已发生经历为准）：${values.join("\n")}`;
-    case "actWorld": return `本幕故事背景（幕初局势与发展方向，实际变化以已发生经历为准）：\n${values.join("\n")}`;
+    case "worldSituation": return `世界共同背景：${values.join("\n")}`;
+    case "actWorld": return `本幕资料与发展方向：\n${values.join("\n")}`;
     case "mainline": return `故事发展脉络：${values[0]}`;
-    case "route": return `当前经历视角：${values[0]}`;
+    case "route": return `IF 本幕主链：${values[0]}`;
     case "lore": return `相关世界知识（势力背景与行动参考）：\n${values.join("\n")}`;
+    case "eventMaterials": return `当前事件资料：\n${values.join("\n")}`;
     case "authorNote": return `当前场景关注：${values.join("；")}`;
     case "characters": return `相关人物：${values.join("；")}`;
     case "factDirectory": return `事项引用目录：${values.join("；")}`;

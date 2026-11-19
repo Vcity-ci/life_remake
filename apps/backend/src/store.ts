@@ -15,7 +15,7 @@ import type { InternalRunState } from "./engine.js";
 import { applyNarrativeMemoryCuration, type NarrativeMemoryCurationResult, type NarrativeMemoryCurationWork } from "./narrative/curator.js";
 import { resolveProjectRoot } from "./project-root.js";
 import { upgradeProviderOutputBudget } from "./config.js";
-import type { NarrativeActOutline } from "@reroll/shared";
+import type { NarrativeActOutline, NarrativeActPreparationResult } from "@reroll/shared";
 import { applyActPreparationResult } from "./narrative/act-preparation.js";
 
 interface StoredGameEnv {
@@ -448,7 +448,7 @@ export async function getRunSessionId(runId: string): Promise<string | undefined
   return record.sessionId;
 }
 
-export async function commitRunActPreparation(runId: string, sessionId: string, actId: string, requestId: string, outline?: NarrativeActOutline): Promise<boolean> {
+export async function commitRunActPreparation(runId: string, sessionId: string, actId: string, requestId: string, outline?: NarrativeActOutline | NarrativeActPreparationResult): Promise<boolean> {
   return withSessionLock(sessionId, () => withRunLock(runId, async () => {
     await ensureStoreReady();
     const record = runs.get(runId);

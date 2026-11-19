@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "id": "tideport.boatbuilder",
+  "revision": "1.0.0",
+  "worldId": "tideport",
+  "name": "造舟立业",
+  "tagline": "从港边学徒到有自己的归处。",
+  "summary": "在港镇学艺，独立经营，再把一生所得交给后来人。",
+  "centralConflict": "如何以有限资源造出能用的船，并承担协作和生活的后果。",
+  "entryLens": "容纳渔家、港镇小户或外来家庭，出生时不预定工坊所有权。",
+  "worldCardRefs": [
+    "tideport.workshop.rules"
+  ],
+  "eventFlowId": "tideport.boatbuilder",
+  "acts": [
+    {
+      "id": "tideport.boatbuilder.apprentice",
+      "label": "学艺",
+      "objective": "学会修造并实际独立承担一次工作。",
+      "payoffMeaning": "已经独立做过工作，并形成继续谋生的能力或明确的退出结果。",
+      "entryRequirements": {
+        "intelligence": 4
+      },
+      "worldCardRefs": [
+        "tideport.workshop.rules"
+      ]
+    },
+    {
+      "id": "tideport.boatbuilder.workshop",
+      "label": "立业",
+      "objective": "选择经营方式，并承担工坊实际经营。",
+      "payoffMeaning": "工坊合作或独立经营已落实，实际所得与损失明确。",
+      "entryRequirements": {
+        "intelligence": 8
+      },
+      "worldCardRefs": [
+        "tideport.workshop.rules"
+      ]
+    },
+    {
+      "id": "tideport.boatbuilder.legacy",
+      "label": "传承",
+      "objective": "处理风季后的经营与传授，完成权责交接和晚年生活。",
+      "payoffMeaning": "实际成果已经交接，后半生去向成立；或实际事业败亡。",
+      "entryRequirements": {
+        "intelligence": 10
+      },
+      "worldCardRefs": [
+        "tideport.workshop.rules"
+      ],
+      "endingDirections": {
+        "good": [
+          "可靠工坊延续，后辈接手，重要航运成果实际运转。"
+        ],
+        "normal": [
+          "以修造谋生或退出后形成可靠归处，完成实际交接与后半生。"
+        ],
+        "bad": [
+          "死亡或实际经营败亡，核心生计与延续机会终止。"
+        ],
+        "closureBoundary": "一次返修或亏损不等于整局败亡；选择独立或合伙本身不锁定结局。"
+      }
+    }
+  ]
+}

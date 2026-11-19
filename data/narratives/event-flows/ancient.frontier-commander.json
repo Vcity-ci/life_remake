@@ -159,7 +159,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你仍是军户孩子，随着身体长大，在家务、山野玩耍和长辈教习中认识边地；家人和伙伴也有各自的生活变化。"
+            "purpose": "daily"
           },
           "kind": "life",
           "entry": "已经有边地家庭和伙伴的生活，开始接受长辈教习。",
@@ -176,7 +176,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 3,
-            "context": "少年时期，你逐渐能分担家里的劳作，和伙伴走熟山路，也从父母与守军亲友身边学会相处。"
+            "purpose": "daily"
           },
           "kind": "life",
           "entry": "主角已有基本操练和同伴，尚需独立承担边地生活中的责任。",
@@ -215,7 +215,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你已能独自在家乡活动，平日帮家里做事、随长辈学习军户常用的本事，与伙伴来往；边地的季节和家庭生计伴着成长。"
+            "purpose": "daily"
           },
           "kind": "scene",
           "entry": "主角与伙伴尚未发现本次敌方渗透。",
@@ -396,7 +396,11 @@
               "failure": {
                 "result": "夺马失败，你在追击中被杀，长辈只能接回死讯；军旅人生尚未开始便已经终结。",
                 "endsFlow": true,
-                "nextFlowIds": []
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "dead",
+                  "deathCause": "夺马脱逃失败，在追击中被杀"
+                }
               }
             }
           ]
@@ -439,7 +443,6 @@
         "physique": 20,
         "intelligence": 14
       },
-      "preparation": "尚未正式入伍。在军户生活中劳作、奔走，跟长辈练持枪、举盾与射箭；从辨方向、选择山路和攻守游戏中学习判断。伙伴也各自成长，家中生活照常继续。",
       "entry": "已具备边地经验和行动基础，实际仍未正式入伍。",
       "events": [
         {
@@ -447,7 +450,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 3,
-            "context": "你尚未入伍，在{{home}}继续军户生活，承接此前的得失，与家人生活，跟长辈练习已有本事，身体渐渐长成。"
+            "purpose": "daily"
           },
           "kind": "life",
           "entry": "主角具备入组条件，尚未完成守军的新兵基础操练。",
@@ -506,7 +509,6 @@
         "physique": 24,
         "intelligence": 20
       },
-      "preparation": "你仍是已入伍的士兵，在轮值、操练、随队巡防与休假探亲中积累。跟老兵练枪盾和弓弩，演练遇伏时选择掩护、换位和撤退方向；教习用不同地形检验你能否判断敌情、照应同伍。尚未接任带队职责。",
       "entry": "已正式入伍，但尚未形成持续受主角指挥的部伍。",
       "events": [
         {
@@ -514,7 +516,7 @@
           "lifeBefore": {
             "minYears": 3,
             "maxYears": 5,
-            "context": "你已经是正式士兵，在军令下服役。轮防、休养、领到的饷给和与家人的往来构成这段生活，同伍各自成家、负伤或熟练起来。"
+            "purpose": "daily"
           },
           "kind": "life",
           "entry": "主角已经入伍，尚未有独立带队职责。",
@@ -531,7 +533,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你以士兵身份逐渐熟悉部伍，在共同勤务中积累经验，与老兵、新兵和亲友的相处随岁月改变；现有本领也有实际练习的机会。"
+            "purpose": "daily"
           },
           "kind": "scene",
           "entry": "主角已有实际士兵经历与同伍信任，尚未接到常设带队任命。",
@@ -583,7 +585,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 3,
-            "context": "你已经带领一队，在上官军令下分担勤务，也与部众共同生活。队中有人渐能独当一面，有人有家事与伤病；你与家人、伙伴的关系承接已发生的变化。"
+            "purpose": "daily"
           },
           "kind": "scene",
           "entry": "小队已能行动，尚未接到这次接回迁民的任务。",
@@ -701,7 +703,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 3,
-            "context": "你已经带领一队，在上官军令下分担勤务，也与部众共同生活。队中有人渐能独当一面，有人有家事与伤病；你与家人、伙伴的关系承接已发生的变化。"
+            "purpose": "daily"
           },
           "kind": "scene",
           "entry": "小队尚未接手本次洪水中的救援与渡口防守。",
@@ -830,7 +832,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 2,
-            "context": "此前伤亡已经安顿，你与幸存部众恢复日常生活，各自承受已经发生的损失。"
+            "purpose": "aftermath"
           },
           "kind": "life",
           "entry": "伤亡后的安顿已经结束，主角仍实际拥有可重整的部众。",
@@ -847,7 +849,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 2,
-            "context": "你与重整后的部众继续日常勤务和操练，也照料各自的生活。"
+            "purpose": "daily"
           },
           "kind": "scene",
           "entry": "重整与操练已经完成，现有部众能再次共同执行勤务。",
@@ -887,7 +889,6 @@
         "physique": 28,
         "intelligence": 25
       },
-      "preparation": "你已承担小队职责。操练中让骨干轮流领队，跟邻队演练枪盾掩护弓手、骑哨传警和遇袭换阵；复盘此前救援或作战的得失，学习在不同地形分配兵力。伤者休养、家人往来与同伴相处承接已有经历，新的出击尚未开始。",
       "entry": "已实际带队并经历救援或作战，军镇需要合编邻堡部伍，对付据营出掠的敌骑。本组经历编练、实战、调整和出击后的军议；实际军功与统军表现决定职权，不预定授将结果。",
       "events": [
         {
@@ -895,7 +896,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你仍以已有军职带领实际留下的小队。平时把勤务交给骨干分担，在训练、休养、部众家事和亲友往来中学习带人的分寸；此前伤亡与失去的关系继续影响生活。"
+            "purpose": "daily"
           },
           "kind": "life",
           "entry": "本组开场，主角已有小队与骨干，邻堡兵尚未完成合编。",
@@ -912,7 +913,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 2,
-            "context": "合编后的各队已经共同驻守。你与各队官磨合分工，旧部各自带起新人，部众的家庭和休养也进入日常；你的职责沿用已经落实的校尉任命。"
+            "purpose": "aftermath"
           },
           "kind": "choice",
           "entry": "部伍已经合编，尚未经历这次合军后的守渡实战。",
@@ -994,7 +995,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 3,
-            "context": "守渡后的调整已经完成。你率现有部众驻守，失去同伍的人继续生活，骨干在各自职责中成长，与邻军及家人的来往也随已有战果改变。"
+            "purpose": "aftermath"
           },
           "kind": "choice",
           "entry": "合军实战后的调整已完成，主角仍在军中承担指挥，尚未发动这次边外营垒行动。",
@@ -1053,7 +1054,11 @@
               "failure": {
                 "result": "夜袭中伏，你与主力被围歼，部曲不再存在，你也死于乱军；守边事业至此败亡。",
                 "endsFlow": true,
-                "nextFlowIds": []
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "dead",
+                  "deathCause": "夜袭中伏，死于乱军"
+                }
               }
             }
           ]
@@ -1211,7 +1216,7 @@
           "lifeBefore": {
             "minYears": 4,
             "maxYears": 7,
-            "context": "你按军议确定的军职服役。将军负责所属防区，校尉或队正带自己的部伍听从上级部署；同伍成长、亲友生活和身体变化伴随这段驻守岁月，职权不因平静年份自动扩大。"
+            "purpose": "aftermath"
           },
           "kind": "scene",
           "entry": "主角已经执掌实际防区，全面入侵尚未进入本幕的实际经历。",
@@ -1360,7 +1365,11 @@
               "failure": {
                 "result": "深入敌后中伏，主力覆灭，你战死，{{pass}}随后陷落；军事冒险已经导致部曲与边境同时败亡。",
                 "endsFlow": true,
-                "nextFlowIds": []
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "dead",
+                  "deathCause": "深入敌后中伏战死"
+                }
               }
             }
           ]
@@ -1394,7 +1403,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "战争已经停下，军议后的驻防安排照常执行。你与实际幸存者生活在战后的边地，伤者休养，军民恢复日常。"
+            "purpose": "aftermath"
           },
           "kind": "life",
           "entry": "战争已经停下，战后军议已处理，主角存活且军职与驻防去向确定。",
@@ -1489,7 +1498,11 @@
               "failure": {
                 "result": "最后反击失败，你与部曲战死，边境陷落；已经没有仍在继续的守边事业。",
                 "endsFlow": true,
-                "nextFlowIds": []
+                "ending": {
+                  "polarity": "bad",
+                  "lifeStatus": "dead",
+                  "deathCause": "最后反击失败，与部曲战死"
+                }
               }
             }
           ]
@@ -1523,7 +1536,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "战争已经停下，你与实际幸存者在军议确定的驻地生活，承受已经落定的损失，逐渐恢复日常。"
+            "purpose": "aftermath"
           },
           "kind": "life",
           "entry": "最后行动与战后军议已经完成，主角存活，驻防去处已经确定。",
@@ -1618,7 +1631,7 @@
           "lifeBefore": {
             "minYears": 3,
             "maxYears": 5,
-            "context": "战后防线已经确定，你按现有军职驻守。家人和幸存部属适应和平，伤者有各自的去向，年轻同伍开始承担责任；失去的人与地方不会凭空回来。"
+            "purpose": "aftermath"
           },
           "situation": "你以实际军职承担驻防，和{{companion}}、{{ally}}各守职责。军民在保有的土地上恢复生活，旧部有人成家，有人带起新人；你处理日常协作，也学着让后来者自己担责。",
           "outcome": {
@@ -1635,7 +1648,7 @@
           "lifeBefore": {
             "minYears": 4,
             "maxYears": 7,
-            "context": "你在日常守备中培养后来者，旧部逐渐各有担当，身体和家庭随岁月变化。你承担现有职权内的责任，也开始将具体事务交给能接手的人。"
+            "purpose": "daily"
           },
           "situation": "上级按既有制度确认接任者，你把实际指挥的部伍与防务交清。{{companion}}依自身处境继续任事或退下，{{ally}}也有自己的归宿；你结束现有军中职责，回到家人与乡里。",
           "outcome": {
@@ -1673,7 +1686,7 @@
           "lifeBefore": {
             "minYears": 1,
             "maxYears": 2,
-            "context": "你已经离开军伍，按实际家境、伤病与亲友存亡安顿住处和生计，适应不再带队的生活。"
+            "purpose": "aftermath"
           },
           "situation": "你回到{{home}}附近，依实际家境谋生活。活着的亲友重建相处，已逝之人留下缺席；旧同伍来往带来各自近况，战功或失意影响乡里如何看你。",
           "outcome": {
@@ -1690,7 +1703,7 @@
           "lifeBefore": {
             "minYears": 6,
             "maxYears": 10,
-            "context": "你依已确定的家计与亲友关系度过退役岁月。旧部、邻里和家人各自成长或离去，你以自己的经验参与乡里生活，身体与生活重心也随年岁改变。"
+            "purpose": "daily"
           },
           "situation": "多年生活使你与乡里的关系改变。你仍与实际存活的同伍往来，年轻人逐渐承担家事与乡务，自己在劳作、休息和亲友相处中找到军旅以外的位置。",
           "outcome": {
@@ -1707,7 +1720,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你延续已经形成的生活，逐渐把家事交给后来者，照顾身体，与仍在身边的人相伴；旧同伍与后辈都有自己的去向。"
+            "purpose": "daily"
           },
           "situation": "你在实际生活中把能交的事务交给后来者，与尚在的亲友度过日常。曾经的职责已经离手，战争或军旅失意留下的影响仍在，但你的人生不再停在等待下一次军令。此段写当下生活，不代写整局结语。",
           "outcome": {

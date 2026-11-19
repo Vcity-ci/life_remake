@@ -1,62 +1,25 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "ancient.sovereign-rise",
-  "revision": "5.0.1",
+  "revision": "6.3.1",
   "eventFlowId": "ancient.sovereign-rise",
   "worldId": "ancient",
   "name": "布衣逐鹿",
   "tagline": "从西洲布衣起兵，夺县立足，争逐天下。",
-  "summary": "家变后投身义军，带人独立，夺取县城并在西洲崛起。继续逐鹿者入京并平定主要对手，承担建朝与传承；也可以选择留守，走完地方守成与退居的人生。",
-  "routePromise": "一条从布衣起兵到争取天下的道路：部众、地盘与盟敌由实际经历取得，胜败改变此后的处境。主动留守与败后撤守同样有各自成立的人生后续。",
-  "protagonistTrajectory": "从流亡者成长为独立带队、经营辖地并争夺天下的领袖；亲人、旧部和盟敌伴随权力变化各有去向。",
-  "coreOpposition": "地方豪强、割据军镇与其他起兵者各自保有土地和武力；旧朝的任命与主角的实际力量既能合作，也会冲突。",
-  "stakesProgression": "从家人与同伴的生存，到县城和西洲的权责，再到天下归属、新秩序运行及后来人的生活。",
-  "endingQuestion": "主角建立的新秩序，能不能让百姓、追随者和后来的人有可依循的活路？",
-  "centralConflict": "景元末年，清丈追税、边军欠饷、流民暴动与朝廷党争相互激化；义军、军镇、士族与朝廷争夺地方与名分，人物必须决定新秩序由谁建立。",
-  "entryLens": "固定西洲边地县/渡口。按开局家境分三档：0–3 为边地军户、流民或矿户，家无余粮，清丈追税与溃兵直接压到门前；4–6 为乡里小户、商贩或县吏，薄有依靠，清丈与士族夺田使家道中落；7–10 为地方豪强、军镇旁支或官宦旁支，仍无正式官职，朝廷党争与清丈波及家族。",
-  "originSeeds": [
-    "家境 0–3：西洲边地军户、流民或矿户，清丈追税与溃兵先到门前",
-    "家境 4–6：乡里小户、商贩或县吏，清丈与士族夺田使家道中落",
-    "家境 7–10：地方豪强、军镇旁支或官宦旁支，仍无正式官职，家族在党争与清丈中失势"
-  ],
-  "stakeAxes": [
-    "民心",
-    "军权",
-    "旧部忠诚",
-    "士族支持",
-    "继承安排"
-  ],
-  "focusForceIds": [
-    "ancient.court",
-    "ancient.military",
-    "ancient.local",
-    "ancient.commoners",
-    "ancient.clans"
-  ],
+  "summary": "西洲家变后随军成长，带旧人立寨，在关道战争中与各路义军合兵。旧朝进讨，战火转向京畿；共同起兵的人又将面对天下归属，或将余生留在故土。",
+  "centralConflict": "大衍末世，朝廷苛征与地方兼并使西洲百姓失去生计、流离乡里。各路武装收纳流民，也争夺人马、土地与军令；地方强军不断吞并弱小驻地，旧朝则要收回征发与统兵之权。起兵者既要共同抵抗进讨，又各有部众与故土，天下归属使共同征战的人也成为对手。主角从流亡中起兵，争取自己与同行者的活路，并走向这场天下之争。",
+  "entryLens": "出生于西洲地方社会。按开局家境分三档：0—3为边地军户、流民或矿户，生计不稳、积蓄匮乏；4—6为乡里小户、商贩或县吏，有维持家计的生业和有限家产；7—10为地方豪强、军镇旁支或官宦旁支，拥有较多家产与亲缘依靠。具体居所、家庭生计和亲邻关系由身世形成。各类家庭都处于土地兼并、税役负担与地方失序的时代环境中。",
   "acts": [
     {
       "id": "ancient.sovereign-rise.foundation",
       "label": "起兵",
-      "objective": "在西洲边地的清丈追税、溃兵、流民中活下来，先投义军，再带人自立，拿下第一个能站住的地方。",
-      "payoffMeaning": "主角已经带领实际跟随的部众独立行动，取得并守住第一处据点，能够安顿共同生活。部众和地方已经实际运转即可，不另以公开表态或普遍认可作为前提。尚未取得据点时，自立受挫后仍能带人重整则继续；重新聚众也已失败、原部众实际散伙或被他人拆编，主角不再拥有独立队伍时，独立起兵事业已经终结，可提前失败收束。",
+      "objective": "西洲的征发与夺产迫使人们流亡，收留流民的武装又各有统属与争夺。主角随军求生、积累伙伴，在乱军与官署进逼中带出自己的队伍，取得能安顿同行者的驻地。",
+      "payoffMeaning": "主角已经带部众在旧渡寨共同安家，并保住这一驻地。",
       "worldCardRefs": [
-        "ancient.snapshot.jingyuan_reform",
-        "ancient.snapshot.central_figures",
         "ancient.snapshot.local_society",
-        "ancient.snapshot.frontier_pressure",
         "ancient.domain.sovereignty.mobilization",
         "ancient.domain.sovereignty.stronghold_campaign",
         "ancient.domain.sovereignty.absorb_forces"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "清丈胥吏、地方豪强、溃兵与县令各要粮、要人、要交代",
-          "crisis": "清丈夺田、追税逼到家中；主角家破/失势，西洲边地已有流民与义军",
-          "entry": "按开局家境 0–3/4–6/7–10，分别是军户/流民/矿户、乡里小户/商贩/县吏、地方豪强/军镇旁支/官宦旁支；都无正式官职",
-          "allies": "亲人和乡邻互相照应，旧友或退伍长辈教人行伍，船户与工匠提供落脚和修筑的实际帮助",
-          "escalation": "守纪义军需要能分担地方战事的伙伴，供给充足的首领收紧对部众的控制，溃兵则在追击和争夺中瓦解；不同依附留下不同的自立缘由与盟敌",
-          "stakes": "带人自立，取得第一支队伍和第一个据点；失败会散伙、被并吞或失去亲近者"
-        }
       ],
       "entryRequirements": {
         "charisma": 9,
@@ -66,26 +29,15 @@
     {
       "id": "ancient.sovereign-rise.contention",
       "label": "经略",
-      "objective": "从据点成军、夺县起家，继而与控制西洲通路和城镇的军阀争夺区域，形成实际辖地与明确的军政权责。",
-      "payoffMeaning": "主角以实际掌握的县城及相连辖地、部伍和对外关系形成持续运转的一方力量，并落实自主、任职或共治的安排，本幕即有结果。受挫后也可选择经营实际剩余地方并交接退居；独立事业覆亡可提前结束。",
+      "objective": "县军威胁独立驻地，关道上的强势首领又吞并沿线地方，截断各路义军的接应。主角从渡寨成军，在西洲诸军的战争与联合中发展力量，形成自己的事业位置。",
+      "payoffMeaning": "关道反攻后的整编与分驻已经落实，主角已经按战后确定的职权实际带领部众。",
       "worldCardRefs": [
-        "ancient.snapshot.jingyuan_reform",
-        "ancient.snapshot.central_figures",
         "ancient.snapshot.local_society",
-        "ancient.snapshot.frontier_pressure",
         "ancient.domain.sovereignty.stronghold_campaign",
         "ancient.domain.sovereignty.absorb_forces",
-        "ancient.domain.sovereignty.legitimacy_enthronement"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "县城豪强、邻郡军阀、朝廷招安使者与其他义军都在争夺西洲",
-          "crisis": "地方县城征讨独立据点，控制西洲的军阀又占着连接数县的关隘；夺县会引来更大规模的区域争夺",
-          "entry": "已有部众和据点是出发的力量，县城及其居民仍在守军与地方豪强手中",
-          "allies": "既有义军伙伴能共同攻县，乡里和工匠支撑驻守，旧吏帮助城中居民与新来部伍相处；朝廷因共同对手提出任职与差遣",
-          "escalation": "县城的归属改变西洲力量；军阀沿通路进逼，盟约、官职和补给线影响这场区域争夺的实际条件",
-          "stakes": "独立队伍扩大为有持续辖地的一方力量，或在失地、附属和覆亡中改变人生去向"
-        }
+        "ancient.domain.military.ranks_and_merit",
+        "ancient.domain.commerce.succession_public",
+        "ancient.domain.court.audience_appointment"
       ],
       "entryRequirements": {
         "charisma": 16,
@@ -95,56 +47,40 @@
     {
       "id": "ancient.sovereign-rise.order",
       "label": "逐鹿",
-      "objective": "以西洲实际基业为出发点，入京争夺天下，解决主要割据对手，建立并传承能够运行的新秩序；主动留守者则承担地方守成与交接。",
-      "payoffMeaning": "入京者的天下争夺已有实际结果，主要对手得到解决、新秩序运行并经历继任与晚年，才形成定鼎一生的收束。留守或败后撤守者经历真实守土、生活、继任者接手及退居，可形成普通人生结果。死亡、核心基业覆亡或事业不可逆终结可提前失败收束。取得京城、登基或安排下属办事本身均不代表人生已结束。",
+      "objective": "旧朝向西洲进兵，尚存军阀与旧朝主军掌握着通向京畿的要地。主角选择以会盟旗号东行，或先建立独立地方政权，与旧盟共同应对战争，继而面对最高军令与天下归属。天下争夺之后，带着已经形成的身份经历后半生。",
+      "payoffMeaning": "天下争夺已经形成实际结果，主角已带着这一结果经历后半生，一生有了归宿；实际死亡或被清算可按整局标准提前收束。",
       "worldCardRefs": [
         "ancient.snapshot.central_figures",
-        "ancient.snapshot.frontier_pressure",
         "ancient.snapshot.local_society",
-        "ancient.snapshot.popular_faith",
         "ancient.domain.sovereignty.legitimacy_enthronement",
         "ancient.domain.sovereignty.postwar_order",
-        "ancient.domain.sovereignty.absorb_forces"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "控制京畿的旧朝守军、据有外州的军镇与争天下的其他义军，承接已发生的生死、合作与敌对；留守者面对西洲原有边界压力。",
-          "crisis": "京畿失衡使各方争夺中枢，京外对手同时扩军争地；即使取得宫城，也没有接管这些军镇与辖地。故土仍需有人承担生活和守御。",
-          "entry": "沿用已取得的实际地盘、兵力和政治身份，由玩家明确选择入京或留守；不替玩家提前决定。",
-          "allies": "已经结交的旧部、地方人、盟友与朝廷关系，依真实立场提供协助或约束。",
-          "escalation": "京畿胜负改变各方攻守位置，主要对手会联合、投附或继续进逼；战后处置决定军队与地方怎样进入新秩序，旧部与家人随后走向不同生活。",
-          "stakes": "取得天下并承担建朝传承，或败后撤守、基业覆亡；留守者实际保全或失去地方，随后交接退居。"
-        }
+        "ancient.domain.sovereignty.absorb_forces",
+        "ancient.domain.military.ranks_and_merit",
+        "ancient.domain.commerce.succession_public",
+        "ancient.domain.court.audience_appointment"
       ],
       "entryRequirements": {
         "charisma": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "存活者经历建朝与传承、功臣任职与归老，或争霸败后归乡的生计与晚年。争霸失去军队和政权后生还归乡，仍有完整的人生后续。实际死亡、被清算，或起兵初期独立转驻与重新聚众均失败、已经失去起兵基础，可以提前结束。单场失利、接受联军调度或成为部将属于人生发展中的处境。",
+        "good": [
+          "主角已解决主要军事对手，统合最高军令与辖地，新朝持续运行",
+          "主角经历执政、实际继位交接与退居晚年，留下持续运转的秩序与后来者的生活"
+        ],
+        "normal": [
+          "主角以自身功业参与共同建朝，完成新朝任职、军职交接与归老",
+          "争霸失败、失去军队与政权后生还归乡，恢复个人与乡邻生计，经历乡居晚年，一生已有归宿"
+        ],
+        "bad": [
+          "主角实际死亡或被清算，已经无法继续人生",
+          "起兵初期独立转驻与重新聚众均失败，原旧人死散或被他人拆编，已经没有自己能够带领的队伍"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "选择去向、取得宫城、登基和单次战役胜负均不直接结束人生。普通受挫后仍有独立队伍或实际地方可继续。尚未取得据点的起兵阶段，自立与重新聚众均已失败，原部众散伙或被他人拆编、主角失去独立指挥时，独立事业已实际终结，并非仅仅尚未达成目标。此类结果与死亡、清算、核心力量或基业实际覆亡均可提前坏结局。主动留守及败后保有地方者，完成实际生活、交接和退居可普通结局；不因未继续逐鹿判负，也不强拉入京。",
-    "good": [
-      "入京后主要割据对手已得到实际解决，新秩序在相应辖地持续运转，不以夺宫或帝印代替天下归属",
-      "经历执政、实际继任与晚年，百姓、旧部及后来人的生活已有稳定归处"
-    ],
-    "normal": [
-      "主动留守实际保有的地方，地方生活与守御已有结果，继任者实际接手主角总领的职责，主角交权后经历退居生活",
-      "逐鹿受挫后仍实际保有地方与部众，撤守后的生活、权责交接和退居已经完成；未取得天下但基业没有覆亡"
-    ],
-    "bad": [
-      "死亡、清算、众叛亲离已终结事业；起兵初期自立与重新聚众均告失败，原部众散伙或被他人拆编，主角已失去独立队伍与指挥，同样构成实际事业终结",
-      "独立基业实际覆亡，或建立的秩序崩溃且事业不可逆终结"
-    ]
-  },
   "worldCardRefs": [
-    "ancient.domain.commerce.succession_public",
-    "ancient.domain.military.ranks_and_merit",
-    "ancient.domain.court.audience_appointment",
-    "ancient.snapshot.central_figures",
-    "ancient.snapshot.jingyuan_reform",
-    "ancient.snapshot.frontier_pressure",
-    "ancient.snapshot.local_society",
-    "ancient.snapshot.popular_faith"
+    "ancient.snapshot.nine_regions"
   ]
 }

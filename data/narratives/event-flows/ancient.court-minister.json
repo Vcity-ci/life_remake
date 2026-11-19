@@ -162,7 +162,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你在{{home}}读书、帮父亲处理田产与亲族往来，偶尔替母亲抄账。{{mentor}}来家里讲学时，你替他研墨、整理公文。"
+            "purpose": "daily"
           },
           "situation": "你在{{home}}长大，父亲教你门户与人情，母亲教你账目与亲族分寸。{{mentor}}说你有做事的底子，缺的是一次真正落到手里的差事。{{local}}的县衙近来缺人抄录，{{mentor}}替你递了话。",
           "outcome": {

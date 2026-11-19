@@ -1,0 +1,86 @@
+{
+  "id": "optional-library",
+  "actIds": [
+    "tideport.boatbuilder.workshop"
+  ],
+  "narrativeRole": "可选旧法研习",
+  "label": "旧造舟法",
+  "entry": "同行已经相告旧法所在。",
+  "routing": "planned",
+  "assetRoles": [
+    "master",
+    "craft"
+  ],
+  "events": [
+    {
+      "id": "optional-library-choice",
+      "kind": "decision",
+      "entry": "旧法尚未处理。",
+      "situation": "{{master}}交代旧造舟法的去向，你可以继续经营，也可以深入研习。",
+      "actions": "主角向{{master}}询问旧法的内容与研习条件，权衡研习和现有经营。",
+      "question": "如何处理这份旧法？",
+      "stakes": "研习时间与经营安排。",
+      "options": [
+        {
+          "id": "decline",
+          "label": "继续经营",
+          "action": "将精力用于现有工坊。",
+          "outcome": {
+            "result": "你继续工坊经营，不取得旧法收益。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "workshop"
+            ]
+          }
+        },
+        {
+          "id": "share",
+          "label": "交给同行",
+          "action": "请同行研习，不自行投入。",
+          "outcome": {
+            "result": "同行取得资料，你继续原有生计。",
+            "endsFlow": true,
+            "nextFlowIds": [
+              "workshop"
+            ]
+          }
+        },
+        {
+          "id": "study",
+          "label": "独自研习",
+          "action": "利用自己的研悟和已有线索读通旧法。",
+          "visibleWhen": {
+            "minStats": {
+              "intelligence": 24,
+              "fortune": 16
+            }
+          },
+          "outcome": {
+            "result": "你开始实际研习旧法。",
+            "nextEventIds": [
+              "optional-library-study"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "optional-library-study",
+      "kind": "scene",
+      "entry": "已经决定并开始研习。",
+      "situation": "",
+      "actions": "主角对照旧法辨析工序、试作部件，将所得方法用于修造。",
+      "outcome": {
+        "result": "旧法已经融入实际造舟技艺。",
+        "attributeRewards": {
+          "intelligence": 30,
+          "physique": 20
+        },
+        "endsFlow": true,
+        "nextFlowIds": [
+          "workshop"
+        ]
+      }
+    }
+  ]
+}

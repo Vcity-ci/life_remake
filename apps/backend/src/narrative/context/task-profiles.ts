@@ -4,7 +4,7 @@ import type { NarrativeContextSection, NarrativeTaskContextProfile } from "./typ
 const ALL_SECTIONS: NarrativeContextSection[] = [
   "persona", "protagonist", "talents", "world", "worldSituation", "actWorld", "mainline", "route", "lore",
   "authorNote",
-  "characters", "factDirectory", "facts", "resolvedFacts", "locations", "abilities", "assets",
+  "characters", "factDirectory", "facts", "resolvedFacts", "locations", "abilities", "assets", "assetState", "eventMaterials",
   "memories", "digests", "ending", "history", "storyHistory", "raw", "task"
 ];
 
@@ -16,10 +16,10 @@ const TASK_SECTIONS: Record<NarrativeTask, NarrativeContextSection[]> = {
   continuity: ["task"],
   planning: ["protagonist", "world", "worldSituation", "mainline", "route", "lore", "storyHistory", "task"],
   observation: ["actWorld", "task"],
-  background: ["world", "actWorld", "protagonist", "storyHistory", "task"],
-  rendering: ["actWorld", "protagonist", "storyHistory", "task"],
-  dynamic: ["actWorld", "protagonist", "storyHistory", "task"],
-  decision: ["actWorld", "protagonist", "storyHistory", "task"],
+  background: ["world", "actWorld", "protagonist", "assetState", "storyHistory", "task"],
+  rendering: ["actWorld", "protagonist", "assetState", "storyHistory", "eventMaterials", "task"],
+  dynamic: ["actWorld", "protagonist", "assetState", "storyHistory", "eventMaterials", "task"],
+  decision: ["actWorld", "protagonist", "assetState", "storyHistory", "eventMaterials", "task"],
   closure: ["protagonist", "storyHistory", "task"],
   ending: ["protagonist", "storyHistory", "ending", "task"]
 };

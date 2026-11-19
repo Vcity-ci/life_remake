@@ -808,6 +808,8 @@ details[open] > .archive-section-summary::before { transform: rotate(90deg); }
 .decision-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .decision-options button { display: grid; gap: 5px; min-height: 78px; padding: 12px 14px; text-align: left; }
 .decision-options button small { color: #2b271d; line-height: 1.4; }
+.decision-options button.choice-highlighted { border: 2px solid #c8a354; background: linear-gradient(120deg, #fff4d3, #ead09a); box-shadow: 0 0 12px #c8a35444; }
+.decision-options button.choice-highlighted:focus-visible { outline: 3px solid #8b6425; outline-offset: 3px; }
 .decision-commit { display: grid; gap: 4px; margin-top: 13px; padding: 10px 12px; border-left: 2px solid #a98c50; background: #191d1d; }
 .decision-commit > small { color: #9f8754; font-size: 10px; }
 .decision-commit > strong { color: #dfc681; font-size: 13px; font-weight: 600; }

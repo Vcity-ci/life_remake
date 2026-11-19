@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "modern.career-maker",
   "revision": "1.3.0",
   "worldId": "modern",
   "name": "事业造物",
   "tagline": "在工作、创造与交换中，建立真正属于自己的事业。",
   "summary": "从第一份可被社会需要的能力开始，经历组织、市场与合作者的压力，最终以事业、产品、作品或团队留下成果。",
-  "routePromise": "人物将通过工作与创造取得资源和影响力，在稳定、野心、伦理与个人生活之间作出连续选择，最终建立或失去一份真正属于自己的事业。",
-  "protagonistTrajectory": "从职场或创作领域的新人，成长为能组织团队、承担市场后果并定义自身事业价值的主事者。",
-  "coreOpposition": "行业竞争、资源限制、组织权力与个人伦理和生活之间的持续冲突。",
-  "stakesProgression": "从一份工作与个人信用，扩大到团队和客户，最终涉及事业存亡、社会影响与人生关系。",
-  "endingQuestion": "人物建立的事业究竟证明了成功，还是成为自己愿意长期承担的创造与责任？",
   "centralConflict": "行业变化与组织权力正在重写成功规则，人物亲手建立的工作成果不断受到资源竞争、伦理代价和生活责任的拉扯，事业无法只靠完成任务自然长成。",
   "entryLens": "依据人设适配受雇、创业、手艺、自由职业、内容创作、家业接班或偶然机会等入口。",
-  "originSeeds": [
-    "人物较早认识到劳动如何换取资源与尊严",
-    "一项技能、作品或现实需求提供了最初机会"
-  ],
-  "stakeAxes": [
-    "职业能力",
-    "收入与资本",
-    "同事伙伴",
-    "市场认可",
-    "工作伦理",
-    "生活边界"
-  ],
   "focusForceIds": [
     "modern.work",
     "modern.peers",
@@ -45,16 +28,6 @@
         "modern.domain.career.project_team",
         "modern.domain.enterprise.problem_prototype"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "主管抢功，客户对新手团队缺乏信任",
-          "crisis": "首个产品或服务交付出现关键故障",
-          "entry": "依已有教育和家庭条件进入具体岗位或小生意",
-          "allies": "同事掌技术，客户愿试用，资源须靠兑现争取",
-          "escalation": "合同期限临近，质量与交付冲突",
-          "stakes": "实际解决问题得到稳定工作、技术与伙伴；失败赔付、失单或被辞退"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 9,
         "charisma": 8
@@ -71,16 +44,6 @@
         "modern.domain.career.project_team",
         "modern.domain.career.scale_control",
         "modern.domain.enterprise.funding_market"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "竞争者挖走核心成员，投资方要求改变业务",
-          "crisis": "扩张导致服务崩溃，员工与老客户受损",
-          "entry": "以已有产品和现金流组建团队，权责来自实际管理",
-          "allies": "骨干、供应商与用户提供可验证支持",
-          "escalation": "资金将断，缩规模、转型或承担高风险订单",
-          "stakes": "活下来的业务与可持续分工形成事业；失败造成裁员、负债与关系破裂"
-        }
       ],
       "entryRequirements": {
         "intelligence": 16,
@@ -99,36 +62,26 @@
         "modern.domain.career.value_legacy",
         "modern.domain.enterprise.crisis_transform"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "行业巨头并购施压，内部合伙人争夺控制权",
-          "crisis": "技术或政策变化使旧模式失效",
-          "entry": "以实际团队、资产和客户作出事业终局决定",
-          "allies": "老同事、家人与合作方各有不能抹去的利益",
-          "escalation": "退出、交班或重建必须面对过去承诺",
-          "stakes": "传承、出售、再造或倒闭交代人员与产品结果，不以职位晋升代替实际事业"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 24,
         "charisma": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次项目失败、失业或分歧不等于事业终结；事业实际崩解或表面成功已耗尽关系、健康与创造时可提前坏结局。现实成果稳定但理想有限属于普通结局。",
+        "good": [
+          "建立可持续且不背离初心的事业或作品",
+          "让合作者与后来者分享成果并保有完整生活"
+        ],
+        "normal": [
+          "取得稳定位置和现实成果，但规模、理想或生活只能保全一部分"
+        ],
+        "bad": [
+          "事业在失信、错误扩张或内耗中崩解",
+          "人物得到表面成功却失去关系、健康或创造本身"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次项目失败、失业或分歧不等于事业终结；事业实际崩解或表面成功已耗尽关系、健康与创造时可提前坏结局。现实成果稳定但理想有限属于普通结局。",
-    "good": [
-      "建立可持续且不背离初心的事业或作品",
-      "让合作者与后来者分享成果并保有完整生活"
-    ],
-    "normal": [
-      "取得稳定位置和现实成果，但规模、理想或生活只能保全一部分"
-    ],
-    "bad": [
-      "事业在失信、错误扩张或内耗中崩解",
-      "人物得到表面成功却失去关系、健康或创造本身"
-    ]
-  },
   "worldCardRefs": [
     "modern.snapshot.transition_2027",
     "modern.snapshot.ai_and_work",

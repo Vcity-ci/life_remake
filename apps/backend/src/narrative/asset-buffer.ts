@@ -6,6 +6,7 @@ import type { NarrativeParticipant } from "../narrative-characters.js";
 import type { NarrativeRoundHandoff } from "./handoff.js";
 import { retireNarrativeAssets } from "./asset-scope.js";
 import { usesPresetEventAssets, applyEventAssetChanges } from "./event-assets.js";
+import { narrativeExperienceContent, formatNarrativeDialogue } from "../narrative-memory.js";
 
 export const NARRATIVE_ASSET_SYNC_ROUNDS = 3;
 type Buffer = NonNullable<NarrativeRunState["assetBuffer"]>;
@@ -68,4 +69,37 @@ export function acknowledgeNarrativeAssetBatch(state: NarrativeRunState, sourceI
   if (!buffer) return;
   // A response acknowledges only the batch that was actually submitted.
   if (buffer.rounds.every((entry) => sourceIds.includes(entry.sourceEventId))) state.assetBuffer = undefined;
+}
+
+/** Fill any earlier acknowledged/windowed units from their actual public records.
+ * Existing unsynchronized origin/life/failed groups keep their submission order.
+ */
+export function preparePresetGroupAssetBatch(run: InternalRunState): void {
+  const pending = run.pendingActFinalization!;
+  const source = pending.eventFlow!;
+  const completed = run.narrative.eventFlow!.completed.filter(entry => entry.actId === pending.actId && entry.flowId === source.flowId);
+  const buffer = run.narrative.assetBuffer ??= { locations: [], abilities: [], characters: [], rounds: [] };
+  for (let index = 0; index < completed.length; index++) {
+    const entry = completed[index];
+    let round = buffer.rounds.find(round => round.sourceEventId === entry.sourceEventId);
+    const episode = run.narrative.episodes.find(episode => episode.sourceEventId === entry.sourceEventId);
+    const memory = run.narrative.memoryEntries.find(memory => memory.id === "memory:" + entry.sourceEventId);
+    if (!round) {
+      const narrative = episode ? formatNarrativeDialogue(narrativeExperienceContent(run.narrative, episode, run.turnRecords)) : memory?.text;
+      if (!narrative?.trim()) throw new Error("event_asset_group_source_missing:" + entry.sourceEventId);
+      round = { sourceEventId: entry.sourceEventId, source: episode?.turnKind === "decision" ? "decision" : "scene",
+        actId: entry.actId, flowId: entry.flowId, age: entry.age, ageFrom: episode?.ageFrom,
+        subject: source.flowId, narrative };
+      const following = new Set(completed.slice(index + 1).map(entry => entry.sourceEventId));
+      const nextIndex = buffer.rounds.findIndex(round => following.has(round.sourceEventId));
+      buffer.rounds.splice(nextIndex < 0 ? buffer.rounds.length : nextIndex, 0, round);
+    }
+    // Survival resolves this same event; it is not another maintenance opportunity.
+    const prose = memory?.text.trim() || episode && narrativeExperienceContent(run.narrative, episode, run.turnRecords).narrative.trim();
+    const historyIndex = run.history.findIndex(event => event.age === entry.age && event.summary.trim() === prose);
+    if (historyIndex >= 0) for (let next = historyIndex + 1; run.history[next]?.tags.includes("survival_recovered"); next++) {
+      const rescue = run.history[next].summary;
+      if (!round.narrative.includes(rescue)) round.narrative += "\n" + rescue;
+    }
+  }
 }

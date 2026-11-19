@@ -3,53 +3,184 @@
   "cards": [
     {
       "id": "ancient.domain.jianghu.mastery_rules",
-      "title": "师承、技艺与传承",
+      "title": "武艺层级与武林会评授",
       "kind": "world_rule",
       "contextRole": "knowledge",
-      "content": "武馆可以公开授艺，入门弟子由师父收授本门技艺；被指定的传承人取得传授本门核心技艺和承接门务的权利。出师表示能够独立执业，不自行取得对同门的指挥权；代掌门务或接任掌门由门内原有主持者交付。\n\n已经学会的武艺不因离门而消失。门规影响成员身份、共享资源和传授本门秘技的权利；不以组织认可代替个人已经具备的行动能力。",
-      "priority": 74,
+      "content": "江湖武艺以体魄为主要层级依据：10三流、16二流、24一流、36绝顶、48宗师。数值须建立在实际学艺之上，智力影响研悟，魅力影响交游与联合。武林会是跨门派共同组织，依这些标准评授称号、主持公开比武和共同事务；出师表示能够独立以技艺立身，不自行取得门内指挥权。成长来自实际练习、行动、失败经验与生活，评授直接落实已经达到的层级。已经学会的技艺不因离门而消失；衰老、旧伤影响实际行动，不抹去已获称号。宗师才有争取盟主的武艺资格；盟主由实际争夺产生，取得号令范围依各家真实协作而定，不能仅凭称号指挥全天下。",
+      "priority": 84,
       "placement": "scenario",
-      "activation": { "keys": ["师承", "武艺", "门规", "练功", "暗器", "轻功"], "scanDepth": 5, "tasks": ["origin", "planning"] }
+      "activation": {
+        "keys": [
+          "师承",
+          "武艺",
+          "武林会",
+          "宗师",
+          "盟主"
+        ],
+        "scanDepth": 5,
+        "tasks": [
+          "origin",
+          "planning",
+          "horizon",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "ancient.domain.jianghu.schools",
+      "title": "三种师承与江湖生计",
+      "kind": "world_rule",
+      "contextRole": "knowledge",
+      "content": "青岚剑派在山中授艺，传回风剑、青岚吐纳功、掠岭步，依山中物产、授艺和护送维生；同门重视山行与配合。临川武馆位于临川城，传六合拳、抱元桩、短兵，依学费、护卫与街坊往来立足；弟子与家计、街坊紧密相连。长风镖局经营水陆护运，传连环刀、长息功、行旅身法，靠具体护运生意和同行协作生活。三家可以有朋友、竞争者与不同意见；一个弟子相助不等于整家结盟。山门、武馆和镖局各自成立，不互换名称或武学。",
+      "priority": 84,
+      "placement": "scenario",
+      "activation": {
+        "keys": [
+          "青岚",
+          "临川",
+          "长风",
+          "山门",
+          "武馆",
+          "镖局"
+        ],
+        "scanDepth": 5,
+        "tasks": [
+          "origin",
+          "planning",
+          "horizon",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "ancient.domain.jianghu.powers",
+      "title": "鸣岳山庄、丹溪医舍与共同组织",
+      "kind": "world_rule",
+      "contextRole": "knowledge",
+      "content": "鸣岳山庄拥有庄田、门客、家传掌法与内功，庄主追求以武学、财势和门客扩张影响，控制各家传授与谋生空间，并争取武林会盟主。它可以强夺药材、侵扰师门、攻击护运线路，各次行动成败以实际经历为准。丹溪医舍救治伤者、供应药材，与顾照川后人有故交；救治需要现有药物和时间，医生及弟子有自身生活。武林会主持评授、比武与共同事务，不是官府；各家仍保有自己的门人、生计和利益，联合只承担实际商定的事务。",
+      "priority": 84,
+      "placement": "scenario",
+      "activation": {
+        "keys": [
+          "鸣岳",
+          "丹溪",
+          "门客",
+          "联合",
+          "药材"
+        ],
+        "scanDepth": 5,
+        "tasks": [
+          "origin",
+          "planning",
+          "horizon",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "ancient.domain.jianghu.zhaochuan_legacy",
+      "title": "顾照川的完整遗学",
+      "kind": "world_rule",
+      "contextRole": "knowledge",
+      "content": "前代宗师顾照川留下《照川武录》，包含归潮内功、照影剑法、截流掌法、游川步。全本原托故交保存，鸣岳前代借代保之名取走后私藏，并以选择性传授维持优势；丹溪医师联系顾门后人。全本的实际去向和本局是否取回由故事决定，知道传说不等于主角已获得。完整遗学只在相应经历中取得，普通师承也能成宗师。它没有延寿、飞升或无视众人围攻的力量；个人武艺仍受伤势、地形与协作影响。",
+      "priority": 84,
+      "placement": "scenario",
+      "activation": {
+        "keys": [
+          "顾照川",
+          "武录",
+          "遗学",
+          "鸣岳",
+          "内功"
+        ],
+        "scanDepth": 5,
+        "tasks": [
+          "origin",
+          "planning",
+          "horizon",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
     },
     {
       "id": "ancient.domain.jianghu.challenge_duel",
-      "title": "挑战、比武与胜负名声",
+      "title": "比武与已经成立的胜负",
       "kind": "conflict",
       "contextRole": "knowledge",
-      "content": "比武可能为切磋、争名、护人、夺位或解决旧怨。场地、见证、兵器、伤势和是否守约决定胜负之外的声名，也会引来新的对手与责任。",
-      "priority": 76,
+      "content": "切磋、公开交锋和盟主争夺各有不同目的。一次比武的输赢与约定结果当次成立，伤亡和关系随后继续发展。友人会成长、授徒或改变立场，对手也有自己的生活。争位落败不抹去已学技艺与旧交，是否继续授艺或退居取决于实际处境。",
+      "priority": 74,
       "placement": "scenario",
-      "activation": { "keys": ["挑战", "比武", "决斗", "擂台", "兵器", "切磋"], "scanDepth": 5, "tasks": ["planning", "horizon", "rendering", "dynamic", "decision"] }
+      "activation": {
+        "keys": [
+          "交锋",
+          "比武",
+          "盟主"
+        ],
+        "scanDepth": 4,
+        "tasks": [
+          "planning",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
     },
     {
       "id": "ancient.domain.jianghu.escort_rescue",
-      "title": "护送、追踪与救援",
+      "title": "行旅、护送与营救",
       "kind": "practice",
       "contextRole": "knowledge",
-      "content": "镖路、寻人、护送与救援涉及沿途道路、时限和同行者的安全。途中各方立场可能改变。",
+      "content": "护送涉及具体人或货物、道路和同行者；到达、被截和损失都是已经发生的结果。营救处理仍然活着且有实际下落的被扣者，是另一件行动，不把失败护送改写成从未发生。路途中有谋生、相处和各自变化。",
       "priority": 72,
       "placement": "scenario",
-      "activation": { "keys": ["护送", "镖局", "追踪", "寻人", "救援", "委托"], "scanDepth": 5, "tasks": ["planning", "horizon", "rendering", "dynamic", "decision"] }
-    },
-    {
-      "id": "ancient.domain.jianghu.revenge_treasure",
-      "title": "寻仇、夺宝与旧债",
-      "kind": "conflict",
-      "contextRole": "knowledge",
-      "content": "旧仇、失传本领、藏宝与门派遗物牵涉不同人的利益。争夺者会利用线索，宝物和本领的归属影响各方力量。",
-      "priority": 75,
-      "placement": "scenario",
-      "activation": { "keys": ["寻仇", "复仇", "夺宝", "秘笈", "遗物", "藏宝"], "scanDepth": 5, "tasks": ["planning", "horizon", "rendering", "dynamic", "decision"] }
+      "activation": {
+        "keys": [
+          "护送",
+          "营救",
+          "行旅",
+          "镖"
+        ],
+        "scanDepth": 4,
+        "tasks": [
+          "planning",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
     },
     {
       "id": "ancient.domain.jianghu.sect_legacy",
-      "title": "清理门户与开宗立派",
+      "title": "授艺、共同事务与晚年",
       "kind": "consequence",
       "contextRole": "knowledge",
-      "content": "当个人声望变成组织责任，便会出现收徒、定规矩、清理门户、处理叛徒、接受招安或另立门派的问题。传承能否延续，取决于制度与弟子，而不只取决于宗师强弱。",
-      "priority": 77,
+      "content": "回门授艺者依实际所学教人，弟子能够独立行动后可以接手；退居者依现有伤势、家计与关系生活，旧交仍会探访、离场或变老。盟主在已经取得的职权内处理共同事务，培养接手者。授艺、交接与晚年是实际生活，依已有传授和实际交接成立。",
+      "priority": 73,
       "placement": "scenario",
-      "activation": { "keys": ["清理门户", "收徒", "弟子", "开宗立派", "招安", "门派"], "scanDepth": 5, "tasks": ["planning", "horizon", "rendering", "dynamic", "decision"] }
+      "activation": {
+        "keys": [
+          "授艺",
+          "退居",
+          "交棒",
+          "晚年",
+          "弟子"
+        ],
+        "scanDepth": 4,
+        "tasks": [
+          "planning",
+          "rendering",
+          "dynamic",
+          "decision"
+        ]
+      }
     }
   ]
 }

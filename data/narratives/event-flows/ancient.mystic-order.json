@@ -163,7 +163,7 @@
           "lifeBefore": {
             "minYears": 2,
             "maxYears": 4,
-            "context": "你在{{home}}帮父母做家务，常去{{temple}}替{{mentor}}晒药、抄经。{{patient}}来求医时，你在旁边看师父辨症。"
+            "purpose": "daily"
           },
           "situation": "你在{{home}}长大，父亲教你识人，母亲教你照料病人。{{mentor}}说你记性好、心也细，但还没有独立面对过一场病。{{market}}那边传来消息，有几个村子闹起了怪病。",
           "outcome": {

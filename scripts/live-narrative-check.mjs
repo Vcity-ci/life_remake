@@ -14,10 +14,17 @@ if (process.argv.includes('--server')) {
     const original = prototype.create;
     prototype.create = async function(request, ...args) {
       const number = ++sequence, started = Date.now();
-      const result = await original.call(this, request, ...args);
-      await fs.writeFile(path.join(process.env.NARRATIVE_CHECK_OUTPUT, `model-${String(number).padStart(4, '0')}.json`),
-        JSON.stringify({ milliseconds: Date.now() - started, request, result }, null, 2));
-      return result;
+      const target = path.join(process.env.NARRATIVE_CHECK_OUTPUT, `model-${String(number).padStart(4, '0')}.json`);
+      try {
+        const result = await original.call(this, request, ...args);
+        await fs.writeFile(target, JSON.stringify({ milliseconds: Date.now() - started, request, result }, null, 2));
+        return result;
+      } catch (error) {
+        // Capture transport failures without headers, credentials or provider bodies.
+        await fs.writeFile(target, JSON.stringify({ milliseconds: Date.now() - started, request,
+          error: { name: error.name, status: error.status, code: error.code, type: error.type } }, null, 2));
+        throw error;
+      }
     };
   }
   if (process.env.NARRATIVE_CHECK_RESUME) {
@@ -28,7 +35,7 @@ if (process.argv.includes('--server')) {
     // fixture uses current authored units. This never changes the player's save.
     if (process.env.NARRATIVE_CHECK_CURRENT_MATERIAL === '1') {
       const current = JSON.parse(await fs.readFile(path.join(root, 'data/narratives/event-flows', `${run.storyPackSnapshot.id}.json`), 'utf8'));
-      if (![20, 21, 22].includes(run.narrative.version) || current.id !== run.storyPackSnapshot.eventFlow.id || run.choiceExecution)
+      if (![20, 21, 22, 23].includes(run.narrative.version) || current.id !== run.storyPackSnapshot.eventFlow.id || run.choiceExecution)
         throw new Error('verification_material_replay_invalid');
       run.storyPackSnapshot.eventFlow = current;
       const { eventFlowRuntimeVersion } = await import(pathToFileURL(path.join(root, 'apps/backend/src/narrative/event-flow.ts')).href);
@@ -101,33 +108,48 @@ if (process.argv.includes('--server')) {
       localProviderConfig: { provider: 'openai-compatible', baseUrl: 'https://api.deepseek.com', model: 'deepseek-v4-flash',
         apiPath: '/chat/completions', temperature: 0.9, maxTokens: 18240, timeoutMs: 60000, reasoningEffort: 'minimal', directorMode: 'auto' } });
     const total = bootstrap.talentPointTotal;
+    const configuredStats = process.env.NARRATIVE_CHECK_STATS ? JSON.parse(process.env.NARRATIVE_CHECK_STATS) : undefined;
     const stats = { intelligence: 0, charisma: 0, family: 0, fortune: 0, physique: 0 };
     const order = ['physique', 'intelligence', 'charisma', 'family', 'fortune'];
-    for (let i = 0; i < total; i++) {
-      const available = order.filter(key => stats[key] < 10);
+    const priority = process.env.NARRATIVE_CHECK_POINT_ORDER ? JSON.parse(process.env.NARRATIVE_CHECK_POINT_ORDER) : undefined;
+    if (priority && (!Array.isArray(priority) || priority.length !== order.length || new Set(priority).size !== order.length || priority.some(key => !order.includes(key))))
+      throw new Error('verification_point_order_invalid');
+    for (let i = 0; !configuredStats && i < total; i++) {
+      const available = (priority ?? order).filter(key => stats[key] < 10);
       if (!available.length) throw new Error('allocation_overflow');
-      stats[available[i % available.length]]++;
+      stats[available[priority ? 0 : i % available.length]]++;
     }
-    const cardIds = bootstrap.cardPool.slice(0, bootstrap.startAllocation.selectedCardMin).map(card => card.id);
+    if (configuredStats) {
+      if (Object.keys(configuredStats).length !== order.length || order.some(key => !Number.isInteger(configuredStats[key]) || configuredStats[key] < 0 || configuredStats[key] > 10) ||
+          Object.values(configuredStats).reduce((sum, value) => sum + value, 0) !== total) throw new Error('verification_allocation_invalid');
+      Object.assign(stats, configuredStats);
+    }
+    const cardIds = process.env.NARRATIVE_CHECK_CARDS ? JSON.parse(process.env.NARRATIVE_CHECK_CARDS)
+      : bootstrap.cardPool.slice(0, bootstrap.startAllocation.selectedCardMin).map(card => card.id);
     const pack = process.env.NARRATIVE_CHECK_PACK ?? 'ancient.frontier-commander';
     const pathChoices = JSON.parse(process.env.NARRATIVE_CHECK_CHOICES ?? '{}');
     const sovereign = pack === 'ancient.sovereign-rise';
     // Explicit authored node/action pairs, not a positional or global risk fallback.
     // NARRATIVE_CHECK_CHOICES overrides individual actions for branch replays.
-    const sovereignOptions = { 'join-choice': 'disciplined', 'scattered-choice': 'regroup', 'ally-choice': 'mutual',
-      'offer-choice': 'accept', 'regional-choice': 'self-rule', 'future-choice': 'west', 'reduced-choice': 'last-campaign',
-      'rise-choice': 'safe', 'scattered-gather': 'balanced', 'county-choice': 'balanced', 'offer-negotiation': 'safe',
-      'road-choice': 'safe', 'warlord-choice': 'balanced', 'lost-defense': 'safe',
-      'capital-founding-action': 'safe', 'realm-campaign': 'safe', 'realm-counterstroke': 'safe', 'last-choice': 'safe',
+    const sovereignOptions = { 'ally-choice': 'mutual',
+      'offer-choice': 'accept', 'future-choice': 'capital', 'realm-reckoning': 'independent-command',
+      'rise-choice': 'safe', 'scattered-gather': 'balanced', 'county-choice': 'balanced',
+      'road-choice': 'safe', 'warlord-choice': 'balanced',
+      'pass-battle': 'balanced', 'east-passage': 'safe', 'capital-founding-action': 'safe',
+      'realm-campaign': 'safe', 'garrison-campaign': 'safe',
+      'rival-campaign': 'safe', 'rival-counterstroke': 'safe',
       'west-defense': 'safe', 'reduced-breakout': 'safe' };
     const frontierOptions = { 'ridge-warning': 'balanced', 'captive-way-out': 'safe',
       'wolves-breakout': 'balanced', 'flood-crossing': 'balanced', 'campaign-first-defense': 'balanced',
       'campaign-raid': 'balanced', 'service-direction': 'remain', 'war-decision': 'balanced',
       'last-defense': 'safe', 'postwar-choice': 'retire' };
-    let payload = process.env.NARRATIVE_CHECK_RESUME ? await call('/api/game/current') : await call('/api/game/start', { clientId: 'narrative-verification', worldId: 'ancient',
+    const worldId = process.env.NARRATIVE_CHECK_WORLD ?? 'ancient';
+    const persona = process.env.NARRATIVE_CHECK_PERSONA ?? (sovereign ? '你出身西洲乡里小户，性情直率，珍惜家人与同伴，有改变乱世的志向。' : '你是边地军户的孩子，性情直率，珍惜家人与同伴。');
+    let payload = process.env.NARRATIVE_CHECK_RESUME ? await call('/api/game/current') : await call('/api/game/start', { clientId: 'narrative-verification', worldId,
       storyPackId: pack, difficultyId: bootstrap.difficulties[0].id,
-      personaPrompt: sovereign ? '你出身西洲乡里小户，性情直率，珍惜家人与同伴，有改变乱世的志向。' : '你是边地军户的孩子，性情直率，珍惜家人与同伴。', talentPointTotal: total, stats, selectedCardIds: cardIds });
+      personaPrompt: persona, talentPointTotal: total, stats, selectedCardIds: cardIds });
     verifiedRunId = payload.run.runId;
+    const preparationRetries = new Map();
     const stepBudget = Number(process.env.NARRATIVE_CHECK_STEPS ?? 100);
     if (!Number.isInteger(stepBudget) || stepBudget < 1) throw new Error('verification_step_budget_invalid');
     for (let turn = 0; turn < stepBudget; turn++) {
@@ -154,13 +176,19 @@ if (process.argv.includes('--server')) {
         const flowState = internal.narrative.eventFlow;
         const group = internal.storyPackSnapshot?.eventFlow?.groups.find(group => group.id === flowState?.flowId);
         const node = group?.events[flowState?.eventIndex];
-        const desired = pathChoices[node?.id] ?? (sovereign ? sovereignOptions[node?.id] : frontierOptions[node?.id]);
+        const configured = pathChoices[node?.id] ?? (sovereign ? sovereignOptions[node?.id] : frontierOptions[node?.id]);
+        const desired = Array.isArray(configured) ? configured.find(id => internal.nextMilestoneChoice.options.some(option => option.id === id)) : configured;
         const optionIndex = internal.nextMilestoneChoice.options.findIndex(option => option.id === desired);
         if (optionIndex < 0) throw new Error(`verification_choice_not_configured:${node?.id}:${desired}`);
         const option = choice.options[optionIndex];
         await fs.appendFile(path.join(output, 'choices.jsonl'), JSON.stringify({ nodeId: node?.id, mode: choice.mode ?? 'check', optionId: desired, action: internal.nextMilestoneChoice.options[optionIndex].description }) + '\n');
         Object.assign(body, { action: 'decide', decision: option.optionId ?? option.id, decisionAge: choice.age, sceneId: choice.sceneId, sceneRevision: choice.revision });
-      } else if (run.actPlanning?.status === 'failed') Object.assign(body, { action: 'prepare_act' });
+      } else if (run.actPlanning?.status === 'failed') {
+        const actId = internal.narrative.actRuntime.actId;
+        if (preparationRetries.has(actId)) throw new Error(`verification_act_preparation_failed:${actId}`);
+        preparationRetries.set(actId, true);
+        Object.assign(body, { action: 'prepare_act' });
+      }
       else Object.assign(body, { action: 'consume' });
       try {
         payload = await call('/api/game/step', body);

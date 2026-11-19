@@ -3,11 +3,11 @@ import { buildConversationPromptMessages, keepRecentConversationRounds, projectC
 import OpenAI from "openai";
 import { ZodError } from "zod";
 import { factUpdateContract, parseFactUpdates, relationshipStances, relationshipUpdatesSchema, parseRelationshipUpdates, normalizeNarrativeHandoffFact, isNarrativeFactModelMutable, narrativeActFacts, narrativeContinuityFacts, NarrativeContinuityValidationError } from "./narrative-continuity.js";
-import type { ChoiceCheck, ChoiceRoll, NarrativeActOutline, NarrativeDecisionBrief, NarrativeIdentityMerge, NarrativeRelationshipUpdate } from "@reroll/shared";
+import type { ChoiceCheck, ChoiceRoll, NarrativeActOutline, NarrativeActPreparationResult, NarrativeDecisionBrief, NarrativeIdentityMerge, NarrativeRelationshipUpdate } from "@reroll/shared";
 import { NARRATIVE_ABILITY_DEFINITION, resolvePromptPack,  narrativeToolRule, narrativeProseProfile, narrativeProseProfileInstruction, normalizeNarrativeText, isNarrativePlainText, type PromptPackResolved, type NarrativeTask } from "./narrative-prompts.js";
 import { createHash, randomUUID } from "node:crypto";
 import { parseAssetRetirements } from "./narrative/asset-scope.js";
-import { usesPresetEventAssets, eventAssetTool, eventAssetCandidates, applyEventAssetChanges, type EventAssetChanges } from "./narrative/event-assets.js";
+import { usesPresetEventAssets, eventAssetTool, eventAssetCandidates, eventAssetLocationReferences, applyEventAssetChanges, type EventAssetChanges } from "./narrative/event-assets.js";
 import { resolveNarrativeStatTiers, type InternalRunState } from "./engine.js";
 import type { ConversationPromptMessage, ChatConversationState, ChatHistoryMessage, ToolCallRecord } from "./conversation.js";
 import type { AiMilestoneOptions, DecisionType, EventStoryPosition, ModelUsageOperation, NarrativeAttributeEffect, NarrativeAttributePolicy, NarrativeBeat, NarrativeActObservation, NarrativeCharacterRelationship,  NarrativeFactUpdates, NarrativeHorizonPlan, NarrativeIntent, NarrativeStatTier, NarrativeWorldDefinition, ProviderConfig, StatKey, Stats, WorldConfig, YearEvent } from "@reroll/shared";
@@ -18,10 +18,12 @@ import { narrativeContextTrace } from "./narrative/context/trace.js";
 import { recordModelUsage, recordRunGenerationFailure, commitRunMemoryCuration, getRun } from "./store.js";
 import type { NarrativeAssetActivity, NarrativeAssets, NarrativeAssetUpdates } from "@reroll/shared";
 import { narrativeAbilityDirectory, narrativeAssetDeclarationsSchema, narrativeAssetUpdatesSchema, narrativeContinuityAssetContract, narrativeLocationDirectory, normalizeNarrativeAssetActivity, parseNarrativeAssetUpdates, parseNarrativeAssetDeclarations, parseNarrativeContinuityAssetUpdates } from "./narrative-assets.js";
-import { narrativeTurnPlanFocusIds, recentCommittedNarrativeChanges, type NarrativeHorizonInput, type NarrativeSocialForceReference, type NarrativeTurnEnvelope, type NarrativeTurnPlan } from "./narrative/turn.js";
-import { parseNarrativeActWorldCard, formatNarrativeActOutline } from "./narrative/act-outline.js";
-import { eventFlowRoles, validateEventFlowBindings, type EventFlowRenderInput } from "./narrative/event-flow.js";
+import { type NarrativeSocialForceReference, type NarrativeTurnEnvelope, type NarrativeTurnPlan } from "./narrative/turn.js";
+import { parseNarrativeActWorldCard, parseEventActPreparation, formatNarrativeActOutline } from "./narrative/act-outline.js";
+import { eventActPreparationScope, validateEventActPreparation } from "./narrative/act-preparation.js";
+import { eventFlowRoles, validateEventFlowBindings, effectiveAttributeRewards, eventFlowAttributeRewards, type EventFlowRenderInput } from "./narrative/event-flow.js";
 import { committedNarrativeSequence } from "./narrative/history.js";
+import { narrativeLifeGrowthDirections, resolveNarrativeLifeGrowthStat } from "./narrative/life.js";
 import {
   prepareNarrativeMemoryCuration,
   type NarrativeMemoryCurationResult,
@@ -415,27 +417,19 @@ export interface DynamicNarrativeSceneInput {
   handoff?: NarrativeRoundHandoff;
   protagonistAnchor?: string;
   plan?: NarrativeTurnPlan;
-  act: { id: string; label: string; prompt: string; factLabel?: string };
+  act: { id: string };
   presentation: NarrativeTurnPlan["presentation"];
   allowedTurnKinds: Array<"scene" | "background">;
   /** Age facts are projected by the engine before the model is called. */
   sceneAge: number;
   backgroundAgeRange: { fromAge: number; toAge: number };
-  storyPatterns: Array<{ id: string; label: string; summary: string }>;
   socialForces: NarrativeSocialForceReference[];
   knownCharacters: Array<{ id: string; name: string; factionId?: string; role?: string; description?: string; relationship?: string }>;
-  knownFactIds?: string[];
   attributePolicy?: NarrativeAttributePolicy;
   backgroundAttributePolicy: NarrativeAttributePolicy;
-  growthFocus?: { label: string; description: string };
+  /** Writing theme only; actual changes still come from the final prose. */
+  lifeGrowthStat?: StatKey;
   preparation?: NarrativeTurnEnvelope["preparation"];
-  statTiers: Record<StatKey, NarrativeStatTier>;
-  statTierLabels?: Record<StatKey, string>;
-  recentChanges?: string[];
-  lifeStage?: {
-    label: string;
-    maxAge: number;
-  };
 }
 
 export interface DynamicNarrativeSceneResult {
@@ -468,28 +462,32 @@ export interface DynamicNarrativeSceneResult {
 
 export async function observeNarrativeAct(
   run: InternalRunState, world: WorldConfig,
-  input: { callId: string; actId: string; sourceEventId: string; recentStory: string; outline: NarrativeActOutline;
-    actContinuationPending?: boolean;
-    eventFlow?: { id: string; label: string; narrativeRole: string; result: string } },
+  input: { callId: string; actId: string; sourceEventId: string; currentSituation: string; outline: NarrativeActOutline;
+    actContinuationPending?: boolean; eventFlowMode?: boolean },
   ctx: NarrativeContext
 ): Promise<NarrativeActObservation> {
   const taskContext = isolatedNarrativeTaskContext(ctx, "observation");
-  taskContext.narrativePlan!.eventFlowMode = Boolean(input.eventFlow);
-  taskContext.narrativePlan!.actBackground = formatNarrativeActOutline(input.outline, true);
-  const result = await requestNarrativeOutcomeTool(run, world, taskContext, narrativeActObservationTool(Boolean(input.eventFlow)),
+  const endingDirections = run.storyPackSnapshot?.acts.find(act => act.id === input.actId)?.endingDirections;
+  taskContext.narrativePlan!.eventFlowMode = input.eventFlowMode === true;
+  taskContext.narrativePlan!.endingObservation = Boolean(endingDirections);
+  taskContext.narrativePlan!.actBackground = "本幕收束标准：" + input.outline.closureMeaning;
+  const result = await requestNarrativeOutcomeTool(run, world, taskContext, narrativeActObservationTool(Boolean(endingDirections)),
     narrativeActObservationPrompt({ ...input, storyPack: run.storyPackSnapshot }), {
       task: "observation", callId: input.callId + ":act-observer", source: "scene", actId: input.actId,
       parseResult: (raw) => {
         const parsed = parseNarrativeActObservation(raw, input.actId, input.sourceEventId);
+        if (parsed.decision === "run_ended" && (!endingDirections || !endingDirections[parsed.endingPolarity!]?.length)) {
+          throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "act_ending_not_available", path: "decision", received: raw });
+        }
         if (input.actContinuationPending && parsed.decision === "act_closed") {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "authored_act_continuation_pending", path: "decision",
-            expected: ["ongoing", "run_ended"], received: parsed.decision });
+            expected: endingDirections ? ["ongoing", "run_ended"] : ["ongoing"], received: parsed.decision });
         }
         if (input.actContinuationPending && parsed.decision === "run_ended" && parsed.lifeStatus === "alive" && parsed.endingPolarity !== "bad") {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "authored_life_continuation_pending", path: "decision",
             expected: "ongoing, or an actual death/career-ending defeat", received: parsed.decision });
         }
-        if (input.eventFlow && parsed.decision === "run_ended" && (!parsed.lifeStatus ||
+        if (parsed.decision === "run_ended" && (!parsed.lifeStatus ||
             (parsed.lifeStatus === "dead" && !parsed.deathCause))) throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "ending_life_status_required", path: "lifeStatus", received: raw.lifeStatus });
         if (parsed.decision === "act_closed" && run.storyPackSnapshot?.acts.at(-1)?.id === input.actId) {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "final_act_has_no_next_act", path: "decision", expected: ["ongoing", "run_ended"], received: parsed.decision });
@@ -500,15 +498,17 @@ export async function observeNarrativeAct(
   return result.parsed!;
 }
 
-export function narrativeActObservationTool(eventFlow = false) {
+export function narrativeActObservationTool(endingEnabled = false) {
   return { type: "function", function: {
-    name: "observe_act_closure", description: "本幕及整局收束判断。",
+    name: "observe_act_closure", description: endingEnabled ? "本幕及人生收束判断。" : "本幕收束判断。",
     parameters: { type: "object", additionalProperties: false, required: ["decision", "evidence"], properties: {
-      decision: { type: "string", enum: ["ongoing", "act_closed", "run_ended"],
-        description: "ongoing：整幕结果尚未成立；act_closed：整幕结果成立并进入下一幕；run_ended：实际人生已符合 IF 结局标准。" },
+      decision: { type: "string", enum: endingEnabled ? ["ongoing", "act_closed", "run_ended"] : ["ongoing", "act_closed"],
+        description: endingEnabled
+          ? "ongoing：本幕尚未收束；act_closed：本幕收束标准已成立，进入后续幕；run_ended：实际人生已符合本幕 IF 结局标准。"
+          : "ongoing：本幕收束标准尚未成立；act_closed：本幕收束标准已成立。" },
       evidence: { type: ["string", "null"], description: "收束时填写实际结果依据；继续时可以为空。" },
-      endingPolarity: { type: "string", enum: ["good", "normal", "bad"], description: "仅 run_ended 时填写 IF 标准对应的结局等级。" },
-      ...(eventFlow ? { lifeStatus: { type: "string", enum: ["alive", "dead"], description: "整局结束时，主角实际存活还是已经死亡。" },
+      ...(endingEnabled ? { endingPolarity: { type: "string", enum: ["good", "normal", "bad"], description: "仅 run_ended 时填写本幕 IF 标准对应的结局等级。" },
+        lifeStatus: { type: "string", enum: ["alive", "dead"], description: "人生结束时，主角实际存活还是已经死亡。" },
         deathCause: { type: "string", description: "仅主角已经死亡时填写实际死因。" } } : {})
     } }
   } };
@@ -530,14 +530,14 @@ export function parseNarrativeActObservation(raw: Record<string, unknown>, actId
     actId, sourceEventId, createdAt: Date.now() };
 }
 
-export function narrativeActObservationPrompt(input: { recentStory: string; actId?: string; actContinuationPending?: boolean; storyPack?: InternalRunState["storyPackSnapshot"]; eventFlow?: { id: string; label: string; narrativeRole: string; result: string } }): string {
+export function narrativeActObservationPrompt(input: { currentSituation: string; actId?: string; actContinuationPending?: boolean; eventFlowMode?: boolean; storyPack?: InternalRunState["storyPackSnapshot"] }): string {
   const pack = input.storyPack;
-  return [pack ? "IF 人生成长方向：" + JSON.stringify({ name: pack.name, protagonistTrajectory: pack.protagonistTrajectory }) : "",
-    pack ? "IF 结局标准：" + JSON.stringify(pack.endingDirections) : "",
-    pack ? "本幕序位：" + (pack.acts.findIndex((act) => act.id === input.actId) + 1) + "/" + pack.acts.length : "",
-    input.eventFlow ? "已提交事件组及确定结果：" + JSON.stringify(input.eventFlow) : "",
-    input.actContinuationPending ? "事件接续：仍有已配置的同幕后续，正常存活时继续承接，不能 act_closed 或提前给好／普通结局；实际死亡或事业败亡仍可 run_ended。" : "",
-    "实际历史（含本次完整事件）：\n" + input.recentStory].filter(Boolean).join("\n");
+  const endingDirections = pack?.acts.find(act => act.id === input.actId)?.endingDirections;
+  return [endingDirections ? "本幕 IF 结局标准：" + JSON.stringify(endingDirections) : "",
+    input.actContinuationPending ? endingDirections
+      ? "事件接续：仍有已配置的同幕后续，正常存活时继续承接；实际死亡或事业败亡可依据本幕结局标准判断。"
+      : "事件接续：仍有已配置的同幕后续，继续当前幕。" : "",
+    (input.eventFlowMode ? "当前事件组已完成正文：\n" : "当前处境（本次已完成正文）：\n") + input.currentSituation].filter(Boolean).join("\n");
 }
 
 export function nextEventFlowTool() {
@@ -608,84 +608,87 @@ export async function planNextEventUnit(
   return result.parsed!;
 }
 
-function narrativeTurnReferenceCatalog(input: NarrativeTurnEnvelope) {
-  return [...input.focusReferences, ...input.socialForces.map((force) => ({
-    id: force.id, kind: "force" as const, label: force.label, summary: force.summary
-  }))];
-}
-
 export function narrativeTurnPlanTools(input: NarrativeTurnEnvelope): Record<string, unknown>[] {
+  if (!input.actOutline && input.eventFlowPreparation) return [{ type: "function", function: {
+    name: "plan_act_world_card", description: "提交幕间背景、名称绑定和独立的人物初值。",
+    parameters: { type: "object", additionalProperties: false,
+      required: ["situation", "forces", "locations", "pressures", "flowBindings", "characterInitialStates"],
+      properties: {
+        situation: { type: "string", minLength: 1, description: "本幕社会背景、资源与财富分布、生计条件。" },
+        forces: { type: "array", description: "组织与社会力量的构成、依靠及相互关系。", items: { type: "object", additionalProperties: false,
+          required: ["name", "basis", "relationships"], properties: {
+            name: { type: "string" }, basis: { type: "string", description: "组织的力量构成与资源基础。" }, relationships: { type: "string", description: "组织与社会力量之间的关系。" }
+          } } },
+        locations: { type: "array", description: "地域的自然资源、生产条件与空间连接。人物的办事工具、工作方法及临时安置属于人物状态或当前事件。", items: { type: "object", additionalProperties: false,
+          required: ["name", "resources", "connections"], properties: Object.fromEntries(["name", "resources", "connections"].map(key => [key, { type: "string", minLength: 1 }])) } },
+        pressures: { type: "array", description: "当前幕宏观压力，不编排具体行动及发展顺序。", items: { type: "string", minLength: 1 } },
+        flowBindings: { type: "array", description: "只为待命名身份 ID 提交名称；已有名称复用，不重复提交。待命名集合为空时填 []。", items: { type: "object", additionalProperties: false,
+          required: ["roleId", "name"], properties: { roleId: { type: "string" }, name: { type: "string", description: "只填名称，不附加处境或经历。" } } } },
+        characterInitialStates: { type: "array", description: "只为待初始化人物 ID 定义一次性初值；集合为空时填 []。目的可以指向未来；具体行动与取得的结果不作为已发生事实。未知可选字段省略。", items: { type: "object", additionalProperties: false,
+          required: ["roleId", "goal", "forces", "relationships"], properties: {
+            roleId: { type: "string" }, goal: { type: "string", description: "人物自身的目的。" }, forces: { type: "string", description: "人物能依靠的力量、资源或能力。" },
+            relationships: { type: "string", description: "与其他人物或组织的既有关系。" }, role: { type: "string", description: "已成立的职责。" },
+            livelihood: { type: "string", description: "已成立的生计。" }, locationRoleId: { type: "string", description: "可选，引用地点目录的 roleId；未知时省略。" },
+            temporaryCondition: { type: "string", description: "已经成立的临时处境。" }
+          } } }
+      }
+    }
+  } }];
   if (!input.actOutline) return [{ type: "function", function: {
     name: "plan_act_world_card", description: "本幕稳定的主持资料。",
-    parameters: { type: "object", additionalProperties: false, required: ["situation", "actors", "locations", "pressures", "stakes", "worldRuleRefs", ...(input.eventFlowPreparation ? ["flowBindings"] : [])],
+    parameters: { type: "object", additionalProperties: false, required: ["situation", "actors", "locations", "pressures", "stakes", "worldRuleRefs"],
       properties: {
         worldRuleRefs: { type: "array", items: { type: "string" }, description: "从已提供的世界规则目录选择本幕适用的完整 ID；规则原文由引擎保存，不改写规则。没有适用规则时填 []。" },
         situation: { type: "string", minLength: 1 },
         actors: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "identity", "goal", "forces", "relationships"], properties: Object.fromEntries(["name", "identity", "goal", "forces", "relationships"].map((key) => [key, { type: "string", minLength: 1 }])) } },
         locations: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "conditions", "resources", "obstacles", "connections"], properties: Object.fromEntries(["name", "conditions", "resources", "obstacles", "connections"].map((key) => [key, { type: "string", minLength: 1 }])) } },
         pressures: { type: "array", items: { type: "object", additionalProperties: false, required: ["source", "condition", "development"], properties: Object.fromEntries(["source", "condition", "development"].map((key) => [key, { type: "string", minLength: 1 }])) } },
-        stakes: { type: "array", items: { type: "string", minLength: 1 } },
-        ...(input.eventFlowPreparation ? {
-          flowBindings: { type: "array", description: "只为需要具象化的角色绑定本局名称，包括尚未出现的道具名称；没有新角色时填 []。已有名称由引擎复用，不重复提交；名称绑定不表示道具已取得。", items: {
-            type: "object", additionalProperties: false, required: ["roleId", "name"], properties: { roleId: { type: "string" }, name: { type: "string" } }
-          } }
-        } : {})
+        stakes: { type: "array", items: { type: "string", minLength: 1 } }
       } }
   } }];
-  if (!input.capabilities.includes("scene")) return [];
-  return [{ type: "function", function: {
-    name: "recall_scene_assets", description: "相关引用。",
-    parameters: { type: "object", additionalProperties: false, required: ["recallRefs"], properties: {
-      recallRefs: { type: "array", items: { type: "string", description: "目录完整 ID。" } }
-    } }
-  } }];
+  return [];
 }
 
 export function narrativeTurnPlanningPrompt(input: NarrativeTurnEnvelope, plan?: NarrativePromptPlan): string {
   if (!input.actOutline) return [
     "本幕：" + input.act.label,
-    "当前年龄：" + input.currentAge,
-    "可选世界规则目录（原文见世界设定）：" + JSON.stringify((plan?.activeWorldCardSources ?? [])
-      .filter((card) => card.kind === "world_rule").map((card) => ({ id: card.id, title: card.title }))),
-    input.eventFlowPreparation ? "需要具象化的角色：" + JSON.stringify(input.eventFlowPreparation.roles) : "",
+    !input.eventFlowPreparation ? "可选世界规则目录（原文见世界设定）：" + JSON.stringify((plan?.activeWorldCardSources ?? [])
+      .filter((card) => card.kind === "world_rule").map((card) => ({ id: card.id, title: card.title }))) : "",
+    input.eventFlowPreparation ? "本幕角色身份目录：" + JSON.stringify(input.eventFlowPreparation.roles) : "",
     input.eventFlowPreparation ? "已成立的名称绑定：" + JSON.stringify(input.eventFlowPreparation.existingBindings) : "",
-    input.eventFlowPreparation ? "实际持有的事件道具（候选素材不是已取得物品）：" + JSON.stringify(input.eventFlowPreparation.inventory) : ""
+    input.eventFlowPreparation ? "待命名身份 ID：" + JSON.stringify(input.eventFlowPreparation.namingRoleIds) : "",
+    input.eventFlowPreparation ? "待初始化的人物 ID：" + JSON.stringify(input.eventFlowPreparation.initialCharacterIds) : "",
+    input.eventFlowPreparation?.initialCharacterIds.length ? "人物初值可引用地点：" + JSON.stringify(input.eventFlowPreparation.locationReferences) : ""
   ].filter(Boolean).join("\n");
-  return [
-    "本段年龄：" + input.sceneAge + "岁",
-    "查询目录：" + JSON.stringify(narrativeTurnReferenceCatalog(input)),
-    !plan?.storyHistory && (input.recentChanges ?? []).length ? "近期实际经历：\n" + input.recentChanges!.join("\n\n") : ""
-  ].filter(Boolean).join("\n");
+  return "";
 }
 
 /** Used exclusively by the background act preparation job. */
 export async function generateNarrativeActWorldCard(
   run: InternalRunState, world: WorldConfig, input: NarrativeTurnEnvelope, ctx: NarrativeContext
-): Promise<NarrativeActOutline> {
+): Promise<NarrativeActOutline | NarrativeActPreparationResult> {
   const definition = run.narrative.version >= 19 ? run.storyPackSnapshot?.eventFlow : undefined;
-  const roles = definition ? eventFlowRoles(definition, input.act.id) : [];
-  const existingBindings = Object.fromEntries(roles.flatMap((role) => {
-    const name = run.narrative.eventFlow?.bindings[role.id] ?? role.name;
-    return name ? [[role.id, name]] : [];
-  }));
-  const planningInput: NarrativeTurnEnvelope = { ...input, ...(definition ? { eventFlowPreparation: {
-    roles: roles.filter((role) => !existingBindings[role.id]), existingBindings,
-    inventory: definition.items.filter((item) => run.items.some((owned) => owned.id === run.storyPackSnapshot!.id + ":item:" + item.id))
-      .map((item) => ({ id: item.id, name: run.items.find((owned) => owned.id === run.storyPackSnapshot!.id + ":item:" + item.id)!.name }))
-  } } : {}) };
+  const planningInput: NarrativeTurnEnvelope = { ...input, ...(definition
+    ? { eventFlowPreparation: eventActPreparationScope(run, input.act.id) } : {}) };
   const result = await requestNarrativeOutcomeTool(run, world, ctx, narrativeTurnPlanTools(planningInput),
     narrativeTurnPlanningPrompt(planningInput, ctx.narrativePlan), {
       task: "planning", planningPurpose: "initial", callId: input.callId + ":outline", source: input.source,
       age: input.currentAge, actId: input.act.id,
       parseResult: (raw) => {
+        if (definition) {
+          try {
+            const prepared = parseEventActPreparation(raw, input.act.id, {
+              objective: input.act.objective ?? input.act.prompt, closureMeaning: input.act.closureMeaning ?? input.act.prompt
+            }, (ctx.narrativePlan?.activeWorldCardSources ?? []).filter(source => source.kind === "world_rule")
+              .map(source => ({ id: source.id, title: source.title ?? source.id, text: source.text })));
+            validateEventActPreparation(run, prepared);
+            return prepared;
+          } catch (error) { throw invalidNarrativeOutcome("narrative_act_outline_invalid", { rule: "invalid_value", path: "hostingMaterials", received: String(error) }); }
+        }
         try { const card = parseNarrativeActWorldCard(raw, input.act.id, {
           objective: input.act.objective ?? input.act.prompt, closureMeaning: input.act.closureMeaning ?? input.act.prompt
         }, (ctx.narrativePlan?.activeWorldCardSources ?? []).filter((source) => source.kind === "world_rule")
           .map((source) => ({ id: source.id, title: source.title ?? source.id, text: source.text })));
-          if (definition) card.flowBindings = [
-            ...Object.entries(existingBindings).map(([roleId, name]) => ({ roleId, name })),
-            ...(card.flowBindings ?? [])
-          ];
           validateEventFlowBindings(run, card); return card;
         } catch { throw invalidNarrativeOutcome("narrative_act_outline_invalid", { rule: "invalid_value", path: "hostingMaterials", received: raw }); }
       }
@@ -702,28 +705,9 @@ export async function generateNarrativeTurnPlan(
   // turn/time handoff, without a recall request or maintained archive material.
   return {
     callId: input.callId, turnKind: scene ? "scene" : "background",
-    patternIds: [], forceIds: [], conflictRefs: [], abilityRefs: [],
-    locationRefs: [], recallRefs: [], presentation: scene ? "scene" : "summary",
+    presentation: scene ? "scene" : "summary",
     actOutline: input.actOutline
   };
-}
-
-export function parseNarrativeTurnPlan(raw: Record<string, unknown>, toolName: string, input: NarrativeTurnEnvelope): NarrativeTurnPlan {
-  if (toolName !== "recall_scene_assets" || !input.capabilities.includes("scene")) throw invalidNarrativeOutcome("narrative_turn_plan_kind_invalid");
-  if (Object.keys(raw).some((key) => key !== "recallRefs") || !Array.isArray(raw.recallRefs)) {
-    throw invalidNarrativeOutcome("narrative_turn_plan_material_invalid", { rule: "invalid_shape", path: "recallRefs" });
-  }
-  const catalog = narrativeTurnReferenceCatalog(input);
-  const recallRefs = Array.from(new Set(raw.recallRefs.map((ref, index) => {
-    if (typeof ref !== "string" || !catalog.some((candidate) => candidate.id === ref)) throw invalidNarrativeOutcome("narrative_turn_plan_material_invalid",
-      { rule: "reference_invalid", path: "recallRefs[" + index + "]", received: ref });
-    return ref;
-  })));
-  const refs = (kinds: string[]) => recallRefs.filter((ref) => kinds.includes(catalog.find((entry) => entry.id === ref)!.kind));
-  return { callId: input.callId, turnKind: "scene", presentation: "scene", patternIds: [],
-    recallRefs, conflictRefs: refs(["fact","character","world_card"]),
-    abilityRefs: refs(["ability"]), locationRefs: refs(["location"]), forceIds: refs(["force"]),
-    actOutline: input.actOutline };
 }
 
 export class DirectedStoryTurnError extends Error {
@@ -1373,7 +1357,7 @@ function buildSystemPrompt(
   mode: SystemPromptMode, task?: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation", presetAssets = false
 ): string {
   const effectiveTask: NarrativeTask = task ?? (mode === "ending" ? "ending" : mode === "year" ? "background" : "rendering");
-  const contract = narrativeTaskContract(effectiveTask, planningPurpose, _ctx.narrativePlan?.eventFlowMode, presetAssets);
+  const contract = narrativeTaskContract(effectiveTask, planningPurpose, _ctx.narrativePlan?.eventFlowMode, presetAssets, _ctx.narrativePlan?.lifeProse, _ctx.narrativePlan?.lifePurpose, _ctx.narrativePlan?.endingObservation);
   return [
     "你在一个由本地引擎裁决状态、由模型完成规划或表达的可控叙事游戏中工作。每次请求只履行当前任务。",
     normalizeNarrativeText(promptPack.userInputGuardRule),
@@ -1644,7 +1628,13 @@ function buildMilestoneOptionsPrompt(
 function buildEndingPrompt(run: InternalRunState): string {
   return [
     `已确认结局：${run.narrative.endingPolarity ?? run.outcome}；本局结束年龄：${run.age}岁。`,
-    run.narrative.lastActObservation?.decision === "run_ended" ? "已确认的实际结局依据：" + run.narrative.lastActObservation.evidence : "",
+    run.narrative.confirmedEnding ? "已确认的实际结局依据：" + run.narrative.confirmedEnding.evidence : "",
+    (() => {
+      const actId = run.narrative.confirmedEnding?.actId ?? run.narrative.actRuntime?.actId;
+      const directions = run.storyPackSnapshot?.acts.find(act => act.id === actId)?.endingDirections;
+      const polarity = run.narrative.confirmedEnding?.polarity;
+      return polarity && directions?.[polarity] ? "本幕适用的 IF 结局标准：" + JSON.stringify(directions[polarity]) : "";
+    })(),
     run.outcome === "dead" ? "已发生的死亡事实：" + (run.deathCause ?? "意外") : ""
   ].filter(Boolean).join("\n");
 }
@@ -2790,7 +2780,9 @@ export function prepareNarrativeOutcomeRequest(
       }
     }
     if (definition.parameters.properties.narrative) {
-      definition.parameters.properties.narrative = { type: "string", minLength: 1, description: narrativeToolRule(definition.name, resolvePromptPack(ctx.promptPack)) };
+      definition.parameters.properties.narrative = { type: "string", minLength: 1, description: definition.name === "render_background_prose" ? "本段生活正文。" : narrativeToolRule(
+        ctx.narrativePlan?.lifeProse && definition.name === "render_scene_prose" ? "render_background_prose" : definition.name,
+        resolvePromptPack(ctx.promptPack)) };
     }
     if (contracts.assets) {
       if (definition.parameters.properties.narrative) {
@@ -3222,7 +3214,7 @@ export async function generateDirectedDecisionSettlement(
 export async function renderDirectedDecisionNarrative(
   run: InternalRunState,
   world: WorldConfig,
-  input: { decision: string; label: string; description: string; abilityRefs?: string[]; locationDirective?: import("@reroll/shared").MilestoneChoice["options"][number]["locationDirective"]; decisionBrief?: NarrativeDecisionBrief; socialForces?: NarrativeSocialForceReference[]; check?: ChoiceCheck; roll?: ChoiceRoll; allowSurvival?: boolean; eventResult?: string },
+  input: { decision: string; label: string; description: string; abilityRefs?: string[]; locationDirective?: import("@reroll/shared").MilestoneChoice["options"][number]["locationDirective"]; decisionBrief?: NarrativeDecisionBrief; socialForces?: NarrativeSocialForceReference[]; check?: ChoiceCheck; roll?: ChoiceRoll; allowSurvival?: boolean; eventResult?: string; attributeRewards?: Partial<Stats> },
   ctx: NarrativeContext
 ): Promise<NarrativeContinuityChanges & { narrative: string; assetActivity: NarrativeAssetActivity; survivalThreat?: string; nextClock?: "hold" | "advance" }> {
   const prompt = [
@@ -3230,6 +3222,8 @@ export async function renderDirectedDecisionNarrative(
     input.decisionBrief ? "事件背景：" + input.decisionBrief.question + "；" + input.decisionBrief.stakes : "",
     input.roll ? "检定结果：" + (input.roll.success ? "成功" : "失败") : "",
     input.eventResult ? "本次确定的事件结果：" + input.eventResult : "",
+    input.attributeRewards ? "本次确定的属性收益：" + JSON.stringify(effectiveAttributeRewards(run.stats, input.attributeRewards)) : "",
+    run.storyPackSnapshot?.eventFlow?.protocolVersion === 3 ? "本次规则所据的实际属性：" + JSON.stringify(run.stats) : "",
     "求生分支权限：" + (input.allowSurvival ? "允许" : "不允许")
   ].filter(Boolean).join("\n");
   const result = await requestNarrativeOutcomeTool(run, world, ctx, narrativeDecisionRenderTool(), prompt, {
@@ -3255,7 +3249,8 @@ export async function renderDirectedDecisionNarrative(
 export async function synchronizePresetEventAssets(
   run: InternalRunState, world: WorldConfig, batch: NonNullable<InternalRunState["narrative"]["assetBuffer"]>, ctx: NarrativeContext
 ): Promise<EventAssetChanges> {
-  const prompt = ["事件组预设资产及现状：" + JSON.stringify(eventAssetCandidates(run, batch)),
+  const prompt = ["事件组预设身份、私有人物初值与已登记现状：" + JSON.stringify(eventAssetCandidates(run, batch)),
+    "位置引用目录（registered=false 的地点须在本批实际出现并登记后才能引用）：" + JSON.stringify(eventAssetLocationReferences(run, batch)),
     "新增实际对话：", ...batch.rounds.map((round) => formatNarrativeExperience(round, round.narrative))].join("\n\n");
   const result = await requestNarrativeOutcomeTool(run, world, { ...ctx, conversation: undefined, narrativePlan: undefined }, eventAssetTool(), prompt, {
     task: "continuity", parseResult: (raw) => {
@@ -3420,29 +3415,28 @@ export function dynamicNarrativeScenePrompt(
     input.presentation === "summary"
       ? `本轮实际年龄区间：${input.backgroundAgeRange.fromAge}-${input.backgroundAgeRange.toAge}岁；成长标签逐年应用。`
       : `本轮实际年龄：${input.sceneAge}岁。`,
+    input.lifeGrowthStat ? "本段成长方向：" + narrativeLifeGrowthDirections[input.lifeGrowthStat] + "。" : "",
     `最终正文：${narrative}`,
     `属性工具规则：${describeNarrativeAttributePolicy(policy)}`
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function dynamicNarrativeRenderPrompt(input: DynamicNarrativeSceneInput, previousAge: number): string {
   return [
     input.preparation?.lifeRange
-      ? `整段普通生活：${input.preparation.lifeRange.fromAge}—${input.preparation.lifeRange.throughAge}岁；本次覆盖：${input.backgroundAgeRange.fromAge}—${input.backgroundAgeRange.toAge}岁。`
+      ? `整段生活区间：${input.preparation.lifeRange.fromAge}—${input.preparation.lifeRange.throughAge}岁；本次覆盖：${input.backgroundAgeRange.fromAge}—${input.backgroundAgeRange.toAge}岁。`
       : input.presentation === "summary"
       ? "本段年龄区间：" + input.backgroundAgeRange.fromAge + "—" + input.backgroundAgeRange.toAge + "岁。"
       : "本段年龄：" + input.sceneAge + "岁；" + (input.sceneAge === previousAge
         ? "在当前岁内继续经历。" : "本段覆盖从" + previousAge + "岁到" + input.sceneAge + "岁的岁月。"),
-    input.preparation?.mode === "transition" ? "过渡生活：承接实际生活、所在地及上一幕结果，新幕局势尚未发生。" : "",
-    input.preparation?.context ? (input.preparation.mode === "life_interval" ? "这一阶段的普通生活：" : "这一阶段的生活与准备：") + input.preparation.context : "",
-    input.preparation?.mode === "life_interval" ? "本段为事件之间的普通生活，后续事件另行展开。" : "",
-    input.preparation?.mode === "prepare" || input.preparation?.mode === "flow_prepare" ? "准备不足项：" + input.preparation.deficits.map((entry) =>
-      entry.label + "（现有" + entry.value + "，所需" + entry.target + "）").join("；") : "",
-    input.flowEvent ? "当前完整事件组：" + input.flowEvent.label + "；叙事地位：" + input.flowEvent.narrativeRole : "",
-    input.flowEvent ? "本段经历：" + input.flowEvent.situation : "",
-    input.flowEvent?.result ? "本段结果（由本次正文呈现）：" + input.flowEvent.result : "",
+    input.lifeGrowthStat ? "本段成长方向：" + narrativeLifeGrowthDirections[input.lifeGrowthStat] + "。" : "",
+    input.flowEvent?.situation ? (input.flowEvent.actions ? "本段新增条件：" : "本段经历：") + input.flowEvent.situation : "",
+    input.flowEvent?.actions ? "本段行动：" + input.flowEvent.actions : "",
+    input.flowEvent?.result ? (input.flowEvent.kind === "life" ? "本段结果：" : "本段结果（由本次正文呈现）：") + input.flowEvent.result : "",
+    input.flowEvent?.attributeRewards ? "本次确定的属性收益：" + JSON.stringify(input.flowEvent.attributeRewards) : "",
     input.flowEvent?.options ? "待玩家决定的行动：" + JSON.stringify(input.flowEvent.options) : "",
     input.flowEvent?.rules ? "本次处置规则：" + JSON.stringify(input.flowEvent.rules) : "",
+    input.flowEvent?.ruleStats ? "本次规则所据的实际属性：" + JSON.stringify(input.flowEvent.ruleStats) : "",
     narrativeProseProfileInstruction(narrativeProseProfile(input.presentation === "summary" ? "summary" : "scene")),
     input.choiceCheck ? "出现抉择时的核查属性：" + {
       family: "家境：资源、信用与背景", intelligence: "智力：理解、推理与判断",
@@ -3475,9 +3469,22 @@ function generationChanges(
     assetUpdates: result.assetUpdates, factUpdates: result.factUpdates };
 }
 
+function withNarrativeLifeGrowthStat(run: InternalRunState, input: DynamicNarrativeSceneInput): DynamicNarrativeSceneInput {
+  const daily = input.presentation === "summary" && !input.flowEvent &&
+    !(input.preparation?.mode === "life_interval" && input.preparation.lifePurpose === "aftermath");
+  return { ...input, lifeGrowthStat: daily
+    ? input.lifeGrowthStat ?? resolveNarrativeLifeGrowthStat(run, input.backgroundAgeRange, input.preparation?.deficits)
+    : undefined };
+}
+
 export async function generateDynamicNarrativeScene(
   run: InternalRunState, world: WorldConfig, input: DynamicNarrativeSceneInput, ctx: NarrativeContext
 ): Promise<DynamicNarrativeSceneResult> {
+  input = withNarrativeLifeGrowthStat(run, input);
+  if (ctx.narrativePlan) {
+    ctx.narrativePlan.lifeProse = input.flowEvent?.kind === "life" && !input.flowEvent.actions;
+    ctx.narrativePlan.lifePurpose = input.preparation?.mode === "life_interval" ? input.preparation.lifePurpose ?? "daily" : "daily";
+  }
   const handoff = input.handoff ?? { sourceEventId: `dynamic:${input.act.id}:${input.sceneAge}:${run.history.length + 1}`, characters: [] };
   const render = dynamicNarrativeRenderTools(input);
   const knownLocationIds = (run.narrative.assets?.locations ?? []).map((entry) => entry.id);
@@ -3488,19 +3495,18 @@ export async function generateDynamicNarrativeScene(
     age: input.presentation === "summary" ? input.backgroundAgeRange.toAge : input.sceneAge,
     ageRange: input.presentation === "summary" ? input.backgroundAgeRange : undefined,
     actId: input.act.id,
-    focusIds: input.plan ? narrativeTurnPlanFocusIds(input.plan) : undefined,
     handoff, contracts: { activity: true, assets: "declarations" },
     parseResult: (raw, toolName, { characterDirectory }) => ({
       ...(input.flowEvent?.kind === "choice" || input.flowEvent?.kind === "decision" ? parseAuthoredEventChoice(raw, input.flowEvent)
         : input.flowEvent?.kind === "settlement" ? parseEventSettlement(raw, input.flowEvent)
-        : parseDynamicNarrativeProse(raw, toolName as DynamicNarrativeRenderToolName, input.plan, knownLocationIds)),
+        : parseDynamicNarrativeProse(raw, toolName as DynamicNarrativeRenderToolName, knownLocationIds)),
       participants: usesPresetEventAssets(run) ? [] : parseDynamicNarrativeParticipants(raw.participants, input.socialForces, characterDirectory, true)!
     })
   });
   const { narrative, createsDecision, decisionBrief, milestoneCopy, participants } = rendered.parsed!;
   const result: DynamicNarrativeSceneResult = {
     turnKind: input.presentation === "summary" ? "background" : "scene",
-    patternIds: input.plan?.patternIds ?? [], forceIds: input.plan?.forceIds ?? [],
+    patternIds: [], forceIds: [],
     ...generationChanges(run, rendered, participants, handoff),
     narrative,
     assetActivity: rendered.assetActivity ?? { locationIds: [], abilityIds: [] }
@@ -3535,7 +3541,7 @@ function parseAuthoredEventChoice(raw: Record<string, unknown>, flow: EventFlowR
 /** Interpret the tool actually selected by the writer, independently of the planner's suggested form. */
 export function parseDynamicNarrativeProse(
   raw: Record<string, unknown>, toolName: DynamicNarrativeRenderToolName,
-  plan?: NarrativeTurnPlan, knownLocationIds: readonly string[] = []
+  knownLocationIds: readonly string[] = []
 ): Pick<DynamicNarrativeSceneResult, "narrative" | "createsDecision" | "decisionBrief" | "milestoneCopy" | "nextClock"> {
   const narrative = normalizeNarrativeText(raw.narrative);
   if (!isSafePlayerNarrative(narrative)) throw invalidNarrativeOutcome("dynamic_scene_narrative_unsafe", {
@@ -3551,7 +3557,7 @@ export function parseDynamicNarrativeProse(
     rule: "decision_brief_required", path: !isSafePlayerText(question, 1) ? "decisionBrief.question" : "decisionBrief.stakes"
   });
   const background = normalizeNarrativeText(raw.background);
-  const optionOverrides = normalizeMilestoneOptionOverrides(raw.optionOverrides, true, plan, knownLocationIds);
+  const optionOverrides = normalizeMilestoneOptionOverrides(raw.optionOverrides, true, knownLocationIds);
   if (!isSafePlayerNarrative(background) || !optionOverrides) throw invalidNarrativeOutcome("dynamic_choice_presentation_invalid", {
     rule: "choice_background_invalid", path: "background"
   });
@@ -3563,6 +3569,8 @@ export async function settleDynamicNarrativeScene(
   scene: DynamicNarrativeSceneResult, ctx: NarrativeContext
 ): Promise<DynamicNarrativeSceneResult> {
   if (scene.createsDecision) return scene;
+  if (scene.turnKind === "scene" && eventFlowAttributeRewards(run, scene.flowSource)) return { ...scene, attributeEffects: [] };
+  input = withNarrativeLifeGrowthStat(run, input);
   const tools = dynamicNarrativeSceneTools(input);
   const parseEffects = (raw: Record<string, unknown>) => parseNarrativeEffects(raw.effects,
     scene.turnKind === "background" ? input.backgroundAttributePolicy : input.attributePolicy!,
@@ -3571,7 +3579,7 @@ export async function settleDynamicNarrativeScene(
     tools.tools, dynamicNarrativeScenePrompt(input, tools, scene.narrative), {
       task: "settlement", callId: `${input.plan?.callId ?? run.runId}:settlement`,
       source: scene.turnKind,
-      parseResult: run.storyPackSnapshot?.eventFlow?.protocolVersion === 2 ? parseEffects : undefined
+      parseResult: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2 ? parseEffects : undefined
     });
   const effects = settlement.parsed ?? parseEffects(settlement.raw);
   if (scene.turnKind === "background") return { ...scene, backgroundAttributeEffects: effects };
@@ -3895,14 +3903,13 @@ function normalizeDecisionId(value: unknown): DecisionType | null {
 }
 
 export function normalizeMilestoneOptionOverrides(
-  raw: unknown, reportFailure = false, plan?: NarrativeTurnPlan, knownLocationIds: readonly string[] = []
+  raw: unknown, reportFailure = false, knownLocationIds: readonly string[] = []
 ): AiMilestoneOptions["optionOverrides"] | null {
   const invalid = (rule: string, path: string, received?: unknown) => {
     if (reportFailure) throw invalidNarrativeOutcome("dynamic_choice_presentation_invalid", { rule, path, received });
     return null;
   };
   if (!Array.isArray(raw) || raw.length !== 3) return invalid("choice_count", "optionOverrides", Array.isArray(raw) ? raw.length : typeof raw);
-  const availableAbilities = plan?.materials?.filter((entry) => entry.kind === "ability").map((entry) => entry.id) ?? plan?.abilityRefs ?? [];
   const byId = new Map<DecisionType, AiMilestoneOptions["optionOverrides"][number]>();
   for (const [index, item] of raw.entries()) {
     const path = `optionOverrides[${index}]`;
@@ -3915,10 +3922,7 @@ export function normalizeMilestoneOptionOverrides(
     if (!isSafePlayerText(label, 1)) return invalid("choice_text_invalid", `${path}.label`);
     if (!isSafePlayerText(description, 1)) return invalid("choice_text_invalid", `${path}.description`);
     if (reportFailure && item.abilityRefs !== undefined && !Array.isArray(item.abilityRefs)) return invalid("invalid_type", `${path}.abilityRefs`, item.abilityRefs);
-    if (reportFailure && Array.isArray(item.abilityRefs) && item.abilityRefs.some((ref: unknown) => typeof ref !== "string" || !availableAbilities.includes(ref))) return invalid("choice_ability_reference_invalid", `${path}.abilityRefs`, item.abilityRefs);
-    const abilityRefs = Array.isArray(item.abilityRefs)
-      ? Array.from(new Set((item.abilityRefs as unknown[]).filter((ref): ref is string => typeof ref === "string" && availableAbilities.includes(ref))))
-      : [];
+    if (reportFailure && Array.isArray(item.abilityRefs) && item.abilityRefs.length) return invalid("choice_ability_reference_invalid", `${path}.abilityRefs`, item.abilityRefs);
     const rawLocation = item.locationDirective && typeof item.locationDirective === "object" && !Array.isArray(item.locationDirective)
       ? item.locationDirective as Record<string, unknown> : {};
     if (reportFailure && item.locationDirective !== undefined && !["stay", "revisit", "move"].includes(rawLocation.mode as string)) return invalid("choice_location_mode_invalid", `${path}.locationDirective.mode`, rawLocation.mode);
@@ -3931,7 +3935,7 @@ export function normalizeMilestoneOptionOverrides(
     if (reportFailure && mode === "revisit" && !locationRef) return invalid("choice_location_reference_invalid", `${path}.locationDirective.locationRef`, rawLocation.locationRef);
     if (reportFailure && mode === "move" && !purpose) return invalid("choice_location_purpose_required", `${path}.locationDirective.purpose`);
     byId.set(id, {
-      id, label, description, abilityRefs,
+      id, label, description, abilityRefs: [],
       locationDirective: { mode, ...(locationRef ? { locationRef } : {}), ...(purpose ? { purpose } : {}) }
     });
   }

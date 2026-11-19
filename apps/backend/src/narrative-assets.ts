@@ -12,7 +12,7 @@ const placeFields = {
   features: z.array(z.object({ id: text.optional(), name: text, state: text })).optional(),
   actors: z.array(z.object({ id: text.optional(), characterIds: z.array(text).optional(), factionId: changeText.optional(), organizationName: changeText.optional(), relation: text })).optional()
 };
-const location = z.object({ id: text, name: text, description: changeText.optional(), pendingDetails: z.boolean().optional(), spatialDescription: changeText.optional(), ...placeFields, introduced: moment, lastSeen: moment });
+const location = z.object({ id: text, name: text, description: changeText.optional(), pendingDetails: z.boolean().optional(), spatialDescription: changeText.optional(), temporaryCondition: text.optional(), ...placeFields, introduced: moment, lastSeen: moment });
 const ability = z.object({
   id: text, name: text, description: text.optional(), pendingDetails: z.boolean().optional(), usage: text.optional(), source: text.optional(), mastery: text.optional(),
   introduced: moment, updated: moment
@@ -45,7 +45,7 @@ export function publicNarrativeAssetsSnapshot(raw?: NarrativeAssets): PublicNarr
   const assets = normalizeNarrativeAssets(raw);
   return structuredClone({
     currentLocationId: assets.currentLocationId,
-    locations: assets.locations.filter((entry) => !entry.retired).map(({ id, name, description, spatialDescription, parentLocationId, features, actors, introduced, lastSeen }) => ({ id, name, description, spatialDescription, parentLocationId, features, actors, introduced, lastSeen })),
+    locations: assets.locations.filter((entry) => !entry.retired).map(({ id, name, description, spatialDescription, temporaryCondition, parentLocationId, features, actors, introduced, lastSeen }) => ({ id, name, description, spatialDescription, temporaryCondition, parentLocationId, features, actors, introduced, lastSeen })),
     abilities: assets.abilities.filter((entry) => !entry.retired).map(({ id, name, description, usage, source, mastery, introduced, updated }) => ({ id, name, description, usage, source, mastery, introduced, updated }))
   });
 }

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "ancient.merchant-house",
   "revision": "2.0.0",
   "eventFlowId": "ancient.merchant-house",
@@ -7,32 +7,8 @@
   "name": "商贾世家",
   "tagline": "以货物、信用与远路连接天下，让财富成为家业、地位或风暴。",
   "summary": "从店铺、作坊、码头或商队积累第一份信用，进入行会与官商竞争，最终决定财富怎样转化为家族和社会位置。",
-  "routePromise": "人物将通过经营、信用、运输和信息建立商业网络，并面对财富与权力、家族和公共责任之间的转换。",
-  "protagonistTrajectory": "从一门小生意或家业边缘起步，成长为能调动货物流通、信用关系和地方资源的商界主事者。",
-  "coreOpposition": "市场风险、官府权力、行会竞争与家族责任对商业信用的持续挤压。",
-  "stakesProgression": "从个人温饱与一笔信用，扩大到伙计、家族和商路网络，最终影响地方生计与财富传承。",
-  "endingQuestion": "人物积累的财富最终只属于自己，还是能成为一种经得起权力与时间考验的秩序？",
   "centralConflict": "商路、货源与信用正被战争、灾荒或权力垄断持续挤压，既有商业网络面临被吞并或崩解的危险，人物必须把财富转化为能够抵御冲击的秩序。",
   "entryLens": "依据人设适配商户、工匠、船户、盐茶从业者、翻译、没落家庭或偶然获得商机等入口。",
-  "originSeeds": [
-    "人物在店铺、作坊、码头、集市或流动商旅中认识价格与人情",
-    "家庭生计曾因市场、官府或意外变化"
-  ],
-  "stakeAxes": [
-    "资金",
-    "信用",
-    "商路",
-    "官府关系",
-    "行会竞争",
-    "家族转型"
-  ],
-  "focusForceIds": [
-    "ancient.markets",
-    "ancient.local",
-    "ancient.clans",
-    "ancient.neighbors",
-    "ancient.commoners"
-  ],
   "acts": [
     {
       "id": "ancient.merchant-house.credit",
@@ -45,16 +21,6 @@
         "ancient.domain.commerce.capital_credit",
         "ancient.domain.commerce.transport_warehouse",
         "ancient.domain.commerce.guild_competition"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "行商抢占集市，牙人扣住新手货款",
-          "crisis": "首批货遇封路和交期，家中本钱不能再借",
-          "entry": "从家中铺面、手艺或担保接一笔可承担的小生意",
-          "allies": "工匠保证货质、老客愿作证、脚夫认路",
-          "escalation": "买方压价，货物损耗，信用与眼前现金冲突",
-          "stakes": "实际履约带来周转本钱与固定客户；失败留下债务、退货和担保责任"
-        }
       ],
       "entryRequirements": {
         "family": 9,
@@ -73,16 +39,6 @@
         "ancient.domain.commerce.guild_competition",
         "ancient.domain.commerce.state_gray_trade"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "商会垄断渡口，官吏临时加征过境税",
-          "crisis": "远地订单与车队受困，伙计要工钱",
-          "entry": "用已积累资金和客户建立商路，不能凭账面名望得到船队",
-          "allies": "船主、异地伙伴和掌柜提供运输、销路、管理，须谈分担风险",
-          "escalation": "封关与抢货并至，扩张需要抵押核心家业",
-          "stakes": "打通商路使利润、合伙权与雇员职责持久变化；失败会破产、拆伙或失去市场"
-        }
-      ],
       "entryRequirements": {
         "family": 16,
         "charisma": 14
@@ -100,36 +56,26 @@
         "ancient.domain.commerce.succession_public",
         "ancient.domain.commerce.capital_credit"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "官营专卖与大商号争夺民生产业",
-          "crisis": "战灾冲击供应，债主催款，民众缺必需品",
-          "entry": "以已有商号、家人与雇员面对财富的公共责任",
-          "allies": "旧客户、地方官和工匠能否协作取决于此前履约",
-          "escalation": "囤货暴利、救济与家族继承矛盾爆发",
-          "stakes": "保业、赈济、转让或倒闭都须交代财富与人去向；所得不只金钱，也有债务与声誉"
-        }
-      ],
       "entryRequirements": {
         "family": 24,
         "charisma": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次亏损、失单或商路受阻不等于家业覆灭；清算吞并或信用与商路崩溃已经毁掉经营基础时可提前坏结局。放弃扩张而守住主要家业属于普通结局。",
+        "good": [
+          "建立可持续的商业与信用网络，并让家族或伙伴获得更稳定的未来",
+          "财富转化为长期社会位置而非短暂数字"
+        ],
+        "normal": [
+          "守住主要家业或完成有限转型，但必须放弃扩张、权力或部分财富"
+        ],
+        "bad": [
+          "被官府、权贵或政治斗争吞并清算",
+          "信用崩溃、商路覆灭并拖累家族与伙伴"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次亏损、失单或商路受阻不等于家业覆灭；清算吞并或信用与商路崩溃已经毁掉经营基础时可提前坏结局。放弃扩张而守住主要家业属于普通结局。",
-    "good": [
-      "建立可持续的商业与信用网络，并让家族或伙伴获得更稳定的未来",
-      "财富转化为长期社会位置而非短暂数字"
-    ],
-    "normal": [
-      "守住主要家业或完成有限转型，但必须放弃扩张、权力或部分财富"
-    ],
-    "bad": [
-      "被官府、权贵或政治斗争吞并清算",
-      "信用崩溃、商路覆灭并拖累家族与伙伴"
-    ]
-  },
   "worldCardRefs": [
     "ancient.domain.commerce.guild_competition",
     "ancient.domain.commerce.succession_public",

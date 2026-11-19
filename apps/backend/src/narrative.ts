@@ -46,10 +46,10 @@ import { normalizeNarrativeText, type NarrativeTask } from "./narrative-prompts.
 import { createDefaultGameplayTuning } from "@reroll/shared";
 import { formatNarrativeAssets, normalizeNarrativeAssets, selectNarrativeAssets, narrativeAbilityLabel, narrativeLocationLabel, type NarrativeAssetNames } from "./narrative-assets.js";
 import { normalizeNarrativeActOutline } from "./narrative/act-outline.js";
-import { narrativeStoryPackNextAct } from "./narrative-experience.js";
-import { committedNarrativeSequence, NARRATIVE_HISTORY_LIMIT } from "./narrative/history.js";
+import { committedNarrativeSequence, retainNarrativeHistory } from "./narrative/history.js";
 import { buildNarrativeStoryHistory, type NarrativeStoryHistory } from "./narrative/story-history.js";
-import { formatNarrativeActOutline } from "./narrative/act-outline.js";
+import { formatNarrativeActOutline, formatNarrativeActStableOutline } from "./narrative/act-outline.js";
+import { presetAssetStateProjection } from "./narrative/event-assets.js";
 import { normalizeNarrativeStatTierConfig } from "./narrative-stats.js";
 import { protagonistParts } from "./narrative/protagonist.js";
 
@@ -81,6 +81,12 @@ export interface NarrativePromptPlan {
   task?: NarrativeTask;
   /** Fixed task variant; its changing event data stays in the dynamic request. */
   eventFlowMode?: boolean;
+  /** Fixed observer capability, selected by the current act's authored standards. */
+  endingObservation?: boolean;
+  /** Writing duty only; life event units retain their scene commit and time handoff. */
+  lifeProse?: boolean;
+  /** Fixed duty for external life requests; event life units keep their own contract. */
+  lifePurpose?: "daily" | "aftermath";
   recall?: DynamicNarrativeContextSelection;
   storyBible: string;
   /** Stable world truths are projected separately so genre vocabulary cannot be truncated behind them. */
@@ -93,6 +99,7 @@ export interface NarrativePromptPlan {
 
   factDirectory?: Array<{ id: string; label: string; status: string }>;
   assetContext?: string;
+  currentAssetState?: string;
   mainlineSkeleton?: string;
   routeGuidance?: string;
   actBackground?: string;
@@ -102,7 +109,8 @@ export interface NarrativePromptPlan {
 
   activeLore: string[];
   activeLoreSources?: Array<{ id: string; text: string }>;
-  activeSocialForces?: NarrativeWorldDefinition["socialForces"];
+  /** Frozen, author-selected material for the current event, separate from act rules. */
+  eventWorldCards?: Array<{ id: string; title: string; text: string }>;
   activeWorldCardSources?: Array<{
     id: string;
     kind?: NarrativeWorldCardDefinition["kind"];
@@ -413,6 +421,7 @@ export interface NarrativePromptOptions {
   semanticQuery?: string;
   /** Frozen planner candidates; execution consumes the chosen entries directly. */
   worldCardCandidates?: NarrativePromptPlan["activeWorldCardSources"];
+  eventWorldCardRefs?: string[];
 }
 
 const relationshipStances: NarrativeCharacterRelationship["stance"][] = [
@@ -490,7 +499,7 @@ export function ensureNarrativeRunState(
   const defaults = createNarrativeRunState(enabled);
   if (!state) return defaults;
   // Historical snapshots remain read-only, including versions created by reverted work.
-  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22) return structuredClone(state);
+  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22 && state.version !== 23 && state.version !== 24) return structuredClone(state);
   const normalizeAge = (value: unknown): number => {
     const age = Number(value);
     if (!Number.isFinite(age)) return 0;
@@ -601,6 +610,12 @@ export function ensureNarrativeRunState(
         role: character.role?.trim(),
         description: character.description?.trim(),
         condition: character.condition?.trim(),
+        goal: character.goal?.trim(),
+        forces: character.forces?.trim(),
+        relationships: character.relationships?.trim(),
+        livelihood: character.livelihood?.trim(),
+        locationRoleId: character.locationRoleId?.trim(),
+        temporaryCondition: character.temporaryCondition?.trim(),
         pendingDetails: character.pendingDetails,
         ...(character.retired ? { retired: true } : {}),
         relatedFactIds: uniqueRecent(character.relatedFactIds ?? [], 8),
@@ -614,9 +629,9 @@ export function ensureNarrativeRunState(
     : [];
   const validBeats: Array<Exclude<NarrativeBeat, "ending">> = ["setup", "escalation", "pressure", "climax", "payoff"];
   const memoryEntries = Array.isArray(state.memoryEntries)
-    ? state.memoryEntries
-      .filter((entry): entry is NarrativeMemoryEntry => Boolean(entry?.id && entry?.text))
-      .slice(-NARRATIVE_HISTORY_LIMIT)
+    ? retainNarrativeHistory(state,
+      state.memoryEntries.filter((entry): entry is NarrativeMemoryEntry => Boolean(entry?.id && entry?.text)),
+      entry => entry.id.replace(/^memory:/, ""))
       .map((entry) => ({
         id: compactText(entry.id, 120),
         age: normalizeAge(entry.age),
@@ -630,9 +645,9 @@ export function ensureNarrativeRunState(
       }))
     : [];
   const episodes: NarrativeEpisodeRecord[] = Array.isArray(state.episodes)
-    ? state.episodes.filter((entry): entry is NarrativeEpisodeRecord => Boolean(
+    ? retainNarrativeHistory(state, state.episodes.filter((entry): entry is NarrativeEpisodeRecord => Boolean(
       entry?.id && entry?.callId && entry?.sourceEventId && Number.isFinite(entry.age)
-    )).slice(-NARRATIVE_HISTORY_LIMIT).map((entry) => ({
+    )), entry => entry.sourceEventId).map((entry) => ({
       id: compactText(entry.id, 140),
       callId: compactText(entry.callId, 100),
       sourceEventId: compactText(entry.sourceEventId, 140),
@@ -843,6 +858,7 @@ export function ensureNarrativeRunState(
     identityAliases: state.identityAliases ? { ...state.identityAliases } : undefined,
     assets: normalizeNarrativeAssets(state.assets),
     assetBuffer: state.assetBuffer ? structuredClone(state.assetBuffer) : undefined,
+    assetStateThrough: state.assetStateThrough ? { ...state.assetStateThrough } : undefined,
     memoryEntries,
     episodes,
     committedEpisodeSequence: Math.max(episodes.length, Math.trunc(Number(state.committedEpisodeSequence) || 0)),
@@ -1431,7 +1447,7 @@ export function isNarrativeEndingEligible(
   narrative: NarrativeRunState
 ): boolean {
   if (!narrative.enabled) return true;
-  if (narrative.version >= 18 && narrative.actRuntime) return narrative.lastActObservation?.decision === "run_ended";
+  if (narrative.version >= 18 && narrative.actRuntime) return Boolean(narrative.confirmedEnding);
   if (story.mainlineCompleted) return true;
   return Boolean(
     story.contract.initialDirectionId &&
@@ -1462,8 +1478,8 @@ export function assessClosureReadiness(
     : source.story.closureExperienceId ?? currentDirectionId(source);
   if (!source.narrative.enabled) return { eligible: true, directionId };
   if (source.narrative.version >= 18 && source.narrative.actRuntime) {
-    if (source.narrative.lastActObservation?.decision !== "run_ended") return { eligible: false, reason: "mainline_incomplete" };
-    const blueprint = world?.endingBlueprints.find((item) => item.polarity === source.narrative.lastActObservation?.endingPolarity);
+    if (!source.narrative.confirmedEnding) return { eligible: false, reason: "mainline_incomplete" };
+    const blueprint = world?.endingBlueprints.find((item) => item.polarity === source.narrative.confirmedEnding?.polarity);
     return blueprint ? { eligible: true, directionId } : { eligible: false, reason: "missing_blueprint" };
   }
   if (source.narrative.actRuntime && world?.mainlineActs?.length) {
@@ -1549,7 +1565,7 @@ export function assessEnding(
   const bad = blueprints.find((item) => item.polarity === "bad");
   if (!good || !normal || !bad) return { eligible: false };
   if (source.narrative.version >= 18 && source.narrative.actRuntime) {
-    const polarity = source.narrative.lastActObservation?.endingPolarity;
+    const polarity = source.narrative.confirmedEnding?.polarity;
     const blueprint = blueprints.find((item) => item.polarity === polarity);
     return polarity && blueprint ? { eligible: true, polarity, blueprint } : { eligible: false };
   }
@@ -1800,6 +1816,7 @@ function buildTaskNarrativePlan(
     locationIds?: string[];
     abilityIds?: string[];
     worldCardIds?: string[];
+    eventWorldCards?: NarrativePromptPlan["eventWorldCards"];
   } }).pendingDynamicScene;
   const selectedRouteId = undefined;
   const beat = source.narrative.version >= 18 ? undefined : source.narrative.actRuntime?.beat;
@@ -1878,11 +1895,24 @@ function buildTaskNarrativePlan(
   const worldCardDiagnostics: Array<{ id: string; reason: string }> = [];
   const storyPack = (world as NarrativeWorldDefinition & { storyPack?: NarrativeStoryPackSnapshot }).storyPack;
   const storyPackAct = storyPack?.acts.find((entry) => entry.id === act?.id);
-  const nextStoryPackAct = storyPackAct ? narrativeStoryPackNextAct(storyPack, storyPackAct.id) : undefined;
   const preferredWorldCardIds = Array.from(new Set([
     ...(storyPack?.worldCardRefs ?? []),
-    ...(storyPackAct?.worldCardRefs ?? [])
+    ...(task === "origin" && storyPack?.eventFlow ? [] : storyPackAct?.worldCardRefs ?? [])
   ]));
+  const eventFlowMode = source.narrative.version >= 19 && Boolean(storyPack?.eventFlow);
+  const authoredIds = new Set(preferredWorldCardIds);
+  const authoredInitialCards = (world.worldCards ?? []).filter(card =>
+    card.contextRole === "foundation" || authoredIds.has(card.id));
+  const selectedEventCards = task === "decision"
+    ? pending?.eventWorldCards?.map(card => ({ ...card })) ?? []
+    : Array.from(new Set(options?.eventWorldCardRefs ?? [])).map(id => {
+        const card = world.worldCards?.find(entry => entry.id === id);
+        if (!card) throw new Error(`event_world_card_reference_invalid:${id}`);
+        return { id, title: card.title ?? id, text: card.content };
+      });
+  // A rule already frozen in the act is supplied there once, not copied into
+  // a second current-event section. Unit-only cards remain dynamic.
+  const eventWorldCards = selectedEventCards.filter(card => !activeOutline?.worldRules?.some(rule => rule.id === card.id));
   const focusedWorldCardIds = (options?.focusIds ?? []).filter((id) => (world.worldCards ?? []).some((card) => card.id === id));
   const inheritsWorldCards = options?.worldCardCandidates !== undefined || (task === "decision" && pending?.worldCardIds !== undefined);
   // Eligibility is decided before retrieval. A selected knowledge card is not filtered again by the writer.
@@ -1894,7 +1924,10 @@ function buildTaskNarrativePlan(
   // material for the next act. Actual history and engine state remain intact.
   const worldMaterialSource = { ...source, story: { ...source.story, factLedger: undefined },
     narrative: { ...source.narrative, assets: undefined, dynamicCharacters: [] } };
-  const worldCardSources: NonNullable<NarrativePromptPlan["activeWorldCardSources"]> = (initialWorld ? selectNarrativeWorldCardMatches(worldMaterialSource, candidateWorld, {
+  const worldCardSources: NonNullable<NarrativePromptPlan["activeWorldCardSources"]> = (initialWorld ? eventFlowMode
+    ? authoredInitialCards.map(card => ({ card, activationReason: authoredIds.has(card.id) ? "authored_scope" : "foundation",
+        activationKind: "direct" as const, lastActivatedSequence: undefined, remainingStickyTurns: 0, remainingCooldownTurns: 0 }))
+    : selectNarrativeWorldCardMatches(worldMaterialSource, candidateWorld, {
     task,
     actId: act?.id,
     beat,
@@ -1917,13 +1950,13 @@ function buildTaskNarrativePlan(
     placement: card.placement ?? (card.kind === "world_rule" ? "world" : "scenario"),
     activationReason,
     activationKind,
-    stickyTurns: Math.max(0, Math.min(8, Math.trunc(card.stickyTurns ?? 0))),
-    cooldownTurns: Math.max(0, Math.min(16, Math.trunc(card.cooldownTurns ?? 0))),
+    stickyTurns: eventFlowMode ? 0 : Math.max(0, Math.min(8, Math.trunc(card.stickyTurns ?? 0))),
+    cooldownTurns: eventFlowMode ? 0 : Math.max(0, Math.min(16, Math.trunc(card.cooldownTurns ?? 0))),
     lastActivatedSequence,
     remainingStickyTurns,
     remainingCooldownTurns
   }));
-  if (initialWorld && inheritsWorldCards) {
+  if (initialWorld && inheritsWorldCards && !eventFlowMode) {
     const chosenIds = new Set(focusedWorldCardIds);
     const selected = options?.worldCardCandidates
       ? options.worldCardCandidates.filter((entry) => chosenIds.has(entry.id)).map((entry) => ({
@@ -1946,20 +1979,25 @@ function buildTaskNarrativePlan(
   const actDirection = storyPackAct ? "本幕发展方向：" + storyPackAct.objective : "";
   const routeGuidance = initialPlanning
       ? [
-          storyPack ? `本局路线：${storyPack.name}；人物成长：${storyPack.protagonistTrajectory}` : "",
-          storyPack ? `持续冲突：${storyPack.centralConflict}` : "",
-          actDirection,
-          storyPackAct && !storyPack?.eventFlow ? `本幕冒险素材（选定一套成立的局势，不并列候选）：${JSON.stringify(storyPackAct.adventureSeeds ?? [])}` : "",
-          nextStoryPackAct ? `后续幕间方向：${nextStoryPackAct.label}；${nextStoryPackAct.objective}` : ""
+          storyPack ? `本局路线：${storyPack.name}` : "",
+          storyPack ? `全局背景与主要矛盾：${storyPack.centralConflict}` : "",
+          actDirection
         ].filter(Boolean).join("\n")
       : undefined;
+  const protagonist = ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task)
+    ? narrativeCurrentProtagonist(source, world) : undefined;
+  const currentStateProse = Boolean(storyPack?.eventFlow) && source.narrative.version >= 20 &&
+    ["background", "rendering", "dynamic", "decision"].includes(task);
   return {
-    task, recall, eventFlowMode: source.narrative.version >= 19 && Boolean(storyPack?.eventFlow),
+    task, recall, eventFlowMode, eventWorldCards,
     mainlineSkeleton,
     routeGuidance,
-    actBackground: formatNarrativeActOutline(activeOutline, task === "observation"),
+    actBackground: currentStateProse
+      ? formatNarrativeActStableOutline(activeOutline)
+      : formatNarrativeActOutline(activeOutline, task === "observation"),
+    currentAssetState: currentStateProse ? presetAssetStateProjection(source.narrative, storyPack!.eventFlow!) : undefined,
     storyHistory: ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task) ? buildNarrativeStoryHistory(source.narrative, source.turnRecords) : undefined,
-    protagonist: ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task) ? narrativeCurrentProtagonist(source, world) : undefined,
+    protagonist: protagonist && initialPlanning ? { ...protagonist, currentState: "" } : protagonist,
     persona: source.personaPrompt,
     talents: source.cards.map((card) => [
       `${card.name}：${card.narrative?.bias ?? card.description ?? ""}`,
@@ -1979,7 +2017,6 @@ function buildTaskNarrativePlan(
 
     ].filter(Boolean).join("\n") : activeOutline && source.narrative.version >= 20 ? undefined : world.storyBible : undefined,
     activeLore: loreSources.map((entry) => entry.text), activeLoreSources: loreSources, activeWorldCardSources: worldCardSources, worldCardDiagnostics: excludedWorldCards, activeThreads: [],
-    activeSocialForces: [],
     plotEssentials: recall.facts.map((fact) => `${fact.id}：${fact.label}`),
     activeCharacters: recall.characters.map((person) =>
       `${person.id}=${person.name}（${world.socialForces?.find((force) => force.id === person.factionId)?.label ?? "无阵营"}${person.role ? `，${person.role}` : ""}）${person.description ? "：" + person.description : ""}${person.condition ? "；处境：" + person.condition : ""}${person.relationship ? "；关系：" + person.relationship : ""}`),
@@ -2001,7 +2038,7 @@ export function formatTaskNarrativeContext(plan: NarrativePromptPlan | undefined
 
 
     plan.mainlineSkeleton ? `故事发展脉络：${plan.mainlineSkeleton}` : "",
-    plan.routeGuidance ? `当前经历视角：${plan.routeGuidance}` : "",
+    plan.routeGuidance ? `IF 本幕主链：${plan.routeGuidance}` : "",
     plan.activeLore.length ? `相关世界知识：${plan.activeLore.join("；")}` : "",
     plan.activeCharacters.length ? `人物档案：${plan.activeCharacters.join("；")}` : "",
     plan.factDirectory?.length ? `事项引用目录：${plan.factDirectory.map((fact) => recall?.facts.some((entry) => entry.id === fact.id) ? fact.id : `${fact.id}=${fact.label}`).join("；")}` : "",

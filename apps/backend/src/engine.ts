@@ -8,7 +8,7 @@ import { registerNarrativeParticipants, formatNarrativeRelationship } from "./na
 import { factUpdateContract, parseFactUpdates, prepareNarrativeFactUpdates, normalizeNarrativeHandoffFact, narrativeActFacts } from "./narrative-continuity.js";
 import { createHash } from "node:crypto";
 import { choiceProbability, rollChoice } from "./choice-check.js";
-import { bindEventFlowText } from "./narrative/event-flow.js";
+import { bindEventFlowText, currentEventFlowStep, visibleEventDecisionOptions, eventFlowAttributeRewards, effectiveAttributeRewards, eventFlowEnding } from "./narrative/event-flow.js";
 import { protagonistIntroduction, statNames } from "./narrative/protagonist.js";
 import { ACT_TRANSITION_LIMIT } from "./narrative/act-preparation.js";
 import type { DirectedDecisionNarrativeOutcome } from "./ai.js";
@@ -35,6 +35,7 @@ import type {
   NarrativeSceneArchetype,
   MilestoneChoice,
   NarrativeRunState,
+  NarrativeConfirmedEnding,
   NarrativeSurvivalStatTier,
   NarrativeStoryPackSnapshot,
   NarrativeSurvivalRule,
@@ -219,6 +220,8 @@ export interface InternalRunState extends RunState {
     /** Independent planning result, saved separately from closure observation. */
     nextFlowId?: string;
     nextEventId?: string;
+    /** One maintenance attempt at this completed group; failures wait for the next group. */
+    assetsAttempted?: boolean;
     eventFlow?: import("@reroll/shared").NarrativeEventFlowSource;
   };
   choiceExecution?: {
@@ -244,6 +247,7 @@ export interface InternalRunState extends RunState {
     locationIds?: string[];
     abilityIds?: string[];
     worldCardIds?: string[];
+    eventWorldCards?: Array<{ id: string; title: string; text: string }>;
     decisionBrief?: NarrativeDecisionBrief;
     eventFlow?: import("@reroll/shared").NarrativeEventFlowSource;
   };
@@ -942,6 +946,12 @@ export function resolveSurvivalCrisis(
     };
   }
   run.survivalCrisis = undefined;
+  if (run.narrative.enabled && run.narrative.actRuntime && narrativeWorld) {
+    confirmNarrativeEnding(run, narrativeWorld, { actId: run.narrative.actRuntime.actId,
+      sourceEventId: run.pendingActFinalization?.sourceEventId ?? crisis.id, polarity: "bad", lifeStatus: "dead",
+      deathCause: `${crisis.cause}；${copy.label}未能挽回`, evidence: `你选择${copy.label}，却没能挺过${crisis.cause}。` });
+    applyDirectedClosureRequest(run, "finish", narrativeWorld);
+  }
   run.ended = true;
   run.outcome = "dead";
   run.deathCause = `${crisis.cause}；${copy.label}未能挽回`;
@@ -1707,6 +1717,7 @@ export function toPublicMilestoneChoice(
       id: publicOptionId(run, choice, option.id),
       label: option.label,
       description: option.description,
+      ...(option.highlighted ? { highlighted: true } : {}),
       probability: choice.mode === "direct" ? undefined : choice.check?.probabilities[option.id as DecisionType]
     }))
   };
@@ -1754,12 +1765,20 @@ function publicItemsSnapshot(run: InternalRunState): TurnRecord["itemsSnapshot"]
 function publicNarrativeCharactersSnapshot(run: InternalRunState): NonNullable<TurnRecord["narrativeCharactersSnapshot"]> {
   return run.narrative.dynamicCharacters
     .filter((character) => character.importance !== "momentary" && !character.retired)
+    .filter((character) => run.narrative.version < 24 || !run.storyPackSnapshot?.eventFlow ||
+      run.narrative.eventFlow?.characterProfiles?.[character.id.replace(/^event-asset:/, "")]?.enabled === true)
     .map((character) => ({
       id: character.id,
       name: character.name,
       factionId: character.factionId,
       role: character.role,
       condition: character.condition,
+      goal: character.goal,
+      forces: character.forces,
+      relationships: character.relationships,
+      livelihood: character.livelihood,
+      locationRoleId: character.locationRoleId,
+      temporaryCondition: character.temporaryCondition,
       description: [character.status === "gone" ? "已离场。" : character.status === "resolved" ? "此前交往已告一段落。" : "", character.description].filter(Boolean).join("") || undefined,
       relationship: formatNarrativeRelationship(character.relationship),
       status: character.status,
@@ -1862,12 +1881,12 @@ export function settleChoiceResultRecord(run: InternalRunState, record: TurnReco
   if (record.decisionResult) record.decisionResult.status = "settled";
 }
 
-/** Maintenance may finish after settlement; refresh only this event's latest visible result. */
-export function refreshLatestChoiceAssetSnapshot(run: InternalRunState, episodeId: string | undefined): void {
+/** Group maintenance refreshes only its latest committed prose, never earlier snapshots. */
+export function refreshLatestNarrativeAssetSnapshot(run: InternalRunState, episodeId: string | undefined): void {
   if (!episodeId) return;
   const episode = run.narrative.episodes.find((entry) => entry.id === episodeId);
   const record = run.turnRecords.at(-1);
-  if (!record || record.turnId !== episode?.turnId || record.decisionResult?.status !== "settled") return;
+  if (!record || record.turnId !== episode?.turnId || record.decisionResult && record.decisionResult.status !== "settled") return;
   record.narrativeCharactersSnapshot = publicNarrativeCharactersSnapshot(run);
   record.narrativeAssetsSnapshot = publicNarrativeAssetsSnapshot(run.narrative.assets);
 }
@@ -3200,7 +3219,7 @@ export function canRequestDirectedClosure(
     run.ended ||
     run.nextMilestoneChoice ||
     run.survivalCrisis || run.choiceExecution ||
-    (story.closureState !== "open" && !(run.narrative.version >= 18 && story.closureState === "guiding" && run.narrative.lastActObservation?.decision === "run_ended")) ||
+    (story.closureState !== "open" && !(run.narrative.version >= 18 && story.closureState === "guiding" && run.narrative.confirmedEnding)) ||
     Boolean(run.narrative.activeScene)
   ) {
     return false;
@@ -3526,7 +3545,8 @@ export function advanceWithDynamicNarrativeScene(
   if (sceneAge !== run.age && sceneAge !== run.age + 1) throw new Error("dynamic_scene_age_invalid");
   const heldAge = sceneAge === run.age;
   run.age = sceneAge;
-  const changes = payload.attributeOutcome
+  const rewards = !payload.createsDecision ? eventFlowAttributeRewards(run, payload.eventFlow) : undefined;
+  const changes = rewards ? effectiveAttributeRewards(run.stats, rewards) : payload.attributeOutcome
     ? approveNarrativeAttributeOutcome(run, world, payload.attributeOutcome, "background", payload.attributePolicy)
     : undefined;
   const createsDecision = payload.createsDecision === true;
@@ -3534,7 +3554,7 @@ export function advanceWithDynamicNarrativeScene(
     throw new Error("dynamic_scene_outcome_required");
   }
   const baseChanges = changes ?? {};
-  const settledChanges = heldAge
+  const settledChanges = heldAge || rewards
     ? baseChanges
     : applyAnnualFamilyPhysiqueSupport(
       run,
@@ -3615,7 +3635,7 @@ export function advanceWithDynamicNarrativeScene(
   refreshRunFame(run);
   if (!heldAge) {
     const rng = seedrandom(`${run.seed}:dynamic-scene:${sceneId}`);
-    updateAnnualSurvivalRisk(run, world, narrativeWorld, `dynamic:${sceneId}`);
+    if (!eventFlowEnding(run, payload.eventFlow)) updateAnnualSurvivalRisk(run, world, narrativeWorld, `dynamic:${sceneId}`);
     if (!run.survivalCrisis) {
       run.ascension = maybeUnlockAscension(run, rng);
     }
@@ -3625,8 +3645,8 @@ export function advanceWithDynamicNarrativeScene(
     const authored = payload.eventFlow && run.storyPackSnapshot?.eventFlow?.groups.find((group) => group.id === payload.eventFlow!.flowId)?.events.find((node) => node.id === payload.eventFlow!.nodeId);
     run.nextMilestoneChoice = authored?.kind === "decision" ? {
       mode: "direct", age: run.age, background: payload.narrative,
-      options: authored.options.map((option) => ({ id: option.id, label: bindEventFlowText(option.label, run.narrative.eventFlow!.bindings),
-        description: bindEventFlowText(option.action, run.narrative.eventFlow!.bindings), risk: 0, reward: 0 }))
+      options: visibleEventDecisionOptions(run, currentEventFlowStep(run)!).map((option) => ({ id: option.id, label: option.label,
+        description: option.action, ...(option.highlighted ? { highlighted: true } : {}), risk: 0, reward: 0 }))
     } : generateMilestoneChoice(run.age, payload.narrative, tuning);
     run.pendingDirectedDecisionPolicy = dynamicDecisionPolicies();
     run.pendingDynamicScene = {
@@ -3800,7 +3820,10 @@ export function applyDirectNarrativeDecision(
   if (run.nextMilestoneChoice?.mode !== "direct" || execution?.mode !== "direct" || execution.optionId !== optionId || execution.roll) throw new Error("direct_decision_state_invalid");
   if (execution.applied) return { updated: run, fromAge: execution.applied.event.age, toAge: run.age, chunk: [execution.applied.event], decisionEvent: execution.applied.event, factIds: execution.applied.factIds, sourceEventId: execution.applied.sourceEventId };
   if (!options.narrativeOutcome || !options.narrative?.trim() || !run.pendingDynamicScene) throw new Error("decision_outcome_required");
-  const changes = approveNarrativeAttributeOutcome(run, world, options.narrativeOutcome, "decision", getPendingDirectedDecisionPolicy(run, optionId));
+  const source = run.pendingDynamicScene.eventFlow;
+  const rewards = eventFlowAttributeRewards(run, source ? { ...source, outcome: "decision:" + optionId } : undefined);
+  const changes = rewards ? effectiveAttributeRewards(run.stats, rewards)
+    : approveNarrativeAttributeOutcome(run, world, options.narrativeOutcome, "decision", getPendingDirectedDecisionPolicy(run, optionId));
   if (!changes) throw new Error("decision_outcome_required");
   run.stats = applyChanges(run.stats, changes);
   resetRecoveredSurvivalStreak(run);
@@ -3840,7 +3863,9 @@ export function applyMilestoneDecisionAndAdvance(
   const isDirectedDecision = Boolean(directedEffect) || run.history[run.history.length - 1]?.tags.includes("director") === true;
   const checkedRoll = run.nextMilestoneChoice.check ? rollChoice(run, decision) : undefined;
   const succeeded = checkedRoll?.success ?? rng() < choiceProbability(1, 1, tuning.decision.profiles[decision].risk);
-  const modelChanges = options?.narrativeOutcome
+  const flowSource = pendingDynamicScene?.eventFlow;
+  const rewards = checkedRoll ? eventFlowAttributeRewards(run, flowSource ? { ...flowSource, outcome: decision + ":" + (checkedRoll.success ? "success" : "failure") } : undefined) : undefined;
+  const modelChanges = rewards ? effectiveAttributeRewards(run.stats, rewards) : options?.narrativeOutcome
     ? approveNarrativeAttributeOutcome(run, world, options.narrativeOutcome, "decision", getPendingDirectedDecisionPolicy(run, decision))
     : undefined;
   if (isDirectedDecision && !modelChanges) {
@@ -3982,6 +4007,28 @@ function requireNarrativeNextClock(value: unknown): "hold" | "advance" {
   throw new Error("narrative_next_clock_required");
 }
 
+/** All established endings enter the same eligibility and rendering path. */
+export function confirmNarrativeEnding(
+  run: InternalRunState, narrativeWorld: NarrativeWorldDefinition, ending: NarrativeConfirmedEnding
+): void {
+  if (ending.actId !== run.narrative.actRuntime?.actId || !ending.sourceEventId || !ending.evidence.trim() ||
+      !["good", "normal", "bad"].includes(ending.polarity) ||
+      !["alive", "dead"].includes(ending.lifeStatus) ||
+      (ending.lifeStatus === "dead" ? !ending.deathCause?.trim() : ending.deathCause !== undefined)) throw new Error("confirmed_ending_invalid");
+  const previous = run.narrative.confirmedEnding;
+  if (previous && (["actId", "sourceEventId", "polarity", "lifeStatus", "deathCause", "evidence"] as const)
+      .some(key => previous[key] !== ending[key])) throw new Error("confirmed_ending_conflict");
+  if (run.nextMilestoneChoice || run.choiceExecution || run.survivalCrisis) throw new Error("confirmed_ending_event_pending");
+  run.narrative.confirmedEnding = structuredClone(ending);
+  if (run.pendingActFinalization?.sourceEventId === ending.sourceEventId) {
+    run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: run.pendingActFinalization.nextClock, sameAgeTurnCount: 0 };
+  }
+  if (ending.lifeStatus === "dead") { run.outcome = "dead"; run.deathCause = ending.deathCause; }
+  run.narrative.activeScene = undefined;
+  run.story.closureEligible = true;
+  if (!run.ended && !beginDirectedClosureGuidance(run, narrativeWorld)) throw new Error("confirmed_run_ending_unavailable");
+}
+
 /** The only observed-act commit entry, shared by ordinary scenes and choices. */
 export function finalizeNarrativeActEvent(
   run: InternalRunState, narrativeWorld: NarrativeWorldDefinition,
@@ -3998,6 +4045,7 @@ export function finalizeNarrativeActEvent(
   if (!act || !memory) throw new Error("act_finalization_source_missing");
   if (observation.decision === "act_closed" && narrativeWorld.mainlineActs?.at(-1)?.id === pending.actId) throw new Error("final_act_requires_run_ending");
   if (observation.decision === "run_ended" && (!observation.endingPolarity || !observation.evidence)) throw new Error("run_ending_evidence_required");
+  if (observation.decision === "run_ended" && !run.storyPackSnapshot?.acts.find(entry => entry.id === pending.actId)?.endingDirections?.[observation.endingPolarity!]?.length) throw new Error("act_ending_not_available");
   if (run.narrative.version >= 19 && observation.decision === "run_ended" &&
       (!observation.lifeStatus || (observation.lifeStatus === "dead" && !observation.deathCause?.trim()))) throw new Error("run_ending_life_status_required");
   run.narrative.lastActObservation = observation;
@@ -4011,10 +4059,9 @@ export function finalizeNarrativeActEvent(
     closed = true;
   }
   if (observation.decision === "run_ended") {
-    if (observation.lifeStatus === "dead") { run.outcome = "dead"; run.deathCause = observation.deathCause; }
-    run.narrative.activeScene = undefined;
-    run.story.closureEligible = true;
-    if (!beginDirectedClosureGuidance(run, narrativeWorld)) throw new Error("observed_run_ending_unavailable");
+    confirmNarrativeEnding(run, narrativeWorld, { actId: pending.actId, sourceEventId: pending.sourceEventId,
+      polarity: observation.endingPolarity!, evidence: observation.evidence!, lifeStatus: observation.lifeStatus!,
+      ...(observation.lifeStatus === "dead" ? { deathCause: observation.deathCause } : {}) });
     closed = true;
   }
   run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: pending.nextClock, sameAgeTurnCount: 0 };

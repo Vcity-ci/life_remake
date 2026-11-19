@@ -1,22 +1,28 @@
 # 配置指南（v1.0.0）
 
+## IF 文件合同更新：2026-11-16
+
+IF 用 `centralConflict` 表达全局背景与主要矛盾，各幕用 `objective / payoffMeaning` 表达发展方向和阶段结果。旧成长、路线承诺、冒险素材等重复字段已退出类型、内置文件和请求。具体经历与结果写入事件组，幕初只组织当前幕主持资料与名称。完整字段以[IF合同](../skills/if-story-authoring/references/if-authoring.md)为准；下方日期章节保留历史说明。
+
 ## 当前入口：2026-11-07
 
-边镇将帅运行版本 20、其他 IF 运行版本 18。当前职责和供应顺序见[架构](ARCHITECTURE.md)与[最新历史／接组规范](PERIOD_MEMORY_AND_EVENT_ROUTING.md)。组末观察只判断收束，后续组由独立规划选择；压缩只处理未覆盖时期正文，不配置旧人生摘要的反复改写。
+边镇将帅运行版本 20、其他 IF 运行版本 18。当前职责和供应顺序见[架构](ARCHITECTURE.md)与最新历史／接组规范（本地记录）。组末观察只判断收束，后续组由独立规划选择；压缩只处理未覆盖时期正文，不配置旧人生摘要的反复改写。
 
-边镇素材 2.4.0 支持在事件单元上配置 `lifeBefore: { minYears, maxYears, context }`，只控制本单元开始前的普通生活。引擎选定并保存年数，规划不新增调度输出。配置示例、适用衔接与实际效果见[普通生活](ORDINARY_LIFE_INTERVALS.md)，旧局不自动套用新素材。
+事件单元可配置 `lifeBefore: { minYears, maxYears, purpose? }`，控制单元之前的外部生活年数及日常／后日谈用途；`purpose` 为 `daily` 或 `aftermath`，缺省日常。引擎选定并保存年数，不从已删除的 `context` 或组 `preparation` 另取生活任务。字段职责见字段审计（本地记录），历史实测见普通生活（本地记录）；旧局不自动套用新素材。
 
 本地 `.env`、运行配置、自定义内容、存档及验证抓包不入库；空密钥模板与公开前端 API 默认值保留。配置文件的 Git 边界见[文件清单](REPOSITORY_HYGIENE.md)，文档按[索引](README.md)区分现行与历史。下面各日期章节保留对应时期说明，不把旧文体、五拍或用途扩写重新当作当前配置入口。
 
+IF 文件使用版本 2。结局标准在允许结束人生的 `acts[].endingDirections` 中配置，最后一幕必填；只填写该幕实际存在的 `good / normal / bad` 非空数组。普通幕不接收结局职责或字段，结局幕只接收自己的标准。确定的事件终局可使用结果 `ending`，不得同时填写后续引用；详细字段见[IF 合同](../skills/if-story-authoring/references/if-authoring.md)与[事件合同](../skills/if-story-authoring/references/event-authoring.md)。旧 IF 快照只读，不自动迁移；事件协议与运行版本保持原样。
+
 ## 静态内容整理：2026-11-05
 
-当前静态内容边界见 [世界卡规范](NARRATIVE_WORLD_CARD_DESIGN.md)，边镇线采用运行版本 20，其余路线保留既有入口。worldCore.laws 可省略；仅有明确特殊世界规则时填写，不要求每个世界生成“资源决定权力”等常识。古代材料本轮撤掉四条抽象规律及一张通用权力卡，清理手续清单和作者指令，未新增设定或事件组。逐卡记录见 [审计清单](ANCIENT_STATIC_CONTENT_REVIEW.md)。
+当前静态内容边界见 [世界卡规范](NARRATIVE_WORLD_CARD_DESIGN.md)，边镇线采用运行版本 20，其余路线保留既有入口。worldCore.laws 可省略；仅有明确特殊世界规则时填写，不要求每个世界生成“资源决定权力”等常识。古代材料本轮撤掉四条抽象规律及一张通用权力卡，清理手续清单和作者指令，未新增设定或事件组。逐卡记录见 审计清单（本地记录）。
 
 下方运行版本 18 及日期章节保留其对应时期的配置说明，不作为恢复旧文体、表达样例或五拍逻辑的制作入口。
 
 ## 当前规则：运行版本 18（2026-11-04）
 
-详见 [当前叙事规范](NARRATIVE_V18.md)。世界配置不再支持文体、文风与结局指导字段。主持资料采用五项结构化模型输出，目的和收束依据取自 IF。时间交接必填，换幕不覆盖。配置编辑不提供已退出的职责项。IF 的 `endingDirections.closureBoundary` 区分局部受挫与成立的提前结局，不改变各幕目标及既有等级标准。
+详见 当前叙事规范（本地记录）。世界配置不再支持文体、文风与结局指导字段。主持资料采用五项结构化模型输出，目的和收束依据取自 IF。时间交接必填，换幕不覆盖。配置编辑不提供已退出的职责项。IF 的 `endingDirections.closureBoundary` 区分局部受挫与成立的提前结局，不改变各幕目标及既有等级标准。
 
 提示词包仅保留非叙事旧年度入口使用的 `yearNormalRule / yearMinorRule / milestoneRule` 与公共 `userInputGuardRule / restrictedContentRule`；当前 AI 叙事职责固定在任务合同中。旧键在规范化时丢弃，不另行映射。
 
@@ -31,7 +37,7 @@
 | 可玩状态 | 至少存在一个校验通过的子世界包才可开始新局；当前古代、现代、奇幻均已迁移并各有六条路线。 |
 | 存档 | 开局快照完整子世界包；编辑磁盘路线只影响新局，不迁移进行中的存档。 |
 
-模板分别见[基础世界包说明](../examples/world-pack/WORLD_PACK_GUIDE.txt)与[IF 子世界包说明](../examples/world-pack/STORY_PACK_GUIDE.txt)。下方 2026-09-10 表格保留为历史记录，其中版本号、逐路线配置和进程缓存描述不再代表当前 v10 入口。
+创作与模板入口见[创作 skill](../skills/if-story-authoring/SKILL.md)，文件格式分别见[世界合同](../skills/if-story-authoring/references/world-authoring.md)、[IF合同](../skills/if-story-authoring/references/if-authoring.md)与[事件合同](../skills/if-story-authoring/references/event-authoring.md)。下方 2026-09-10 表格保留为历史记录，其中版本号、逐路线配置和进程缓存描述不再代表当前 v10 入口。
 
 ## 当前配置入口对齐：2026-09-10 00:26 +08:00
 
@@ -49,7 +55,7 @@
 | 部署模式 | 本地会话提供密钥和模型参数；云端使用服务端配置，两个入口不合并。 |
 | 存档 | `storage/anonymous-game-store.json` 与 `ANONYMOUS_*` 环境配置；尚未使用数据库。 |
 
-世界包模板见 [JSON 编写与使用说明](../examples/world-pack/WORLD_PACK_GUIDE.txt)。修改叙事包后需要重启后端以刷新进程缓存；添加基础世界时还需同步既有内容仓储。生存配置的当前数值见 [技术文档](./TECHNICAL.md)。
+世界文件格式与手工登记位置见[世界合同](../skills/if-story-authoring/references/world-authoring.md)。修改叙事包后需要重启后端以刷新进程缓存；添加基础世界时还需同步既有内容仓储。生存配置的当前数值见技术文档（本地记录）。
 
 ## 1. 配置入口与生效范围
 - 运行配置：`storage/runtime-config.json`
@@ -208,4 +214,4 @@
 | 世界资料卡 | `data/narratives/world-cards/<worldId>/**/*.json`，每份文件为 `{ worldId, cards }` |
 | IF 子世界包 | `data/narratives/story-packs/**/*.json`，通过 `worldCardRefs` 引用所属世界卡 |
 
-世界卡目录会递归发现并合并；卡片 ID 在同一世界内必须唯一。子世界包不能内嵌卡片正文，包级和幕级引用都必须指向已加载卡片。引用只影响召回优先级，不限制其他世界资料参与故事。示例见 `examples/world-pack/world-cards.example.json`。
+世界卡目录会递归发现并合并；卡片 ID 在同一世界内必须唯一。子世界包不能内嵌卡片正文，包级和幕级引用都必须指向已加载卡片。引用只影响召回优先级，不限制其他世界资料参与故事。唯一模板见 `skills/if-story-authoring/assets/templates/world-cards.example.json`，完整合同见创作 skill。

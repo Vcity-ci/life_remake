@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "modern.scholar-road",
   "revision": "1.3.0",
   "worldId": "modern",
   "name": "学途成章",
   "tagline": "从求知与选择出发，让所学真正进入现实生活。",
   "summary": "围绕学习、升学、专业与知识实践展开的人生路线；成绩只是入口，人物最终要决定自己为何而学、又把能力用于何处。",
-  "routePromise": "人物将从具体的学习环境中形成兴趣与能力，经历升学、专业和现实资源的取舍，最终让所学成为事业、创造或生活方式的一部分。",
-  "protagonistTrajectory": "从被教育环境塑造的学生，成长为能够选择知识方向、解决现实问题并留下专业成果的人。",
-  "coreOpposition": "个人兴趣与评价体系、家庭资源、升学就业压力和现实需求之间的冲突。",
-  "stakesProgression": "从一次学习机会与自我认同，扩大到专业选择和重要关系，最终决定事业贡献与生活方式。",
-  "endingQuestion": "人物学到的一切，最终是通往身份的门票，还是理解世界并创造价值的方法？",
   "centralConflict": "教育竞争、家庭资源与制度门槛不断决定谁能继续学习，人物必须让真正的兴趣和能力穿过考试、选择与现实压力，而非只被评价体系塑形。",
   "entryLens": "依据人设适配普通校园、职业教育、自学、竞赛、家庭传承或成年后重返学习等入口，不预设学历层级。",
-  "originSeeds": [
-    "家庭对教育投入与期待塑造了最初机会",
-    "一次课堂、阅读、实践或师友相遇唤起长期兴趣"
-  ],
-  "stakeAxes": [
-    "学习能力",
-    "教育资源",
-    "师友关系",
-    "专业选择",
-    "家庭期待",
-    "知识的现实用途"
-  ],
   "focusForceIds": [
     "modern.education",
     "modern.family",
@@ -45,16 +28,6 @@
         "modern.domain.education.exam_project",
         "modern.domain.education.path_choice"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "导师资源有限，竞赛团队有人挪用他人成果",
-          "crisis": "研究或课程项目遇到可复现性失败，提交在即",
-          "entry": "从家庭教育与学校机会进入具体学习项目",
-          "allies": "同学掌实验、老师给方法，协作须有真实贡献",
-          "escalation": "升学名额与诚实报告冲突，成果被质疑",
-          "stakes": "掌握方法、完成作品与建立可信师友比排名更持久；失败失去机会并需补课"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 9,
         "physique": 8
@@ -71,16 +44,6 @@
         "modern.domain.education.path_choice",
         "modern.domain.career.entry_work",
         "modern.domain.city.departure_foothold"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "雇主追求短期指标，项目负责人隐瞒安全问题",
-          "crisis": "专业方案将影响实际使用者，试行发现缺陷",
-          "entry": "用已有训练进入真实岗位，职责受经验限制",
-          "allies": "同事、用户和前辈分别掌执行、反馈与专业支持",
-          "escalation": "截止期与公开披露冲突，团队可能失去资助",
-          "stakes": "可交付成果带来专业资格与合作；失败留下修复责任、职业损失和受害者"
-        }
       ],
       "entryRequirements": {
         "intelligence": 16,
@@ -99,36 +62,26 @@
         "modern.domain.career.project_team",
         "modern.domain.public.concern_evidence"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "机构利益压制研究结论，商业方争夺成果控制权",
-          "crisis": "长期项目面临应用或封存的最后决定",
-          "entry": "以真实作品与专业网络承担公共影响",
-          "allies": "学生、实践者和同行提供推广或纠错能力",
-          "escalation": "资助终止与现实需求并至，必须决定成果归属",
-          "stakes": "应用成效、学术传承或失败改道须以实际受益和代价回答"
-        }
-      ],
       "entryRequirements": {
         "intelligence": 24,
         "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次落榜、研究受挫或资源不足不等于求学道路终结；继续学习的条件已失去或能力与独立性已被长期消磨成实际结果时可提前坏结局。取得专业立足点而理想有限属于普通结局。",
+        "good": [
+          "将所学转化为长期成果并保有独立判断",
+          "建立能够继续成长、传授或服务他人的专业道路"
+        ],
+        "normal": [
+          "获得稳定专业位置，但理想、关系与现实之间仍留有妥协"
+        ],
+        "bad": [
+          "在资源耗尽或错误选择中失去继续学习的条件",
+          "能力被名利、制度或自我怀疑长期消磨"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次落榜、研究受挫或资源不足不等于求学道路终结；继续学习的条件已失去或能力与独立性已被长期消磨成实际结果时可提前坏结局。取得专业立足点而理想有限属于普通结局。",
-    "good": [
-      "将所学转化为长期成果并保有独立判断",
-      "建立能够继续成长、传授或服务他人的专业道路"
-    ],
-    "normal": [
-      "获得稳定专业位置，但理想、关系与现实之间仍留有妥协"
-    ],
-    "bad": [
-      "在资源耗尽或错误选择中失去继续学习的条件",
-      "能力被名利、制度或自我怀疑长期消磨"
-    ]
-  },
   "worldCardRefs": [
     "modern.snapshot.education_channels",
     "modern.snapshot.ai_and_work",

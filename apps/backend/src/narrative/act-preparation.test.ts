@@ -44,16 +44,22 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test("所有 IF 加载具体冒险与独立关键项；不同题材不依赖军事任务", async () => {
+test("所有 IF 使用统一主链合同与独立准入项，不再要求旧冒险或重复作者字段", async () => {
   for (const worldId of ["ancient", "fantasy", "modern"]) {
     const base = (await loadNarrativeWorldDefinition(worldId))!;
     const packs = await loadNarrativeStoryPacksForWorld(base);
     assert.equal(packs.length, 6);
-    for (const pack of packs) for (const act of pack.acts) {
-      assert.ok(act.adventureSeeds.length);
-      assert.equal(Object.keys(act.entryRequirements).length, 2);
-      const resolved = resolveNarrativeExperience(base, pack);
-      assert.deepEqual(resolved.mainlineActs!.find((item) => item.id === act.id)!.entryRequirements, act.entryRequirements);
+    for (const pack of packs) {
+      for (const key of ["routePromise", "protagonistTrajectory", "coreOpposition", "stakesProgression", "endingQuestion", "originSeeds", "stakeAxes"]) {
+        assert.equal(Object.hasOwn(pack, key), false, pack.id + ":" + key);
+      }
+      for (const act of pack.acts) {
+        assert.ok(pack.centralConflict);
+        assert.equal(Object.hasOwn(act, "adventureSeeds"), false);
+        assert.equal(Object.keys(act.entryRequirements).length, 2);
+        const resolved = resolveNarrativeExperience(base, pack);
+        assert.deepEqual(resolved.mainlineActs!.find((item) => item.id === act.id)!.entryRequirements, act.entryRequirements);
+      }
     }
   }
 });
@@ -155,8 +161,8 @@ test("死亡后规划结果失效；后台异常登记失败后允许显式重�
 test("未就绪的普通生活不调用规划；准备输入有不足项与流派，模型与前端角色来源一致", async () => {
   const { run, definition } = await fixture();
   const envelope: NarrativeTurnEnvelope = { callId: "transition", source: "background", worldId: run.worldId, currentAge: 0,
-    backgroundAgeRange: { fromAge: 1, toAge: 3 }, act: definition.mainlineActs![0], beat: "setup", capabilities: ["background"],
-    storyPatterns: [], socialForces: [], focusReferences: [], statTiers: { intelligence: "low", charisma: "low", family: "low", fortune: "low", physique: "low" }, clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
+    backgroundAgeRange: { fromAge: 1, toAge: 3 }, act: definition.mainlineActs![0], capabilities: ["background"],
+    clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
   const plan = await generateNarrativeTurnPlan(run, world, envelope, { apiKey: "", promptPack: {}, providerConfig: { provider: "openai-compatible", baseUrl: "https://example.invalid", model: "unused", apiPath: "/chat/completions", temperature: .7, maxTokens: 2000, timeoutMs: 100 } });
   assert.equal(plan.turnKind, "background");
   assert.equal(plan.actOutline, undefined);
@@ -174,9 +180,10 @@ test("未就绪的普通生活不调用规划；准备输入有不足项与流�
   assert.equal(toClientRun(run).protagonistIntroduction, shown);
   const prompt = dynamicNarrativeRenderPrompt({ act: envelope.act, presentation: "summary", sceneAge: 3,
     allowedTurnKinds: ["background"], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run),
-    backgroundAgeRange: { fromAge: 1, toAge: 3 }, storyPatterns: [], socialForces: [], knownCharacters: [], statTiers: envelope.statTiers,
-    growthFocus: { label: "协作互助", description: "通过合作学习" }, preparation: { mode: "prepare", deficits: [{ stat: "physique", label: "体魄", value: 5, target: 9 }] } }, 0);
-  assert.ok(prompt.includes("体魄（现有5，所需9）"));
+    backgroundAgeRange: { fromAge: 1, toAge: 3 }, socialForces: [], knownCharacters: [], lifeGrowthStat: "physique",
+    preparation: { mode: "prepare", deficits: [{ stat: "physique", label: "体魄", value: 5, target: 9 }] } }, 0);
+  assert.ok(prompt.includes("本段成长方向：自我锻炼，精进体魄。"));
+  assert.ok(!prompt.includes("准备不足项"));
   assert.ok(protagonistParts(run).currentState.includes(run.narrative.actRuntime!.growthFocusOptions![1].description));
   assert.ok(prompt.includes("1—3岁"));
 });

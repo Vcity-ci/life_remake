@@ -474,12 +474,9 @@ export function validateNarrativeWorldFactContract(
   ]);
   if (definition.version >= 9) {
     const core = definition.worldCore;
-    const palette = definition.narrativePalette;
     if (!core?.identity?.trim() || !core.powerStructure?.trim() || !core.everydayLife?.trim() ||
         (core.laws !== undefined && (!Array.isArray(core.laws) || core.laws.some((law) => typeof law !== "string" || !law.trim()))) ||
         !(definition.socialForces?.length) ||
-        !palette?.sceneModes?.length || !palette.conflictSources?.length ||
-        !palette.actionVocabulary?.length || !palette.scalePossibilities?.length ||
         (definition.version === 9 && !(definition.storyPatterns?.length))) {
       throw new Error(`${definition.worldId}_narrative_world_core_invalid`);
     }

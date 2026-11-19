@@ -1,30 +1,13 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "fantasy.heaven-breaker",
   "revision": "1.3.0",
   "worldId": "fantasy",
   "name": "逆命改天",
   "tagline": "从夺舍、诅咒或天命中夺回自身，最终直面世界规则。",
   "summary": "承接高概念人设的奇幻路线；人物可以出生便卷入夺舍、古老存在或天地异变，但仍需通过具体行动掌握自身与力量。",
-  "routePromise": "人物将从一项侵入自身命运的异常力量开始，逐步分辨其来源、目的与代价，联合或超越世间势力，最终决定自己与天道规则的关系。",
-  "protagonistTrajectory": "从被异常意志与命运摆布的承受者，成长为能掌控自身力量并挑战天地规则的破局者。",
-  "coreOpposition": "侵入人物命运的高位力量、争夺其价值的世间势力与不可违逆的天地规则。",
-  "stakesProgression": "从身体与自我边界，扩大到伙伴和势力存亡，最终涉及众生命运与世界规则。",
-  "endingQuestion": "当人物有能力打破安排自己命运的规则时，会建立自由、成为新的支配者，还是被力量同化？",
   "centralConflict": "维持世界运转的天道秩序正在主动收割、改写或排斥不受控制的命数，人物身上的异常使其成为追捕与利用的目标，也成为挑战既定规则的缺口。",
   "entryLens": "依据人设适配人皇夺舍、转世记忆、天生诅咒、古神寄生、预言之子、失败容器、异宝认主或其他高概念开局，不把人物压回固定修行起点。",
-  "originSeeds": [
-    "人物的出生、意识或身体从一开始就存在另一个意志留下的痕迹",
-    "天地异变或权力争夺使家庭与故乡无法把异常当作普通秘密"
-  ],
-  "stakeAxes": [
-    "自我边界",
-    "异常力量",
-    "因果与天命",
-    "盟友信任",
-    "古老存在",
-    "改写规则的代价"
-  ],
   "focusForceIds": [
     "fantasy.celestial",
     "fantasy.uncanny",
@@ -45,16 +28,6 @@
         "fantasy.domain.destiny.hunters_patronage",
         "fantasy.domain.cultivation.foundation"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "掌印者抽取凡人寿数，差役追捕违命者",
-          "crisis": "亲友被选作祭品，身份印记封住出城路",
-          "entry": "主角因真实受役身份卷入，先找到能验证的规则漏洞",
-          "allies": "逃役者熟悉巡逻，匠人能处理印记器具",
-          "escalation": "追捕收紧，脱身可能把风险转给旁人",
-          "stakes": "逃出生天或救人获得自由与盟友；失败受囚、失去寿数或牵连家人"
-        }
-      ],
       "entryRequirements": {
         "physique": 9,
         "intelligence": 8
@@ -71,16 +44,6 @@
         "fantasy.domain.destiny.hunters_patronage",
         "fantasy.domain.destiny.rule_breach",
         "fantasy.domain.uncanny.knowledge_cost"
-      ],
-      "adventureSeeds": [
-        {
-          "opposition": "执法神使清剿反抗者，盟军首领隐瞒牺牲方案",
-          "crisis": "避难地将被天罚定位",
-          "entry": "凭已验证漏洞和同伴参与一次具体破禁行动",
-          "allies": "阵师、守城者与被奴役族群各掌破禁条件",
-          "escalation": "反抗引来更强惩罚，旧盟也要求献祭",
-          "stakes": "破坏一处控制枢纽带来真正行动自由；失败失去据点、伙伴或关键筹码"
-        }
       ],
       "entryRequirements": {
         "physique": 16,
@@ -99,36 +62,26 @@
         "fantasy.domain.destiny.world_change",
         "fantasy.domain.cultivation.own_path"
       ],
-      "adventureSeeds": [
-        {
-          "opposition": "天律维持者以众生灾劫要挟，夺权者欲接替旧主",
-          "crisis": "最后枢纽失衡，旧秩序崩坏也会伤及无辜",
-          "entry": "以此前实际破禁成果和联盟面对规则核心",
-          "allies": "受救者与旧敌提供支撑新规则的资源和约束",
-          "escalation": "破除与接管都须承担维持世界的代价",
-          "stakes": "规则真正改变、有限妥协或失败须交代自由与生计，不以口头宣告逆天作结"
-        }
-      ],
       "entryRequirements": {
         "physique": 24,
         "intelligence": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次突破失败、诅咒发作或受制不等于失去自我；自我被彻底取代或自身已经成为严酷新天命时可提前坏结局。摆脱主要控制但留有因果属于普通结局。",
+        "good": [
+          "保有完整自我并改变强加于众生的命运规则",
+          "让力量不再依靠吞噬他人的选择延续"
+        ],
+        "normal": [
+          "摆脱主要控制并获得超越凡俗的力量，但部分因果和世界旧序仍然存在"
+        ],
+        "bad": [
+          "被夺舍、诅咒或古老意志彻底取代",
+          "击败旧规则后自己成为更严酷的新天命"
+        ]
       }
     }
   ],
-  "endingDirections": {
-    "closureBoundary": "一次突破失败、诅咒发作或受制不等于失去自我；自我被彻底取代或自身已经成为严酷新天命时可提前坏结局。摆脱主要控制但留有因果属于普通结局。",
-    "good": [
-      "保有完整自我并改变强加于众生的命运规则",
-      "让力量不再依靠吞噬他人的选择延续"
-    ],
-    "normal": [
-      "摆脱主要控制并获得超越凡俗的力量，但部分因果和世界旧序仍然存在"
-    ],
-    "bad": [
-      "被夺舍、诅咒或古老意志彻底取代",
-      "击败旧规则后自己成为更严酷的新天命"
-    ]
-  },
   "worldCardRefs": [
     "fantasy.snapshot.cultivation_cost",
     "fantasy.snapshot.two_layers",

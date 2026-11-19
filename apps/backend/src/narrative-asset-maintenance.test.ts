@@ -13,7 +13,7 @@ import { parseRelationshipUpdates } from "./narrative-continuity.js";
 import { stageNarrativeAssetRound } from "./narrative/asset-buffer.js";
 import { synchronizeNarrativeAssetBatch } from "./narrative/runtime.js";
 import { composeNarrativeContext } from "./narrative/context/orchestrator.js";
-import { dynamicNarrativeRenderPrompt, parseNarrativeTurnPlan, prepareNarrativeOutcomeRequest, type DynamicNarrativeSceneInput, type NarrativeContext } from "./ai.js";
+import { dynamicNarrativeRenderPrompt, prepareNarrativeOutcomeRequest, type DynamicNarrativeSceneInput, type NarrativeContext } from "./ai.js";
 import type { NarrativeTurnEnvelope } from "./narrative/turn.js";
 
 const world: WorldConfig = { id: "ancient", name: "边地", intro: "边地人生",  milestoneAges: [], endAgeRange: { min: 90, max: 90 }, yearlyEventHints: [] };
@@ -131,19 +131,14 @@ test("维护的省略、替换、清除，以及归并后新增嵌套引用使�
   assert.doesNotMatch(formatNarrativeIdentityDirectory(run.narrative), /负伤|永安军堡/);
 });
 
-test("现有用途交接按名称进入正文，正文工具仍只登记身份", () => {
+test("停用召回后没有用途或档案交接，正文工具仍只登记身份", () => {
   const run = makeRun();
   const envelope: NarrativeTurnEnvelope = { callId: "purpose", source: "scene", worldId: "ancient", currentAge: 20,
-    backgroundAgeRange: { fromAge: 21, toAge: 21 }, act: { id: "act.one", label: "边军", prompt: "守卫边地" }, beat: "pressure",
-    capabilities: ["scene", "choice"], storyPatterns: [], socialForces: [],
-    focusReferences: [{ id: "ability:language", kind: "ability", label: "北语听音" }, { id: "location:fort", kind: "location", label: "永安堡" }],
-    statTiers: resolveNarrativeStatTiers(run.stats), clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
-  const plan = parseNarrativeTurnPlan({ recallRefs: ["ability:language", "location:fort"] }, "recall_scene_assets", envelope);
+    backgroundAgeRange: { fromAge: 21, toAge: 21 }, act: { id: "act.one", label: "边军", prompt: "守卫边地" }, capabilities: ["scene", "choice"], clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
+  const plan = { callId: envelope.callId, turnKind: "scene" as const, presentation: "scene" as const };
   const input: DynamicNarrativeSceneInput = { presentation: "scene", sceneAge: 21, backgroundAgeRange: { fromAge: 21, toAge: 21 },
-    act: { id: "act.one", label: "边军", prompt: "守卫边地" }, allowedTurnKinds: ["scene"], storyPatterns: [], socialForces: [], knownCharacters: [],
-    backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), statTiers: resolveNarrativeStatTiers(run.stats),
-    plan: { ...plan,
-      materials: [{ id: "ability:language", kind: "ability", label: "北语听音" }, { id: "location:fort", kind: "location", label: "永安堡" }] }
+    act: { id: "act.one" }, allowedTurnKinds: ["scene"], socialForces: [], knownCharacters: [],
+    backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), plan
   };
   const prompt = dynamicNarrativeRenderPrompt(input, 20);
   assert.doesNotMatch(prompt, /相关材料及其作用|未登记对象与用途|用北语与当地驻军交涉/);
@@ -204,15 +199,10 @@ test("宝物沿用本领的身份暂存、同步、恢复与召回路径，无�
   const definition = resolveNarrativeExperience(base, (await loadNarrativeStoryPack(base, "ancient.mystic-order"))!);
   restored.narrative = ensureNarrativeActRuntime(restored.narrative, definition, restored.age);
   const act = definition.mainlineActs![0];
-  const plan = parseNarrativeTurnPlan({ recallRefs: [id] }, "recall_scene_assets", {
-    callId: "mirror:recall", source: "scene", worldId: world.id, currentAge: 20, backgroundAgeRange: { fromAge: 21, toAge: 21 }, act, beat: "setup",
-    capabilities: ["scene", "choice"], storyPatterns: [], socialForces: [], statTiers: resolveNarrativeStatTiers(restored.stats),
-    focusReferences: narrativeAbilityDirectory(restored.narrative.assets).map((entry) => ({ ...entry, kind: "ability" as const })),
-    clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 }
-  });
+  const plan = { callId: "mirror:render", turnKind: "scene" as const, presentation: "scene" as const };
   const taskPrompt = dynamicNarrativeRenderPrompt({ presentation: "scene", sceneAge: 21, backgroundAgeRange: { fromAge: 21, toAge: 21 }, act,
-    allowedTurnKinds: ["scene"], storyPatterns: [], socialForces: [], knownCharacters: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(restored),
-    statTiers: resolveNarrativeStatTiers(restored.stats), plan }, 20);
+    allowedTurnKinds: ["scene"], socialForces: [], knownCharacters: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(restored),
+    plan }, 20);
   const prompt = composeNarrativeContext({ task: "rendering", plan: buildNarrativePromptPlan(restored, definition, null, "rendering", { focusIds: [id] }), taskPrompt });
   assert.ok(!prompt.renderedContext.includes(mirror.usage!), "前端宝物档案不回流正文；实际历史保持独立供应");
   const reused = parseNarrativeAssetDeclarations({ locations: [], abilities: [{ ref: id }] }, restored.narrative.assets!);

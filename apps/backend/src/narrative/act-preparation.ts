@@ -1,8 +1,28 @@
 import { randomUUID } from "node:crypto";
-import type { NarrativeActOutline } from "@reroll/shared";
+import type { NarrativeActOutline, NarrativeActPreparationResult } from "@reroll/shared";
 import type { InternalRunState } from "../engine.js";
+import { eventFlowRoles, validateEventFlowBindings } from "./event-flow.js";
+import { initializePresetCharacter } from "./character-state.js";
 
 export const ACT_TRANSITION_LIMIT = 2;
+
+/** The same scope controls what the model receives, may return and can commit. */
+export function eventActPreparationScope(run: InternalRunState, actId: string) {
+  const definition = run.storyPackSnapshot!.eventFlow!;
+  const roles = eventFlowRoles(definition, actId);
+  const existingBindings = Object.fromEntries(roles.flatMap(role => {
+    const name = run.narrative.eventFlow?.bindings[role.id] ?? role.name;
+    return name ? [[role.id, name]] : [];
+  }));
+  const initialCharacterIds = roles.filter(role => role.kind === "character" &&
+    !run.narrative.eventFlow?.characterProfiles?.[role.id]?.initialState).map(role => role.id);
+  return {
+    roles: roles.map(({ id, kind, identity }) => ({ id, kind, identity })), existingBindings,
+    namingRoleIds: roles.filter(role => !existingBindings[role.id]).map(role => role.id), initialCharacterIds,
+    locationReferences: initialCharacterIds.length ? definition.roles.filter(role => role.kind === "location")
+      .map(role => ({ roleId: role.id, name: run.narrative.eventFlow?.bindings[role.id] ?? role.name, identity: role.identity })) : []
+  };
+}
 
 /** Called only by a committed mutation, never by state queries. */
 export function prepareActRequest(run: InternalRunState, retry = false): string | undefined {
@@ -27,26 +47,63 @@ export function recordActTransition(run: InternalRunState, actId: string): void 
 }
 
 /** Merge the card only. Everything committed while the model was running survives. */
-export function applyActPreparationResult(run: InternalRunState, actId: string, requestId: string, outline?: NarrativeActOutline): boolean {
+export function applyActPreparationResult(run: InternalRunState, actId: string, requestId: string, result?: NarrativeActOutline | NarrativeActPreparationResult): boolean {
   const runtime = run.narrative.actRuntime;
   if (run.ended || run.story.mainlineCompleted || runtime?.actId !== actId || runtime.outline || runtime.preparation?.requestId !== requestId || runtime.preparation.status !== "pending") return false;
-  if (outline) {
+  if (result) {
+    const outline = "outline" in result ? result.outline : result;
     if (outline.actId !== actId) return false;
-    runtime.outline = structuredClone(outline);
+    if (run.narrative.version >= 24) {
+      if (!("outline" in result) || outline.format !== "event_background") throw new Error("event_act_preparation_required");
+      validateEventActPreparation(run, result);
+      const draft = structuredClone(run.narrative);
+      const flow = draft.eventFlow ??= { actId, eventIndex: 0, bindings: {}, completed: [], completedFlows: [] };
+      Object.assign(flow.bindings, eventActPreparationScope(run, actId).existingBindings);
+      for (const binding of result.flowBindings) flow.bindings[binding.roleId] = binding.name;
+      flow.characterProfiles ??= {};
+      for (const role of eventFlowRoles(run.storyPackSnapshot!.eventFlow!, actId).filter(role => role.kind === "character")) {
+        flow.characterProfiles[role.id] ??= { enabled: false };
+      }
+      for (const { roleId, ...initial } of result.characterInitialStates) initializePresetCharacter(draft, roleId, initial);
+      draft.actRuntime!.outline = structuredClone(outline);
+      run.narrative = draft;
+    } else runtime.outline = structuredClone(outline);
   } else runtime.preparation.status = "failed";
   return true;
+}
+
+export function validateEventActPreparation(run: InternalRunState, result: NarrativeActPreparationResult): void {
+  const scope = eventActPreparationScope(run, result.outline.actId);
+  const bindings = result.flowBindings;
+  if (bindings.length !== scope.namingRoleIds.length || new Set(bindings.map(binding => binding.roleId)).size !== bindings.length ||
+      bindings.some(binding => !scope.namingRoleIds.includes(binding.roleId) || !binding.name.trim())) {
+    throw new Error("event_flow_bindings_invalid:new_names_only");
+  }
+  validateEventFlowBindings(run, result.outline, [
+    ...Object.entries(scope.existingBindings).map(([roleId, name]) => ({ roleId, name })), ...bindings
+  ]);
+  const ids = result.characterInitialStates.map(profile => profile.roleId);
+  if (new Set(ids).size !== ids.length || ids.length !== scope.initialCharacterIds.length ||
+      ids.some(id => !scope.initialCharacterIds.includes(id))) {
+    throw new Error("event_character_initial_states_invalid");
+  }
+  for (const profile of result.characterInitialStates) {
+    if (profile.locationRoleId && !scope.locationReferences.some(role => role.roleId === profile.locationRoleId)) {
+      throw new Error("event_character_initial_location_invalid");
+    }
+  }
 }
 
 /** Owns process-local requests; persisted pending state is resumed explicitly after restart. */
 export class ActPreparationJobs {
   private readonly jobs = new Map<string, Promise<void>>();
 
-  start<T>(key: string, capture: () => Promise<T | undefined>, generate: (snapshot: T) => Promise<NarrativeActOutline>, commit: (outline?: NarrativeActOutline) => Promise<unknown>, onError: (error: unknown) => void = () => {}): Promise<void> {
+  start<T>(key: string, capture: () => Promise<T | undefined>, generate: (snapshot: T) => Promise<NarrativeActOutline | NarrativeActPreparationResult>, commit: (outline?: NarrativeActOutline | NarrativeActPreparationResult) => Promise<unknown>, onError: (error: unknown) => void = () => {}): Promise<void> {
     const existing = this.jobs.get(key);
     if (existing) return existing;
     const job = Promise.resolve().then(capture).then(async (snapshot) => {
       if (!snapshot) return;
-      let outline: NarrativeActOutline;
+      let outline: NarrativeActOutline | NarrativeActPreparationResult;
       try { outline = await generate(snapshot); }
       catch (error) { onError(error); await commit(); return; }
       await commit(outline);

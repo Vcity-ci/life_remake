@@ -1,7 +1,7 @@
 import type { NarrativeEventFlowDefinition, NarrativeWorldDefinition, WorldConfig } from "@reroll/shared";
 import { observeNarrativeAct, planNextEventFlow, planNextEventUnit, type NarrativeContext } from "../ai.js";
-import { finalizeNarrativeActEvent, type InternalRunState } from "../engine.js";
-import { narrativeCommittedHistory, narrativeObservationHistory } from "./observation.js";
+import { confirmNarrativeEnding, finalizeNarrativeActEvent, type InternalRunState } from "../engine.js";
+import { narrativeCommittedHistory, narrativeRoutingHistory, narrativeEventGroupProse } from "./observation.js";
 import { synchronizeNarrativeAssetBatch } from "./runtime.js";
 import { currentEventFlowStep, eventFlowResult, applyEventFlowResultItems, availableNextEventFlows, availableNextEventUnits, bindEventFlowText } from "./event-flow.js";
 
@@ -18,15 +18,15 @@ export async function ensureCurrentEventFlow(
   if (!runtime?.outline || runtime.admittedAtAge === undefined) return;
   const state = run.narrative.eventFlow ??= { actId: runtime.actId, eventIndex: 0, bindings: {}, completed: [], completedFlows: [] };
   if (state.actId !== runtime.actId) {
-    state.actId = runtime.actId; state.flowId = undefined; state.eventIndex = 0; state.lifeInterval = undefined;
+    state.actId = runtime.actId; state.flowId = undefined; state.eventIndex = 0; state.lifeInterval = undefined; state.preparedChoice = undefined;
   }
   if (state.flowId) return;
-  Object.assign(state.bindings, Object.fromEntries((runtime.outline.flowBindings ?? []).map((binding) => [binding.roleId, binding.name])));
+  if (run.narrative.version < 24) Object.assign(state.bindings, Object.fromEntries((runtime.outline.flowBindings ?? []).map((binding) => [binding.roleId, binding.name])));
   const candidates = availableNextEventFlows(run).map(({ id, label, narrativeRole, entry }) => ({
     id, label, narrativeRole, entry: bindEventFlowText(entry, state.bindings)
   }));
   if (!candidates.length) throw new Error("event_flow_candidates_empty");
-  state.flowId = definition.protocolVersion === 2 && candidates.length === 1 ? candidates[0].id : await planNextEventFlow(run, world, {
+  state.flowId = (definition.protocolVersion ?? 0) >= 2 && candidates.length === 1 ? candidates[0].id : await planNextEventFlow(run, world, {
     callId: `flow-open:${run.runId}:${runtime.actId}`,
     actId: runtime.actId, outline: runtime.outline,
     recentStory: narrativeCommittedHistory(run), candidates
@@ -53,15 +53,10 @@ export async function finishPendingNarrativeActEvent(
   if (!pending.observation) {
     const rescue = run.history.at(-1);
     const narrative = memory.text + (rescue?.tags.includes("survival_recovered") ? "\n" + rescue.summary : "");
-    const episode = run.narrative.episodes.find((entry) => entry.sourceEventId === pending.sourceEventId);
-    const record = episode?.turnId ? run.turnRecords.find((entry) => entry.turnId === episode.turnId) : undefined;
     pending.observation = await observeNarrativeAct(run, world, {
       callId: "finalize:" + pending.sourceEventId, actId: pending.actId, sourceEventId: pending.sourceEventId,
       outline: runtime.outline,
-      recentStory: narrativeObservationHistory(run, {
-        actId: pending.actId, age: memory.age, sourceEventId: pending.sourceEventId, narrative,
-        decisionResult: record?.decisionResult?.roll ? (record.decisionResult.roll.success ? "success" : "failure") : undefined
-      })
+      currentSituation: narrative
     }, context);
     await checkpoint();
   }
@@ -81,7 +76,7 @@ async function finishPendingEventFlow(
   const step = currentEventFlowStep(run);
   if (!step || step.flow.id !== source.flowId || step.eventIndex !== source.eventIndex || step.event.id !== source.nodeId) throw new Error("event_flow_finalization_identity_invalid");
   const result = eventFlowResult(run, source.outcome);
-  const state = run.narrative.eventFlow!;
+  let state = run.narrative.eventFlow!;
   if (!state.completed.some((entry) => entry.sourceEventId === pending.sourceEventId)) {
     // The result prose and its numeric settlement are already saved. Apply its
     // inventory exactly once before choosing groups that can use those items.
@@ -96,7 +91,26 @@ async function finishPendingEventFlow(
     if (record) record.itemsSnapshot = structuredClone(run.items);
     await checkpoint();
   }
-  const complete = result.endsFlow === true || (step.flow.routing !== "planned" && step.eventIndex === step.flow.events.length - 1);
+  const complete = Boolean(result.ending) || result.endsFlow === true || (step.flow.routing !== "planned" && step.eventIndex === step.flow.events.length - 1);
+  if (complete && !pending.assetsAttempted) {
+    await synchronizeNarrativeAssetBatch(run, world, context, "group-end:" + pending.sourceEventId,
+      definition.socialForces, true, pending.sourceEventId);
+    state = run.narrative.eventFlow!;
+    pending.assetsAttempted = true;
+    await checkpoint();
+  }
+  if (result.ending) {
+    if (!state.completedFlows.some(entry => entry.flowId === step.flow.id)) state.completedFlows.push({
+      flowId: step.flow.id, sourceEventId: pending.sourceEventId, actId: pending.actId
+    });
+    confirmNarrativeEnding(run, definition, { ...result.ending,
+      ...(result.ending.deathCause ? { deathCause: bindEventFlowText(result.ending.deathCause, state.bindings) } : {}),
+      actId: pending.actId, sourceEventId: pending.sourceEventId, evidence: bindEventFlowText(result.result, state.bindings) });
+    run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: pending.nextClock, sameAgeTurnCount: 0 };
+    run.pendingActFinalization = undefined;
+    await checkpoint();
+    return;
+  }
   const groupResult = { id: step.flow.id, label: step.flow.label, narrativeRole: step.flow.narrativeRole,
     result: bindEventFlowText(result.result, state.bindings) };
   const history = () => {
@@ -105,16 +119,17 @@ async function finishPendingEventFlow(
     const narrative = memory.text + (rescue?.tags.includes("survival_recovered") ? "\n" + rescue.summary : "");
     const episode = run.narrative.episodes.find((entry) => entry.sourceEventId === pending.sourceEventId);
     const record = run.turnRecords.find((entry) => entry.turnId === episode?.turnId);
-    return narrativeObservationHistory(run, { actId: pending.actId, age: memory.age,
+    return narrativeRoutingHistory(run, { actId: pending.actId, age: memory.age,
       sourceEventId: pending.sourceEventId, narrative,
       decisionResult: record?.decisionResult?.roll ? record.decisionResult.roll.success ? "success" : "failure" : undefined });
   };
   if (complete && !pending.observation) {
     pending.observation = await observeNarrativeAct(run, world, {
       callId: "flow:" + pending.sourceEventId, actId: pending.actId, sourceEventId: pending.sourceEventId,
-      actContinuationPending: run.storyPackSnapshot?.eventFlow?.protocolVersion === 2 && availableNextEventFlows(run).length > 0,
+      actContinuationPending: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2 && availableNextEventFlows(run).length > 0,
       outline: run.narrative.actRuntime!.outline!,
-      recentStory: history(), eventFlow: groupResult
+      currentSituation: narrativeEventGroupProse(run, { actId: pending.actId, flowId: source.flowId }),
+      eventFlowMode: true
     }, context);
     await checkpoint();
   }
@@ -125,7 +140,7 @@ async function finishPendingEventFlow(
     const candidates = availableNextEventUnits(run, step);
     if (!pending.nextEventId) {
       if (!candidates.length) throw new Error("event_unit_candidates_empty");
-      pending.nextEventId = run.storyPackSnapshot?.eventFlow?.protocolVersion === 2 && candidates.length === 1 ? candidates[0].id : await planNextEventUnit(run, world, { callId: "unit:" + pending.sourceEventId,
+      pending.nextEventId = (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2 && candidates.length === 1 ? candidates[0].id : await planNextEventUnit(run, world, { callId: "unit:" + pending.sourceEventId,
         actId: pending.actId, outline: run.narrative.actRuntime!.outline!, recentStory: history(),
         group: { id: step.flow.id, label: step.flow.label, narrativeRole: step.flow.narrativeRole }, candidates }, context);
       await checkpoint();
@@ -136,7 +151,7 @@ async function finishPendingEventFlow(
     const candidates = availableNextEventFlows(run);
     if (!pending.nextFlowId) {
       if (!candidates.length) throw new Error("event_flow_candidates_empty");
-      pending.nextFlowId = run.storyPackSnapshot?.eventFlow?.protocolVersion === 2 && candidates.length === 1 ? candidates[0].id : await planNextEventFlow(run, world, {
+      pending.nextFlowId = (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2 && candidates.length === 1 ? candidates[0].id : await planNextEventFlow(run, world, {
         callId: "flow:" + pending.sourceEventId, actId: pending.actId,
         outline: run.narrative.actRuntime!.outline!, recentStory: history(), previous: groupResult,
         candidates: candidates.map(({ id, label, narrativeRole, entry }) => ({ id, label, narrativeRole,
@@ -152,12 +167,10 @@ async function finishPendingEventFlow(
     });
   }
   if (observation?.decision === "act_closed" || observation?.decision === "run_ended") {
-    await synchronizeNarrativeAssetBatch(run, world, context, "act-end:" + pending.sourceEventId, definition.socialForces, true);
-    if (observation.decision === "run_ended") run.narrative.eventFlow!.ending = { sourceEventId: pending.sourceEventId,
-      polarity: observation.endingPolarity!, evidence: observation.evidence! };
     finalizeNarrativeActEvent(run, definition, observation);
   } else {
     if (observation) run.narrative.lastActObservation = observation;
+    state.preparedChoice = undefined;
     if (complete) { state.flowId = pending.nextFlowId; state.eventIndex = 0; }
     else if (step.flow.routing === "planned") state.eventIndex = step.flow.events.findIndex((event) => event.id === pending.nextEventId);
     else state.eventIndex += 1;

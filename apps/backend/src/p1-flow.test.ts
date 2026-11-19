@@ -32,7 +32,7 @@ function submit(run: Awaited<ReturnType<typeof fixture>>["run"], definition: Awa
 }
 function observe(run: Awaited<ReturnType<typeof fixture>>["run"], decision: "ongoing" | "act_closed" | "run_ended") {
  const pending = run.pendingActFinalization!;
- return parseNarrativeActObservation({ decision, evidence: decision !== "ongoing" ? "本幕危机已有实际结果" : null, ...(decision === "run_ended" ? { endingPolarity: "good" } : {}) }, pending.actId, pending.sourceEventId);
+ return parseNarrativeActObservation({ decision, evidence: decision !== "ongoing" ? "本幕危机已有实际结果" : null, ...(decision === "run_ended" ? { endingPolarity: "good", lifeStatus: "alive" } : {}) }, pending.actId, pending.sourceEventId);
 }
 test("明确交接同年或跨年；遗漏交接拒绝且不改变年龄", async () => {
  const { run, definition } = await fixture();
@@ -138,19 +138,19 @@ test("两种 provider 传输贯通幕初、召回、抉择与结果，确定成�
    if (apiPath === "/responses") transport.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => reply(payload));
    else transport.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => reply(payload));
    const envelope: NarrativeTurnEnvelope = { callId: "provider-test", source: "scene", worldId: "ancient", currentAge: 20, sceneAge: 21,
-     backgroundAgeRange: { fromAge: 21, toAge: 21 }, act, capabilities: ["scene", "choice"], storyPatterns: [], focusReferences: [],
-     socialForces: [{ id: "ancient.outlands", label: "塞外", summary: "外部敌军" }], statTiers: resolveNarrativeStatTiers(run.stats),
-     clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
-   const card = await generateNarrativeActWorldCard(run, world, envelope, ctx);
+     backgroundAgeRange: { fromAge: 21, toAge: 21 }, act, capabilities: ["scene", "choice"], clock: { mode: "advance", sameAgeTurnCount: 0, maxSameAgeTurns: 3 } };
+   const prepared = await generateNarrativeActWorldCard(run, world, envelope, ctx);
+   assert.ok(!("outline" in prepared));
+   const card = prepared;
    assert.equal(card.objective, act.objective); assert.equal(card.closureMeaning, act.closureMeaning);
    run.narrative.actRuntime!.outline = card;
    ctx.narrativePlan = buildNarrativePromptPlan(run, definition, null, "planning");
    const plan = await generateNarrativeTurnPlan(run, world, { ...envelope, actOutline: card }, ctx);
-   assert.deepEqual(plan.forceIds, []);
+   assert.equal(Object.hasOwn(plan, "forceIds"), false);
    ctx.narrativePlan = buildNarrativePromptPlan(run, definition, null, "rendering");
    const choice = await generateDynamicNarrativeScene(run, world, { act, sceneAge: 21, backgroundAgeRange: envelope.backgroundAgeRange, plan,
-     presentation: "scene", allowedTurnKinds: ["scene"], storyPatterns: [], socialForces: envelope.socialForces, knownCharacters: [],
-     statTiers: envelope.statTiers, backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), choiceCheck: prepareChoiceCheck(run, definition) }, ctx);
+     presentation: "scene", allowedTurnKinds: ["scene"], socialForces: [], knownCharacters: [],
+     backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), choiceCheck: prepareChoiceCheck(run, definition) }, ctx);
    assert.equal(choice.createsDecision, true); assert.equal(choice.nextClock, undefined);
    const resultRequests: typeof requests = [];
    for (const success of [true, false]) {
@@ -168,7 +168,7 @@ test("两种 provider 传输贯通幕初、召回、抉择与结果，确定成�
    }
    assert.equal(resultRequests[0].system, resultRequests[1].system); assert.deepEqual(resultRequests[0].tools, resultRequests[1].tools);
    assert.equal(resultRequests[0].messages[0].content, resultRequests[1].messages[0].content);
-   await observeNarrativeAct(run, world, { callId: "observe", actId: act.id, sourceEventId: "event:complete", outline: card, recentStory: "百姓脱困，部伍返回。" }, ctx);
+   await observeNarrativeAct(run, world, { callId: "observe", actId: act.id, sourceEventId: "event:complete", outline: card, currentSituation: "百姓脱困，部伍返回。" }, ctx);
    const observer = requests.at(-1)!;
    assert.ok(observer.messages.map(m => m.content).join("\n").includes(card.closureMeaning));
    assert.doesNotMatch(JSON.stringify(requests), /世界文体|文风要求|beatChange|clockRequest|progressGap|choiceRewardGuide|成功可以有代价|失败也可以有收获/);

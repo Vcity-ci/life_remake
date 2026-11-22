@@ -182,7 +182,7 @@ test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在�
     const respond = (payload: any) => {
       captured.push(structuredClone(payload));
       const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
-      assert.deepEqual(tool.parameters.properties.decision.enum, finalAct ? ["ongoing", "act_closed", "run_ended"] : ["ongoing", "act_closed"]);
+      assert.deepEqual(tool.parameters.properties.decision.enum, finalAct ? ["ongoing", "run_ended"] : ["ongoing", "act_closed"]);
       const text = JSON.stringify(apiPath === "/responses" ? payload.input : payload.messages);
       assert.equal(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), finalAct);
       assert.equal(text.includes("本幕 IF 结局标准"), finalAct);
@@ -222,7 +222,7 @@ test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在�
     assert.equal(terminal.decision, "run_ended"); assert.equal(terminal.endingPolarity, "normal");
     assert.equal(captured.length, 4, "最后一幕错误返回沿用一次协议纠正，不追加评判请求");
     assert.equal(fixed(captured[2]), fixed(captured[3])); assert.deepEqual(captured[2].tools, captured[3].tools);
-    assert.match(JSON.stringify(captured[3]), /final_act_has_no_next_act/);
+    assert.match(JSON.stringify(captured[3]), /observation_scope_exceeded/);
     assert.match(JSON.stringify(captured[3]), /ongoing/);
   });
 });

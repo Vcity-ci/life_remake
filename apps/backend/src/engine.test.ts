@@ -244,6 +244,7 @@ const narrativeWorld: NarrativeWorldDefinition = {
   },
   progression: {
     backgroundPacing: { minYears: 1, maxYears: 3 },
+    lifeGrowthActions: { intelligence: ["读书"], charisma: ["帮助亲邻"], family: ["种植"], fortune: ["观月"], physique: ["跑步"] },
     routes: [{
       directionId: "test.guardian",
       gates: { opening: { weights: { intelligence: 1 }, threshold: 8 } }
@@ -1022,7 +1023,7 @@ test("基础世界与可独立发现的 IF 路线组合为运行时叙事", asyn
   }
 });
 
-test("三个世界的领域素材按幕引用且保持开放的召回预算", async () => {
+test("三个世界的资料引用合法，事件资料按单元配置，旧流程保持开放召回", async () => {
   const expectations = {
     ancient: { minimumCards: 30, actionTerms: ["侦察", "攻城", "辩经", "立派"] },
     fantasy: { minimumCards: 24, actionTerms: ["探索", "斗法", "守城", "飞升"] },
@@ -1043,6 +1044,14 @@ test("三个世界的领域素材按幕引用且保持开放的召回预算", as
     for (const pack of packs) {
       const experience = resolveNarrativeExperience(definition, pack);
       for (const act of pack.acts) {
+        if (pack.eventFlow) {
+          const refs = [...(pack.worldCardRefs ?? []), ...(act.worldCardRefs ?? []),
+            ...pack.eventFlow.groups.filter(group => group.actIds.includes(act.id))
+              .flatMap(group => group.events.flatMap(event => event.worldCardRefs ?? []))];
+          assert.ok(refs.length > 0, `${act.id} has authored material references`);
+          assert.ok(refs.every(id => knownCardIds.has(id)), `${act.id} only references existing materials`);
+          continue;
+        }
         const domainRefs = (act.worldCardRefs ?? []).filter((id) => id.startsWith(domainPrefix));
         assert.ok(domainRefs.length >= 3, `${act.id} should reference at least three domain materials`);
         assert.ok((act.worldCardRefs ?? []).every((id) => knownCardIds.has(id)));
@@ -1399,12 +1408,14 @@ test("连续跨年体魄低迷才进入濒死，三种求生方式由对应属�
   assert.ok(interrupted.history.every((event) => event.age <= 6));
   const actualEvents = planned.chunk.filter((event) => event.age <= interrupted.age);
   const snapshot = structuredClone(interrupted);
-  const task = interruptedBackgroundTask(interrupted, 4, actualEvents);
+  const task = interruptedBackgroundTask(interrupted, 4, actualEvents, { stat: "intelligence", action: "读书" });
   const prepared = prepareNarrativeOutcomeRequest(interrupted, world, memoryTestContext(interrupted), task.tool, task.prompt, { task: "background" });
   const input = prepared.history.at(-1)!.content;
   assert.match(input, /4岁至6岁/);
   assert.doesNotMatch(input, /7岁|8岁/);
   assert.ok(input.includes(interrupted.survivalCrisis.cause));
+  assert.match(input, /本段行动：读书/);
+  assert.match(input, /本段成长属性：智力/);
   assert.deepEqual(interrupted, snapshot);
   assert.ok(!("effects" in task.tool.function.parameters.properties));
 });
@@ -2024,42 +2035,37 @@ test("背景任务从已提交原文读历史，旧会话归档不成为第二�
 });
 
 
-test("实际世界成长侧重不会缩窄工具属性目录，搭配效果与引擎结算一致", async () => {
+test("普通生活工具保留完整属性目录，搭配效果与引擎结算一致", async () => {
   const definition = await loadNarrativeExperienceForTest("ancient");
   const run = makeRun();
   run.narrative.enabled = true;
   run.narrative = ensureNarrativeActRuntime(run.narrative, definition, run.age);
-  const runtime = run.narrative.actRuntime!;
-  assert.ok(runtime.growthFocusOptions?.length);
-  for (const focus of runtime.growthFocusOptions!) {
-    runtime.growthFocusId = focus.id;
-    const policy = dynamicBackgroundAttributePolicy(run);
-    const first = "intelligence" as const;
-    const other = "physique" as const;
-    const effects = [{ stat: first, direction: "up" as const, band: "medium" as const }, { stat: other, direction: "up" as const, band: "light" as const }];
-    const tools = dynamicNarrativeSceneTools({
-      act: definition.mainlineActs![0],  presentation: "summary", allowedTurnKinds: ["background"],
-      sceneAge: 1, backgroundAgeRange: { fromAge: 1, toAge: 3 },
-      socialForces: [], knownCharacters: [], backgroundAttributePolicy: policy
-    });
-    const taskPrompt = dynamicNarrativeScenePrompt({
-      act: definition.mainlineActs![0],  presentation: "summary", allowedTurnKinds: ["background"],
-      sceneAge: 1, backgroundAgeRange: { fromAge: 1, toAge: 3 }, socialForces: [], knownCharacters: [],
-      backgroundAttributePolicy: policy
-    }, tools);
-    const prepared = prepareNarrativeOutcomeRequest(run, world, memoryTestContext(run), tools.tools, taskPrompt);
-    const tool = prepared.tools[0].function as { parameters: { properties: { effects: { description: string; items: { properties: { stat: { enum: string[] } } } } } } };
-    const schema = tool.parameters.properties.effects;
-    assert.deepEqual(schema.items.properties.stat.enum, Object.keys(run.stats));
-    assert.equal(Object.hasOwn(policy, "minPreferredEffects"), false);
-    assert.equal(Object.hasOwn(policy, "preferredStats"), false);
-    assert.equal(validateNarrativeEffects(effects, policy).ok, true);
-    const before = structuredClone(run);
-    assert.ok(approveNarrativeAttributeOutcome(run, world, { effects }, "background", policy));
-    assert.deepEqual(run, before);
-    assert.ok(validateNarrativeEffects([effects[1]], policy).ok);
-    assert.ok(approveNarrativeAttributeOutcome(run, world, { effects: [effects[1]] }, "background", policy));
-  }
+  const policy = dynamicBackgroundAttributePolicy(run);
+  const first = "intelligence" as const;
+  const other = "physique" as const;
+  const effects = [{ stat: first, direction: "up" as const, band: "medium" as const }, { stat: other, direction: "up" as const, band: "light" as const }];
+  const tools = dynamicNarrativeSceneTools({
+    act: definition.mainlineActs![0],  presentation: "summary", allowedTurnKinds: ["background"],
+    sceneAge: 1, backgroundAgeRange: { fromAge: 1, toAge: 3 },
+    socialForces: [], knownCharacters: [], backgroundAttributePolicy: policy
+  });
+  const taskPrompt = dynamicNarrativeScenePrompt({
+    act: definition.mainlineActs![0],  presentation: "summary", allowedTurnKinds: ["background"],
+    sceneAge: 1, backgroundAgeRange: { fromAge: 1, toAge: 3 }, socialForces: [], knownCharacters: [],
+    backgroundAttributePolicy: policy
+  }, tools);
+  const prepared = prepareNarrativeOutcomeRequest(run, world, memoryTestContext(run), tools.tools, taskPrompt);
+  const tool = prepared.tools[0].function as { parameters: { properties: { effects: { description: string; items: { properties: { stat: { enum: string[] } } } } } } };
+  const schema = tool.parameters.properties.effects;
+  assert.deepEqual(schema.items.properties.stat.enum, Object.keys(run.stats));
+  assert.equal(Object.hasOwn(policy, "minPreferredEffects"), false);
+  assert.equal(Object.hasOwn(policy, "preferredStats"), false);
+  assert.equal(validateNarrativeEffects(effects, policy).ok, true);
+  const before = structuredClone(run);
+  assert.ok(approveNarrativeAttributeOutcome(run, world, { effects }, "background", policy));
+  assert.deepEqual(run, before);
+  assert.ok(validateNarrativeEffects([effects[1]], policy).ok);
+  assert.ok(approveNarrativeAttributeOutcome(run, world, { effects: [effects[1]] }, "background", policy));
 });
 
 test("属性畸形、重复和方向限制给出具体原因，场景限制也出现在工具说明", () => {
@@ -2426,7 +2432,7 @@ test("连续性读取历史事实但只开放当前幕的开放事实写入", ()
   run.narrative.enabled = true;
   run.narrative.actRuntime = {
     actId: "act.one", beat: "pressure", enteredAge: 10, lastAdvancedAge: 10,
-    selectedRouteIds: [], decisionCount: 0, growthFocusOptions: []
+    selectedRouteIds: [], decisionCount: 0
   };
   const previousFactId = applyNarrativeFactUpdates(run, {
     introduce: [{ kind: "open_question", label: "上一幕尚有历史影响" }], touchFactIds: [], resolveFactIds: []
@@ -3521,7 +3527,7 @@ test("IF 当前幕世界卡由同一候选集交给规划和正文，执行时�
   run.narrative.enabled = true;
   run.narrative = ensureNarrativeActRuntime(run.narrative, definition, run.age);
   const candidates = buildNarrativePromptPlan(run, definition, null, "planning")!.activeWorldCardSources!;
-  const militaryCardId = firstAct.worldCardRefs!.find((id) => id.includes("military"))!;
+  const militaryCardId = [...(pack.worldCardRefs ?? []), ...(firstAct.worldCardRefs ?? [])].find((id) => id.includes("military"))!;
   assert.ok(candidates.some((entry) => entry.id === militaryCardId));
   run.narrative.worldCardActivations = [{ cardId: militaryCardId, lastActivatedSequence: 0, stickyUntilSequence: 0, cooldownUntilSequence: 9 }];
   const focused = buildNarrativePromptPlan(run, definition, null, "rendering", { focusIds: [militaryCardId], worldCardCandidates: candidates, semanticQuery: "展开本轮行动" })!;
@@ -4213,7 +4219,9 @@ test("中断背景采用实际终点正文登记轻量资产，年龄区间与�
 test("边将规划目录原样引用贯通素材、移动和新资产登记，错误引用不发布本轮", async (t) => {
   const baseWorld = await loadNarrativeWorldDefinition("ancient"); assert.ok(baseWorld);
   const storyPack = await loadNarrativeStoryPack(baseWorld, "ancient.frontier-commander"); assert.ok(storyPack);
-  const definition = resolveNarrativeExperience(baseWorld, storyPack);
+  const cardIds = ["ancient.domain.military.reconnaissance", "ancient.domain.military.raid_siege"];
+  const authoredPack = { ...storyPack, worldCardRefs: [...new Set([...(storyPack.worldCardRefs ?? []), ...cardIds])] };
+  const definition = resolveNarrativeExperience(baseWorld, authoredPack);
   const base = makeRun(); base.age = 20; base.worldId = "ancient"; base.narrative.enabled = true;
   base.narrative = ensureNarrativeActRuntime(base.narrative, definition, base.age);
   base.narrative.actRuntime!.beat = "pressure";
@@ -4229,7 +4237,6 @@ test("边将规划目录原样引用贯通素材、移动和新资产登记，�
   base.narrative.assets = initialAssets.assets;
   const abilityId = initialAssets.abilityIds[0], locationId = initialAssets.locationIds[0];
   const [factId] = applyNarrativeFactUpdates(base, { introduce: [{ kind: "open_question", label: "黑石滩掠骑规模尚待实地确认" }], touchFactIds: [], resolveFactIds: [] }, { sourceEventId: "scouting", actId: act.id });
-  const cardIds = ["ancient.domain.military.reconnaissance", "ancient.domain.military.raid_siege"];
   const selectedCards = cardIds.map((id) => { const found = definition.worldCards!.find((entry) => entry.id === id); assert.ok(found); return found; });
   const socialForces = definition.socialForces!;
   const assetNeeds = [
@@ -5512,6 +5519,7 @@ test("本次原故障回放：新人物漏 characterRef 在分配身份前纠正
   const { result } = await runNarrativeTurnTransaction(run, async (working) => {
     const rendered = await generateDynamicNarrativeScene(working, world, {
       act,  presentation: "summary", allowedTurnKinds: ["background"], sceneAge: 9,
+      lifeGrowthStat: "charisma", lifeGrowthAction: "帮药铺采药",
       backgroundAgeRange: { fromAge: 9, toAge: 9 }, socialForces: [{ id: "ancient.faith", label: "教门", summary: "民间医药与信仰" }], knownCharacters: [],
       attributePolicy: dynamicSceneAttributePolicy(), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(working)
     }, context);
@@ -5720,6 +5728,7 @@ test("本次原故障回放：郝敬人物 ID 抄错在具名目录内纠正，�
       const rendered = await generateDynamicNarrativeScene(working, world, {
         act: definition.mainlineActs![0],
         presentation: scenario.isChoice ? "scene" : "summary",
+        lifeGrowthStat: "charisma", lifeGrowthAction: "帮助亲邻处理小事",
         allowedTurnKinds: scenario.isChoice ? ["scene"] : ["background"],
         sceneAge: 24, backgroundAgeRange: { fromAge: 24, toAge: 24 },
         socialForces: definition.socialForces ?? [], knownCharacters: [],

@@ -1,17 +1,9 @@
 import seedrandom from "seedrandom";
-import type { NarrativeRunState, StatKey } from "@reroll/shared";
+import type { NarrativeRunState, NarrativeWorldProgression, StatKey } from "@reroll/shared";
 import { committedNarrativeSequence } from "./history.js";
 
 // Same order as the game's attribute fields; it also resolves equal deficits.
 const statOrder: StatKey[] = ["intelligence", "charisma", "family", "fortune", "physique"];
-
-export const narrativeLifeGrowthDirections: Record<StatKey, string> = {
-  physique: "自我锻炼，精进体魄",
-  charisma: "参与人际交往，精进魅力",
-  intelligence: "思考前途、学习与增长见识",
-  fortune: "回顾过往际遇，发现并把握机缘",
-  family: "经营生计，改善家境"
-};
 
 /** One theme per passage; retries depend only on committed progress and its age span. */
 export function resolveNarrativeLifeGrowthStat(
@@ -29,4 +21,30 @@ export function resolveNarrativeLifeGrowthStat(
   if (selected) return selected;
   const random = seedrandom(`${run.seed}:life-growth:${committedNarrativeSequence(run.narrative)}:${range.fromAge}:${range.toAge}`)();
   return statOrder[Math.floor(random * statOrder.length)];
+}
+
+/** Avoid the last committed daily action when alternatives exist; retries do not consume it. */
+export function resolveNarrativeLifeGrowthAction(
+  run: { seed: number; narrative: NarrativeRunState },
+  range: { fromAge: number; toAge: number },
+  stat: StatKey,
+  actions: NarrativeWorldProgression["lifeGrowthActions"] | undefined
+): string {
+  const configured = actions?.[stat];
+  if (!Array.isArray(configured) || !configured.length || configured.some(action => typeof action !== "string" || !action.trim())) {
+    throw new Error("narrative_life_growth_actions_invalid:" + stat);
+  }
+  const candidates = [...new Set(configured.map(action => action.trim()))];
+  const previous = run.narrative.lastDailyLifeAction?.action;
+  const eligible = candidates.length > 1 ? candidates.filter(action => action !== previous) : candidates;
+  const random = seedrandom(`${run.seed}:life-action:${committedNarrativeSequence(run.narrative)}:${range.fromAge}:${range.toAge}:${stat}`)();
+  return eligible[Math.floor(random * eligible.length)];
+}
+
+export function normalizeLastDailyLifeAction(value: unknown): NarrativeRunState["lastDailyLifeAction"] {
+  if (!value || typeof value !== "object") return undefined;
+  const entry = value as NonNullable<NarrativeRunState["lastDailyLifeAction"]>;
+  if (typeof entry.sourceEventId !== "string" || !entry.sourceEventId.trim()
+    || !statOrder.includes(entry.stat) || typeof entry.action !== "string" || !entry.action.trim()) return undefined;
+  return { sourceEventId: entry.sourceEventId.trim(), stat: entry.stat, action: entry.action.trim() };
 }

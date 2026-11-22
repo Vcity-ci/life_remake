@@ -23,7 +23,7 @@ const eventBackgroundSchema = z.object({
 }).strict();
 export const eventActPreparationSchema = eventBackgroundSchema.extend({
   flowBindings: z.array(z.object({ roleId: text, name: text }).strict()),
-  characterInitialStates: z.array(z.object({ roleId: text, goal: text, forces: text, relationships: text,
+  characterInitialStates: z.array(z.object({ roleId: text, goal: text.optional(), forces: text.optional(), relationships: text.optional(),
     role: text.optional(), livelihood: text.optional(), locationRoleId: text.optional(), temporaryCondition: text.optional() }).strict())
 }).strict();
 

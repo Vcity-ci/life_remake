@@ -90,6 +90,11 @@ export function validateNarrativeStoryPack(
     for (const group of value.eventFlow.groups) for (const event of group.events) {
       const invalid = event.worldCardRefs?.find(id => !knownCardIds.has(id));
       if (invalid) throw new Error(`${value.id}_event_world_card_reference_invalid:${event.id}:${invalid}`);
+      const life = event.lifeBefore;
+      const maxSegmentYears = world.progression?.backgroundPacing?.maxYears ?? 3;
+      if (life?.aftermathFocuses && life.maxYears > life.aftermathFocuses.length * maxSegmentYears) {
+        throw new Error(`${value.id}_event_aftermath_span_invalid:${event.id}`);
+      }
     }
   }
   const result = structuredClone(value);

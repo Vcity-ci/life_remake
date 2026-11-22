@@ -1,6 +1,6 @@
 {
   "id": "ancient.sovereign-rise",
-  "revision": "6.0.0",
+  "revision": "6.0.1",
   "protocolVersion": 2,
   "originRoles": [
     "home",
@@ -634,6 +634,7 @@
           "actions": "主角率部在寨门和渡岸布防，组织住处与生计的防护，派人同县署来使交涉。",
           "outcome": {
             "result": "主角守住旧渡寨；县军暂时撤离。",
+            "observationScope": "act",
             "endsFlow": true,
             "nextFlowIds": [],
             "grantItems": [
@@ -1459,6 +1460,7 @@
           "actions": "主角在驻地招募人手、筹措粮械，组织各队合练战法、阵型和撤离，命骨干下属操练新兵体魄。",
           "outcome": {
             "result": "新旧部众能够按号令协同行动，守纪敢战。",
+            "observationScope": "act",
             "endsFlow": true,
             "nextFlowIds": []
           },
@@ -2270,6 +2272,7 @@
           "actions": "主角回顾从流亡、驰骋沙场到战败失势的经历，把亲历的行军、营生和处世经验讲给家中晚辈。",
           "outcome": {
             "result": "家中晚辈长大并开始支撑家计，主角逐渐放下重活度过晚年。",
+            "observationScope": "run",
             "endsFlow": true,
             "nextFlowIds": []
           },
@@ -2420,6 +2423,7 @@
           "actions": "主角同家人出游，回访早年生活过的地方，与尚在的旧伙伴小聚，陪晚辈读书、习武，谈各自亲历的世事。",
           "outcome": {
             "result": "主角在亲友与晚辈陪伴下度过退位后的岁月，年轻一代逐渐独立生活，早年同伴也先后老去。",
+            "observationScope": "run",
             "endsFlow": true,
             "nextFlowIds": []
           },
@@ -2428,8 +2432,14 @@
           ],
           "lifeBefore": {
             "minYears": 8,
-            "maxYears": 14,
-            "purpose": "aftermath"
+            "maxYears": 12,
+            "purpose": "aftermath",
+            "aftermathFocuses": [
+              "退位后，你和家人在雨季修补住处漏雨的屋檐，开始按自己的步调安排一天。",
+              "附近渡口改了渡期，你随等船的乡邻去一趟集市，从他们的来往看到渡期变化怎样影响生计。",
+              "一位晚辈自己选定学艺的去处。你听他讲自己的打算，陪他出门启程。",
+              "年岁渐长，你出远门时开始接受家人替你准备行装。写这次出门怎样改变了家中照应彼此的分工。"
+            ]
           }
         }
       ],
@@ -2519,6 +2529,7 @@
           "actions": "主角同家人经营俸产与家中生计，探访旧亲友，与返乡的旧部相聚，把带兵和处世的经验讲给后辈。",
           "outcome": {
             "result": "后辈逐渐承担家中营生，主角与旧友在乡里养老。",
+            "observationScope": "run",
             "endsFlow": true,
             "nextFlowIds": []
           },

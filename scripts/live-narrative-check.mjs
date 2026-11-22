@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 // Opt-in integration runner. Credentials stay in memory; the game store and
 // captured requests are isolated from the player's session and saved games.
@@ -66,6 +67,28 @@ if (process.argv.includes('--server')) {
         card.closureMeaning = act.payoffMeaning;
         delete run.pendingActFinalization.observation;
       }
+    }
+    // Reobserve a blocked isolated run after an observation-contract change.
+    // Only exit metadata may differ; authored story and all committed state stay intact.
+    if (process.env.NARRATIVE_CHECK_REOBSERVE === '1' && process.env.NARRATIVE_CHECK_CURRENT_MATERIAL !== '1') {
+      if (!run.pendingActFinalization?.eventFlow || run.pendingActFinalization.observation?.decision !== 'ongoing' || run.choiceExecution)
+        throw new Error('verification_observation_replay_invalid');
+      const { loadNarrativeWorldDefinition } = await import(pathToFileURL(path.join(root, 'apps/backend/src/content.ts')).href);
+      const { loadNarrativeStoryPack } = await import(pathToFileURL(path.join(root, 'apps/backend/src/story-packs.ts')).href);
+      const material = await loadNarrativeStoryPack(await loadNarrativeWorldDefinition(run.worldId), run.storyPackSnapshot.id);
+      const withoutExitMetadata = value => Array.isArray(value) ? value.map(withoutExitMetadata)
+        : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value)
+          .filter(([key]) => key !== 'revision' && key !== 'observationScope')
+          .map(([key, entry]) => [key, withoutExitMetadata(entry)])) : value;
+      if (!material?.eventFlow || !isDeepStrictEqual(withoutExitMetadata(material.eventFlow), withoutExitMetadata(run.storyPackSnapshot.eventFlow)))
+        throw new Error('verification_observation_story_changed');
+      const priorObservation = run.pendingActFinalization.observation;
+      run.storyPackSnapshot.eventFlow = material.eventFlow;
+      delete run.pendingActFinalization.observation;
+      await fs.writeFile(path.join(process.env.NARRATIVE_CHECK_OUTPUT, 'observation-replay.json'), JSON.stringify({
+        runId: run.runId, sourceEventId: run.pendingActFinalization.sourceEventId, priorObservation,
+        storyUnchanged: true, records: run.turnRecords.length, age: run.age
+      }, null, 2));
     }
     await saveRun(run, session.id);
     process.send?.({ cookie: `reroll_session=${token}` });
@@ -170,7 +193,6 @@ if (process.argv.includes('--server')) {
       if (run.ended || run.phase === 'ended' || run.ending) { console.log('COMPLETE ' + output); break; }
       const body = { runId: run.runId, requestId: `verification:${turn}:${Date.now()}` };
       if (run.survivalCrisis) Object.assign(body, { action: 'resolve_survival', survivalChoice: 'seek_help', survivalCrisisId: run.survivalCrisis.id });
-      else if (run.growthFocus?.options?.length && !run.growthFocus.selectedId) Object.assign(body, { action: 'select_growth_focus', growthFocusId: run.growthFocus.options[0].id });
       else if (run.nextMilestoneChoice) {
         const choice = run.nextMilestoneChoice;
         const flowState = internal.narrative.eventFlow;

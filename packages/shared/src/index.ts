@@ -3,7 +3,7 @@ export type StatKey = "intelligence" | "charisma" | "family" | "fortune" | "phys
 export type DecisionType = "safe" | "balanced" | "risky";
 export type CardRarity = "common" | "rare" | "epic" | "legendary";
 export type AgeStageId = "child" | "youth" | "prime" | "middle" | "elder";
-export type StepAction = "consume" | "decide" | "select_growth_focus" | "generate_opening" | "resolve_survival" | "prepare_act";
+export type StepAction = "consume" | "decide" | "generate_opening" | "resolve_survival" | "prepare_act";
 export type RunPhase = "generating" | "ready" | "waiting_decision" | "ended";
 export type DirectorMode = "legacy" | "tool-fast" | "auto";
 export type EventKind = "normal" | "milestone" | "any";
@@ -396,11 +396,16 @@ export interface NarrativeStoryPackDefinition {
   eventFlow?: NarrativeEventFlowDefinition;
 }
 
+/** The observer verifies one authored exit; it never chooses the player's road. */
+export type NarrativeObservationScope = "act" | "run";
+
 export interface NarrativeEventResult {
   /** The concrete outcome to be expressed in the result prose. */
   result: string;
   /** An authored terminal result; it is committed without semantic re-adjudication. */
   ending?: NarrativeEventEnding;
+  /** Which standard to check at an exit without further authored events. */
+  observationScope?: NarrativeObservationScope;
   /** Authored reward replaces this result's model attribute settlement. */
   attributeRewards?: Partial<Stats>;
   grantItems?: string[];
@@ -431,7 +436,7 @@ export type NarrativeEventNode = {
   /** Author-selected world material for this unit only; never an automatic recall query. */
   worldCardRefs?: string[];
   /** Ordinary life before this unit starts, independent of attribute admission. */
-  lifeBefore?: { minYears: number; maxYears: number; purpose?: "daily" | "aftermath" };
+  lifeBefore?: { minYears: number; maxYears: number; purpose?: "daily" | "aftermath"; aftermathFocuses?: string[] };
 } & (
   | { id: string; kind: "life" | "scene"; situation: string; outcome: NarrativeEventResult }
   | { id: string; kind: "choice"; situation: string; question: string; stakes: string;
@@ -445,6 +450,7 @@ export type NarrativeEventNode = {
       /** World procedures applied to actual history by the narrator, not the routing planner. */
       rules: Array<{ id: string; condition: string; situation?: string; disposition: string;
         ending?: NarrativeEventEnding;
+        observationScope?: NarrativeObservationScope;
         attributeRewards?: Partial<Stats>;
         grantItems?: string[]; consumeItems?: string[]; endsFlow?: boolean;
         nextEventIds?: string[]; nextFlowIds?: string[] }> });
@@ -650,13 +656,6 @@ export interface NarrativeStatGate {
   threshold: number;
 }
 
-/** Player-selected way of learning and acting, independent of admission deficits. */
-export interface NarrativeGrowthFocusDefinition {
-  id: string;
-  label: string;
-  description: string;
-}
-
 /** World-owned thresholds used by public attribute pills and model context. */
 export interface NarrativeStatTierBounds {
   lowMax: number;
@@ -738,6 +737,8 @@ export interface NarrativeSurvivalRule {
 
 export interface NarrativeWorldProgression {
   backgroundPacing: NarrativeBackgroundPacing;
+  /** Ordinary-life actions, selected once per passage; never projected as a whole catalog. */
+  lifeGrowthActions: Record<StatKey, string[]>;
   /** World-wide capability gates; they pace story beats without selecting a plot route. */
   gates?: Partial<Record<NarrativeProgressGateStage, NarrativeStatGate>>;
   /** Act order follows the selected IF story; weights still come from the world gates. */
@@ -745,7 +746,6 @@ export interface NarrativeWorldProgression {
   choiceDifficulties?: number[];
   routes?: NarrativeRouteProgression[];
   completion: NarrativeCompletionRule;
-  growthFocuses?: NarrativeGrowthFocusDefinition[];
   statTiers?: NarrativeStatTierConfig;
   statTierPresentation?: NarrativeStatTierPresentation;
   survival?: NarrativeSurvivalRule;
@@ -882,8 +882,6 @@ export interface NarrativeActRuntime {
   lastAdvancedAge: number;
   selectedRouteIds: string[];
   decisionCount: number;
-  growthFocusId?: string;
-  growthFocusOptions?: NarrativeGrowthFocusDefinition[];
   outline?: NarrativeActOutline;
   admittedAtAge?: number;
   preparation?: {
@@ -1266,6 +1264,8 @@ export interface NarrativeRunState {
   episodes: NarrativeEpisodeRecord[];
   /** Monotonic committed progress, independent of the retained episode window. */
   committedEpisodeSequence?: number;
+  /** Last committed ordinary daily action; aftermath and event units do not replace it. */
+  lastDailyLifeAction?: { sourceEventId: string; stat: StatKey; action: string };
   actCanon: NarrativeActCanon[];
   memoryRevision: number;
   memoryDigests: NarrativeMemoryDigest[];
@@ -1651,7 +1651,6 @@ export interface StartRunRequest {
 export interface StepRunRequest {
   runId: string;
   action?: StepAction;
-  growthFocusId?: string;
   // This is a public, opaque option token. The engine resolves it to the internal decision profile.
   decision?: string;
   decisionAge?: number;
@@ -1852,10 +1851,6 @@ export interface PublicRunState {
   stats: Stats;
   statTiers?: Record<StatKey, NarrativeStatTier>;
   statTierLabels?: Record<StatKey, string>;
-  growthFocus?: {
-    selectedId?: string;
-    options: Array<Pick<NarrativeGrowthFocusDefinition, "id" | "label" | "description">>;
-  };
   opening?: {
     status: NarrativeOpeningState["status"];
   };

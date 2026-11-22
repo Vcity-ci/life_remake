@@ -158,7 +158,33 @@ test("死亡后规划结果失效；后台异常登记失败后允许显式重�
   assert.equal(prepareActRequest(run, true), undefined);
 });
 
-test("未就绪的普通生活不调用规划；准备输入有不足项与流派，模型与前端角色来源一致", async () => {
+test("成长风格退出初始化与恢复，旧字段不改变历史、属性或跨幕", async () => {
+  for (const worldId of ["ancient", "modern", "fantasy"]) {
+    const worldDefinition = (await loadNarrativeWorldDefinition(worldId))!;
+    assert.ok(!Object.hasOwn(worldDefinition.progression!, "growthFocuses"));
+  }
+  const { run, definition } = await fixture();
+  assert.ok(!Object.hasOwn(run.narrative.actRuntime!, "growthFocusOptions"));
+  assert.ok(!Object.hasOwn(toClientRun(run), "growthFocus"));
+  const original = structuredClone({ age: run.age, stats: run.stats, history: run.history, records: run.turnRecords });
+  Object.assign(run.narrative.actRuntime!, { growthFocusId: "retired", growthFocusOptions: [
+    { id: "retired", label: "旧风格", description: "RETIRED_GROWTH_STYLE" }
+  ] });
+  const saved = structuredClone(run.narrative);
+  run.narrative = ensureNarrativeRunState(structuredClone(saved), true, run.age);
+  assert.ok(!Object.hasOwn(run.narrative.actRuntime!, "growthFocusId"));
+  assert.ok(!Object.hasOwn(run.narrative.actRuntime!, "growthFocusOptions"));
+  assert.ok(!JSON.stringify(buildNarrativePromptPlan(run, definition, null, "background")).includes("RETIRED_GROWTH_STYLE"));
+  run.narrative = advanceNarrativeAct(run.narrative, definition, run.age).state;
+  run.narrative = ensureNarrativeActRuntime(run.narrative, definition, run.age);
+  assert.equal(run.narrative.actRuntime!.actId, definition.mainlineActs![1].id);
+  assert.ok(!Object.hasOwn(run.narrative.actRuntime!, "growthFocusOptions"));
+  assert.deepEqual({ age: run.age, stats: run.stats, history: run.history, records: run.turnRecords }, original);
+  assert.equal((saved.actRuntime as any).growthFocusId, "retired", "读取不改写保存来源");
+  assert.equal(stepRunSchema.safeParse({ runId: run.runId, action: "select_growth_focus", growthFocusId: "retired" }).success, false);
+});
+
+test("未就绪的普通生活不调用规划；准备输入保留年龄与行动，模型与前端角色来源一致", async () => {
   const { run, definition } = await fixture();
   const envelope: NarrativeTurnEnvelope = { callId: "transition", source: "background", worldId: run.worldId, currentAge: 0,
     backgroundAgeRange: { fromAge: 1, toAge: 3 }, act: definition.mainlineActs![0], capabilities: ["background"],
@@ -170,7 +196,9 @@ test("未就绪的普通生活不调用规划；准备输入有不足项与流�
   const projected = composeNarrativeContext({ plan: context, task: "background", taskPrompt: "过渡生活" });
   assert.ok(projected.renderedContext.includes(definition.worldCore!.identity));
   assert.equal(projected.renderedContext.includes(run.storyPackSnapshot!.acts[0].objective), false);
-  run.narrative.actRuntime!.growthFocusId = run.narrative.actRuntime!.growthFocusOptions![1].id;
+  Object.assign(run.narrative.actRuntime!, { growthFocusId: "retired", growthFocusOptions: [
+    { id: "retired", label: "旧风格", description: "RETIRED_GROWTH_STYLE" }
+  ] });
   assert.deepEqual(buildNarrativePromptPlan(run, definition, null, "rendering")!.protagonist, protagonistParts(run));
   assert.equal(toClientRun(run).protagonistIntroduction, protagonistIntroduction(run));
   assert.equal(Object.hasOwn(run.narrative.opening!, "profile"), false);
@@ -180,10 +208,12 @@ test("未就绪的普通生活不调用规划；准备输入有不足项与流�
   assert.equal(toClientRun(run).protagonistIntroduction, shown);
   const prompt = dynamicNarrativeRenderPrompt({ act: envelope.act, presentation: "summary", sceneAge: 3,
     allowedTurnKinds: ["background"], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run),
-    backgroundAgeRange: { fromAge: 1, toAge: 3 }, socialForces: [], knownCharacters: [], lifeGrowthStat: "physique",
+    backgroundAgeRange: { fromAge: 1, toAge: 3 }, socialForces: [], knownCharacters: [], lifeGrowthStat: "physique", lifeGrowthAction: "跑步",
     preparation: { mode: "prepare", deficits: [{ stat: "physique", label: "体魄", value: 5, target: 9 }] } }, 0);
-  assert.ok(prompt.includes("本段成长方向：自我锻炼，精进体魄。"));
+  assert.ok(prompt.includes("本段成长属性：体魄。"));
+  assert.ok(prompt.includes("本段行动：跑步"));
   assert.ok(!prompt.includes("准备不足项"));
-  assert.ok(protagonistParts(run).currentState.includes(run.narrative.actRuntime!.growthFocusOptions![1].description));
+  assert.ok(!protagonistParts(run).currentState.includes("RETIRED_GROWTH_STYLE"));
+  assert.ok(!JSON.stringify(toClientRun(run)).includes("RETIRED_GROWTH_STYLE"));
   assert.ok(prompt.includes("1—3岁"));
 });

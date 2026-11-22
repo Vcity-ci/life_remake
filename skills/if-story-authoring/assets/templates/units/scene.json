@@ -1,0 +1,13 @@
+{
+  "id": "__EVENT_ID__",
+  "kind": "scene",
+  "entry": "",
+  "situation": "",
+  "actions": "",
+  "outcome": {
+    "result": "",
+    "nextEventIds": [
+      "__NEXT_EVENT_ID__"
+    ]
+  }
+}

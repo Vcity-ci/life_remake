@@ -9,6 +9,13 @@
   },
   "worldCards": [],
   "progression": {
+    "lifeGrowthActions": {
+      "physique": ["自我锻炼，精进体魄"],
+      "charisma": ["参与人际交往，精进魅力"],
+      "intelligence": ["思考前途、学习与增长见识"],
+      "fortune": ["回顾过往际遇，发现并把握机缘"],
+      "family": ["经营生计，改善家境"]
+    },
     "backgroundPacing": {
       "minYears": 1,
       "maxYears": 3
@@ -195,23 +202,6 @@
         }
       }
     },
-    "growthFocuses": [
-      {
-        "id": "insight",
-        "label": "悟理求证",
-        "description": "先理解规律、试验术法，再以准备充分的方法应对风险。"
-      },
-      {
-        "id": "bond",
-        "label": "结伴互助",
-        "description": "通过请教、协作与兑现承诺学习，重视同道各自的长处。"
-      },
-      {
-        "id": "resolve",
-        "label": "躬行历练",
-        "description": "通过亲自练习、承担任务与复盘失误积累本事，留意身体的承受范围。"
-      }
-    ],
     "completion": {
       "requireCommittedDirection": true,
       "requireDecisionConsequence": true,

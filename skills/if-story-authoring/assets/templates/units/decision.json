@@ -1,0 +1,33 @@
+{
+  "id": "__EVENT_ID__",
+  "kind": "decision",
+  "entry": "",
+  "situation": "",
+  "actions": "",
+  "question": "",
+  "stakes": "",
+  "options": [
+    {
+      "id": "__OPTION_1_ID__",
+      "label": "",
+      "action": "",
+      "outcome": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      }
+    },
+    {
+      "id": "__OPTION_2_ID__",
+      "label": "",
+      "action": "",
+      "outcome": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      }
+    }
+  ]
+}

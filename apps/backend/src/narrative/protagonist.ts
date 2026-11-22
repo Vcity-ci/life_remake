@@ -14,8 +14,6 @@ interface ProtagonistSource {
 
 /** One data projection, split by update frequency for the model's stable prefix. */
 export function protagonistParts(source: ProtagonistSource, options: { includeLocation?: boolean } = {}) {
-  const runtime = source.narrative.actRuntime;
-  const focus = runtime?.growthFocusOptions?.find((item) => item.id === runtime.growthFocusId);
   const assets = source.narrative.assets;
   const location = assets?.locations.find((entry) => entry.id === assets.currentLocationId);
   const labels = source.stats ? resolveNarrativeStatLabels(source.stats, source.narrative.statTierConfig, source.narrative.statTierPresentation) : undefined;
@@ -27,8 +25,7 @@ export function protagonistParts(source: ProtagonistSource, options: { includeLo
     currentState: [
       `你目前${source.age}岁${source.ageStage ? `，处在人生的${source.ageStage.label}阶段` : ""}。`,
       options.includeLocation !== false && location ? `你目前在${location.name}。` : "",
-      labels ? `你的能力基础：${Object.entries(labels).map(([key, label]) => `${statNames[key as keyof Stats]}：${label}`).join("；")}。` : "",
-      focus ? `你的学习与行动方式：${focus.label}——${focus.description}` : ""
+      labels ? `你的能力基础：${Object.entries(labels).map(([key, label]) => `${statNames[key as keyof Stats]}：${label}`).join("；")}。` : ""
     ].filter(Boolean).join("\n")
   };
 }

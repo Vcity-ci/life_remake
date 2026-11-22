@@ -47,7 +47,7 @@ IF 文件使用版本 2。结局标准在允许结束人生的 `acts[].endingDir
 | --- | --- |
 | 世界选择列表 | 首次从 `data/worlds/*.json` 初始化至 `storage/custom-content.json.worlds`，经 bootstrap 提供给前端。已有内容存储不会自动追加新基础世界。 |
 | 世界叙事 | `data/narratives/<worldId>.story.json`；三个内置包均为 v6，按 ID 加载并在进程中缓存。 |
-| 年龄与成长 | 基础世界的 `ageThresholds`，叙事包的 `opening.earlyLife`、`progression.backgroundPacing/growthFocuses/routes/statTiers/statTierPresentation`。 |
+| 年龄与成长 | 基础世界的 `ageThresholds`，叙事包的 `opening.earlyLife`、`progression.backgroundPacing/lifeGrowthActions/routes/statTiers/statTierPresentation`。 |
 | 生存与家境 | 叙事包的 `progression.survival`：阶段风险线、宽限年、风险上限、恢复成功率与体魄缓冲、年度家境支持。 |
 | 主线结束与品质 | `progression.completion` 与 `endingBlueprints`；每条路线有 good / normal / bad 蓝图。 |
 | 天赋 | `data/cards.json` 种子与内容仓储的 cards；模型接收最终选定卡的叙事画像，开局使用 modifiers。 |
@@ -214,4 +214,4 @@ IF 文件使用版本 2。结局标准在允许结束人生的 `acts[].endingDir
 | 世界资料卡 | `data/narratives/world-cards/<worldId>/**/*.json`，每份文件为 `{ worldId, cards }` |
 | IF 子世界包 | `data/narratives/story-packs/**/*.json`，通过 `worldCardRefs` 引用所属世界卡 |
 
-世界卡目录会递归发现并合并；卡片 ID 在同一世界内必须唯一。子世界包不能内嵌卡片正文，包级和幕级引用都必须指向已加载卡片。引用只影响召回优先级，不限制其他世界资料参与故事。唯一模板见 `skills/if-story-authoring/assets/templates/world-cards.example.json`，完整合同见创作 skill。
+世界卡目录会递归发现并合并；卡片 ID 在同一世界内必须唯一。子世界包不能内嵌卡片正文，包级和幕级引用都必须指向已加载卡片。旧流程的引用作为筛选偏好；当前事件组模式使用作者明确引用及公共基础资料，当前行动由单元引用供应。空白模板见[世界资料卡模板](../skills/if-story-authoring/assets/templates/world-cards.example.json)，字段与供应边界见[世界合同](../skills/if-story-authoring/references/world-authoring.md)。

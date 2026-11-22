@@ -8,7 +8,7 @@ import { registerNarrativeParticipants, formatNarrativeRelationship } from "./na
 import { factUpdateContract, parseFactUpdates, prepareNarrativeFactUpdates, normalizeNarrativeHandoffFact, narrativeActFacts } from "./narrative-continuity.js";
 import { createHash } from "node:crypto";
 import { choiceProbability, rollChoice } from "./choice-check.js";
-import { bindEventFlowText, currentEventFlowStep, visibleEventDecisionOptions, eventFlowAttributeRewards, effectiveAttributeRewards, eventFlowEnding } from "./narrative/event-flow.js";
+import { bindEventFlowText, currentEventFlowStep, visibleEventDecisionOptions, eventFlowAttributeRewards, effectiveAttributeRewards, eventFlowEnding, validateEventFlowSceneSource } from "./narrative/event-flow.js";
 import { protagonistIntroduction, statNames } from "./narrative/protagonist.js";
 import { ACT_TRANSITION_LIMIT } from "./narrative/act-preparation.js";
 import type { DirectedDecisionNarrativeOutcome } from "./ai.js";
@@ -3530,7 +3530,8 @@ export function advanceWithDynamicNarrativeScene(
   if (run.narrative.enabled && run.story.mainlineCompleted) {
     throw new Error("dynamic_scene_after_mainline_complete");
   }
-  if (!payload.createsDecision) requireNarrativeNextClock(payload.nextClock);
+  const createsDecision = payload.createsDecision === true;
+  if (!createsDecision) requireNarrativeNextClock(payload.nextClock);
   const knownPatterns = new Set((narrativeWorld.storyPatterns ?? []).map((item) => item.id));
   if (payload.patternIds.some((id) => !knownPatterns.has(id))) throw new Error("dynamic_scene_pattern_invalid");
   const runtimeState = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
@@ -3540,16 +3541,17 @@ export function advanceWithDynamicNarrativeScene(
   if (!runtime || !act) throw new Error("dynamic_scene_act_invalid");
   const knownForces = new Set((narrativeWorld.socialForces ?? []).map((force) => force.id));
   if (payload.forceIds.some((id) => !knownForces.has(id))) throw new Error("dynamic_scene_force_invalid");
+  validateEventFlowSceneSource(run, payload.eventFlow, createsDecision);
+  const ending = !createsDecision ? eventFlowEnding(run, payload.eventFlow) : undefined;
+  const rewards = !createsDecision ? eventFlowAttributeRewards(run, payload.eventFlow) : undefined;
   const fromAge = run.age;
   const sceneAge = payload.sceneAge ?? (shouldHoldSceneAge(run) ? run.age : run.age + 1);
   if (sceneAge !== run.age && sceneAge !== run.age + 1) throw new Error("dynamic_scene_age_invalid");
   const heldAge = sceneAge === run.age;
   run.age = sceneAge;
-  const rewards = !payload.createsDecision ? eventFlowAttributeRewards(run, payload.eventFlow) : undefined;
   const changes = rewards ? effectiveAttributeRewards(run.stats, rewards) : payload.attributeOutcome
     ? approveNarrativeAttributeOutcome(run, world, payload.attributeOutcome, "background", payload.attributePolicy)
     : undefined;
-  const createsDecision = payload.createsDecision === true;
   if (!createsDecision && !changes) {
     throw new Error("dynamic_scene_outcome_required");
   }
@@ -3635,7 +3637,7 @@ export function advanceWithDynamicNarrativeScene(
   refreshRunFame(run);
   if (!heldAge) {
     const rng = seedrandom(`${run.seed}:dynamic-scene:${sceneId}`);
-    if (!eventFlowEnding(run, payload.eventFlow)) updateAnnualSurvivalRisk(run, world, narrativeWorld, `dynamic:${sceneId}`);
+    if (!ending) updateAnnualSurvivalRisk(run, world, narrativeWorld, `dynamic:${sceneId}`);
     if (!run.survivalCrisis) {
       run.ascension = maybeUnlockAscension(run, rng);
     }
@@ -4097,16 +4099,6 @@ export function toClientRun(run: InternalRunState): PublicRunState {
   const statTiers = resolveNarrativeStatTiers(visibleStats, run.narrative.statTierConfig);
   const statTierLabels = resolveNarrativeStatLabels(visibleStats, run.narrative.statTierConfig, run.narrative.statTierPresentation);
   const runtime = run.narrative.actRuntime;
-  const growthFocus = runtime && (runtime.growthFocusOptions?.length ?? 0) > 0
-    ? {
-        selectedId: runtime.growthFocusId,
-        options: runtime.growthFocusOptions!.map((focus) => ({
-          id: focus.id,
-          label: focus.label,
-          description: focus.description
-        }))
-      }
-    : undefined;
   return {
     runId: run.runId,
     worldId: run.worldId,
@@ -4131,7 +4123,6 @@ export function toClientRun(run: InternalRunState): PublicRunState {
     ].filter(Boolean).join("\n") : protagonistIntroduction(run),
     actPlanning: runtime ? { actId: runtime.actId, status: runtime.outline ? "ready" : runtime.preparation?.status ?? "pending",
       bufferedTurns: runtime.preparation?.bufferedTurns ?? 0, bufferLimit: ACT_TRANSITION_LIMIT } : undefined,
-    growthFocus,
     opening: run.narrative.opening
       ? { status: run.narrative.opening.status }
       : undefined,

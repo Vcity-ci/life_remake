@@ -3,7 +3,7 @@ import { buildConversationPromptMessages, keepRecentConversationRounds, projectC
 import OpenAI from "openai";
 import { ZodError } from "zod";
 import { factUpdateContract, parseFactUpdates, relationshipStances, relationshipUpdatesSchema, parseRelationshipUpdates, normalizeNarrativeHandoffFact, isNarrativeFactModelMutable, narrativeActFacts, narrativeContinuityFacts, NarrativeContinuityValidationError } from "./narrative-continuity.js";
-import type { ChoiceCheck, ChoiceRoll, NarrativeActOutline, NarrativeActPreparationResult, NarrativeDecisionBrief, NarrativeIdentityMerge, NarrativeRelationshipUpdate } from "@reroll/shared";
+import type { ChoiceCheck, ChoiceRoll, NarrativeActOutline, NarrativeActPreparationResult, NarrativeDecisionBrief, NarrativeIdentityMerge, NarrativeRelationshipUpdate, NarrativeObservationScope } from "@reroll/shared";
 import { NARRATIVE_ABILITY_DEFINITION, resolvePromptPack,  narrativeToolRule, narrativeProseProfile, narrativeProseProfileInstruction, normalizeNarrativeText, isNarrativePlainText, type PromptPackResolved, type NarrativeTask } from "./narrative-prompts.js";
 import { createHash, randomUUID } from "node:crypto";
 import { parseAssetRetirements } from "./narrative/asset-scope.js";
@@ -23,7 +23,7 @@ import { parseNarrativeActWorldCard, parseEventActPreparation, formatNarrativeAc
 import { eventActPreparationScope, validateEventActPreparation } from "./narrative/act-preparation.js";
 import { eventFlowRoles, validateEventFlowBindings, effectiveAttributeRewards, eventFlowAttributeRewards, type EventFlowRenderInput } from "./narrative/event-flow.js";
 import { committedNarrativeSequence } from "./narrative/history.js";
-import { narrativeLifeGrowthDirections, resolveNarrativeLifeGrowthStat } from "./narrative/life.js";
+import { statNames } from "./narrative/protagonist.js";
 import {
   prepareNarrativeMemoryCuration,
   type NarrativeMemoryCurationResult,
@@ -429,6 +429,8 @@ export interface DynamicNarrativeSceneInput {
   backgroundAttributePolicy: NarrativeAttributePolicy;
   /** Writing theme only; actual changes still come from the final prose. */
   lifeGrowthStat?: StatKey;
+  /** The engine-selected action, shared by prose and settlement. */
+  lifeGrowthAction?: string;
   preparation?: NarrativeTurnEnvelope["preparation"];
 }
 
@@ -463,25 +465,33 @@ export interface DynamicNarrativeSceneResult {
 export async function observeNarrativeAct(
   run: InternalRunState, world: WorldConfig,
   input: { callId: string; actId: string; sourceEventId: string; currentSituation: string; outline: NarrativeActOutline;
-    actContinuationPending?: boolean; eventFlowMode?: boolean },
+    actContinuationPending?: boolean; eventFlowMode?: boolean; observationScope?: NarrativeObservationScope },
   ctx: NarrativeContext
 ): Promise<NarrativeActObservation> {
   const taskContext = isolatedNarrativeTaskContext(ctx, "observation");
   const endingDirections = run.storyPackSnapshot?.acts.find(act => act.id === input.actId)?.endingDirections;
+  const observationScope = input.observationScope ?? (run.storyPackSnapshot?.acts.at(-1)?.id === input.actId ? "run" : "act");
+  if (observationScope === "run" && !endingDirections) throw new Error("narrative_observation_ending_missing");
+  if (input.observationScope === "act" && run.storyPackSnapshot?.acts.at(-1)?.id === input.actId) throw new Error("narrative_observation_final_act_invalid");
   taskContext.narrativePlan!.eventFlowMode = input.eventFlowMode === true;
-  taskContext.narrativePlan!.endingObservation = Boolean(endingDirections);
-  taskContext.narrativePlan!.actBackground = "本幕收束标准：" + input.outline.closureMeaning;
-  const result = await requestNarrativeOutcomeTool(run, world, taskContext, narrativeActObservationTool(Boolean(endingDirections)),
-    narrativeActObservationPrompt({ ...input, storyPack: run.storyPackSnapshot }), {
+  taskContext.narrativePlan!.observationScope = observationScope;
+  taskContext.narrativePlan!.actBackground = observationScope === "act" ? "本幕收束标准：" + input.outline.closureMeaning : undefined;
+  const result = await requestNarrativeOutcomeTool(run, world, taskContext, narrativeActObservationTool(observationScope),
+    narrativeActObservationPrompt({ ...input, observationScope, storyPack: run.storyPackSnapshot }), {
       task: "observation", callId: input.callId + ":act-observer", source: "scene", actId: input.actId,
       parseResult: (raw) => {
         const parsed = parseNarrativeActObservation(raw, input.actId, input.sourceEventId);
+        if ((observationScope === "act" && (parsed.decision === "run_ended" ||
+            ["endingPolarity", "lifeStatus", "deathCause"].some(key => raw[key] !== undefined))) ||
+            (observationScope === "run" && parsed.decision === "act_closed")) {
+          throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "observation_scope_exceeded", path: "decision", received: raw });
+        }
         if (parsed.decision === "run_ended" && (!endingDirections || !endingDirections[parsed.endingPolarity!]?.length)) {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "act_ending_not_available", path: "decision", received: raw });
         }
         if (input.actContinuationPending && parsed.decision === "act_closed") {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "authored_act_continuation_pending", path: "decision",
-            expected: endingDirections ? ["ongoing", "run_ended"] : ["ongoing"], received: parsed.decision });
+            expected: ["ongoing"], received: parsed.decision });
         }
         if (input.actContinuationPending && parsed.decision === "run_ended" && parsed.lifeStatus === "alive" && parsed.endingPolarity !== "bad") {
           throw invalidNarrativeOutcome("narrative_act_observation_invalid", { rule: "authored_life_continuation_pending", path: "decision",
@@ -498,13 +508,14 @@ export async function observeNarrativeAct(
   return result.parsed!;
 }
 
-export function narrativeActObservationTool(endingEnabled = false) {
+export function narrativeActObservationTool(scope: NarrativeObservationScope = "act") {
+  const endingEnabled = scope === "run";
   return { type: "function", function: {
-    name: "observe_act_closure", description: endingEnabled ? "本幕及人生收束判断。" : "本幕收束判断。",
+    name: "observe_act_closure", description: endingEnabled ? "人生收束判断。" : "本幕收束判断。",
     parameters: { type: "object", additionalProperties: false, required: ["decision", "evidence"], properties: {
-      decision: { type: "string", enum: endingEnabled ? ["ongoing", "act_closed", "run_ended"] : ["ongoing", "act_closed"],
+      decision: { type: "string", enum: endingEnabled ? ["ongoing", "run_ended"] : ["ongoing", "act_closed"],
         description: endingEnabled
-          ? "ongoing：本幕尚未收束；act_closed：本幕收束标准已成立，进入后续幕；run_ended：实际人生已符合本幕 IF 结局标准。"
+          ? "ongoing：人生尚未符合本幕 IF 结局标准；run_ended：实际人生已符合本幕 IF 结局标准。"
           : "ongoing：本幕收束标准尚未成立；act_closed：本幕收束标准已成立。" },
       evidence: { type: ["string", "null"], description: "收束时填写实际结果依据；继续时可以为空。" },
       ...(endingEnabled ? { endingPolarity: { type: "string", enum: ["good", "normal", "bad"], description: "仅 run_ended 时填写本幕 IF 标准对应的结局等级。" },
@@ -530,9 +541,9 @@ export function parseNarrativeActObservation(raw: Record<string, unknown>, actId
     actId, sourceEventId, createdAt: Date.now() };
 }
 
-export function narrativeActObservationPrompt(input: { currentSituation: string; actId?: string; actContinuationPending?: boolean; eventFlowMode?: boolean; storyPack?: InternalRunState["storyPackSnapshot"] }): string {
+export function narrativeActObservationPrompt(input: { currentSituation: string; actId?: string; actContinuationPending?: boolean; eventFlowMode?: boolean; observationScope: NarrativeObservationScope; storyPack?: InternalRunState["storyPackSnapshot"] }): string {
   const pack = input.storyPack;
-  const endingDirections = pack?.acts.find(act => act.id === input.actId)?.endingDirections;
+  const endingDirections = input.observationScope === "run" ? pack?.acts.find(act => act.id === input.actId)?.endingDirections : undefined;
   return [endingDirections ? "本幕 IF 结局标准：" + JSON.stringify(endingDirections) : "",
     input.actContinuationPending ? endingDirections
       ? "事件接续：仍有已配置的同幕后续，正常存活时继续承接；实际死亡或事业败亡可依据本幕结局标准判断。"
@@ -625,9 +636,9 @@ export function narrativeTurnPlanTools(input: NarrativeTurnEnvelope): Record<str
         flowBindings: { type: "array", description: "只为待命名身份 ID 提交名称；已有名称复用，不重复提交。待命名集合为空时填 []。", items: { type: "object", additionalProperties: false,
           required: ["roleId", "name"], properties: { roleId: { type: "string" }, name: { type: "string", description: "只填名称，不附加处境或经历。" } } } },
         characterInitialStates: { type: "array", description: "只为待初始化人物 ID 定义一次性初值；集合为空时填 []。目的可以指向未来；具体行动与取得的结果不作为已发生事实。未知可选字段省略。", items: { type: "object", additionalProperties: false,
-          required: ["roleId", "goal", "forces", "relationships"], properties: {
-            roleId: { type: "string" }, goal: { type: "string", description: "人物自身的目的。" }, forces: { type: "string", description: "人物能依靠的力量、资源或能力。" },
-            relationships: { type: "string", description: "与其他人物或组织的既有关系。" }, role: { type: "string", description: "已成立的职责。" },
+          required: ["roleId"], properties: {
+            roleId: { type: "string" }, goal: { type: "string", description: "可能影响主角本幕经历的人物目的。" }, forces: { type: "string", description: "与主角交集有关的人物资源或能力。" },
+            relationships: { type: "string", description: "与主角经历相关的既有关系。" }, role: { type: "string", description: "已成立的职责。" },
             livelihood: { type: "string", description: "已成立的生计。" }, locationRoleId: { type: "string", description: "可选，引用地点目录的 roleId；未知时省略。" },
             temporaryCondition: { type: "string", description: "已经成立的临时处境。" }
           } } }
@@ -1357,9 +1368,10 @@ function buildSystemPrompt(
   mode: SystemPromptMode, task?: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation", presetAssets = false
 ): string {
   const effectiveTask: NarrativeTask = task ?? (mode === "ending" ? "ending" : mode === "year" ? "background" : "rendering");
-  const contract = narrativeTaskContract(effectiveTask, planningPurpose, _ctx.narrativePlan?.eventFlowMode, presetAssets, _ctx.narrativePlan?.lifeProse, _ctx.narrativePlan?.lifePurpose, _ctx.narrativePlan?.endingObservation);
+  const contract = narrativeTaskContract(effectiveTask, planningPurpose, _ctx.narrativePlan?.eventFlowMode, presetAssets, _ctx.narrativePlan?.lifeProse, _ctx.narrativePlan?.lifePurpose, _ctx.narrativePlan?.observationScope);
   return [
-    "你在一个由本地引擎裁决状态、由模型完成规划或表达的可控叙事游戏中工作。每次请求只履行当前任务。",
+    contract.producesPlayerProse ? "只完成下述写作任务。" :
+      "你在一个由本地引擎裁决状态、由模型完成规划或表达的可控叙事游戏中工作。每次请求只履行当前任务。",
     normalizeNarrativeText(promptPack.userInputGuardRule),
     normalizeNarrativeText(promptPack.restrictedContentRule),
     contract.systemInstruction,
@@ -3117,7 +3129,7 @@ async function requestNarrativeOutcomeTool<T = never>(
   }
 }
 
-export function interruptedBackgroundTask(run: InternalRunState, fromAge: number, events: YearEvent[]) {
+export function interruptedBackgroundTask(run: InternalRunState, fromAge: number, events: YearEvent[], lifeGrowth?: { stat: StatKey; action: string }, aftermathFocus?: string) {
   const tool = {
     type: "function", function: {
       name: "render_background_segment",
@@ -3130,6 +3142,8 @@ export function interruptedBackgroundTask(run: InternalRunState, fromAge: number
   };
   const prompt = [
     `本段实际经历从${fromAge}岁至${run.age}岁。`,
+    ...(lifeGrowth ? [`本段成长属性：${statNames[lifeGrowth.stat]}。`, `本段行动：${lifeGrowth.action}`] : []),
+    ...(aftermathFocus ? [`本段主事：${aftermathFocus}`] : []),
     `已结算的年度变化：${events.map((event) => `${event.age}岁：${formatDelta(event.statChanges)}`).join("；")}。`,
     `这段岁月止于濒死处境：${run.survivalCrisis?.cause ?? ""}。人物尚待作出求生选择。`,
     "依据这些已经发生的结果叙述生活经过，在本段终点停下。"
@@ -3139,9 +3153,9 @@ export function interruptedBackgroundTask(run: InternalRunState, fromAge: number
 
 export async function renderInterruptedBackground(
   run: InternalRunState, world: WorldConfig, ctx: NarrativeContext,
-  fromAge: number, events: YearEvent[], socialForces: NarrativeSocialForceReference[] = []
+  fromAge: number, events: YearEvent[], socialForces: NarrativeSocialForceReference[] = [], lifeGrowth?: { stat: StatKey; action: string }, aftermathFocus?: string
 ): Promise<Pick<DynamicNarrativeSceneResult, "handoff" | "narrative" | "assetActivity" | "assetUpdates" | "participants">> {
-  const { tool, prompt } = interruptedBackgroundTask(run, fromAge, events);
+  const { tool, prompt } = interruptedBackgroundTask(run, fromAge, events, lifeGrowth, aftermathFocus);
   const result = await requestNarrativeOutcomeTool(run, world, ctx, tool, prompt, {
     task: "background", age: run.age, ageRange: { fromAge, toAge: run.age },
     contracts: { activity: true, assets: "declarations" },
@@ -3415,21 +3429,26 @@ export function dynamicNarrativeScenePrompt(
     input.presentation === "summary"
       ? `本轮实际年龄区间：${input.backgroundAgeRange.fromAge}-${input.backgroundAgeRange.toAge}岁；成长标签逐年应用。`
       : `本轮实际年龄：${input.sceneAge}岁。`,
-    input.lifeGrowthStat ? "本段成长方向：" + narrativeLifeGrowthDirections[input.lifeGrowthStat] + "。" : "",
+    input.lifeGrowthStat ? "本段成长属性：" + statNames[input.lifeGrowthStat] + "。" : "",
+    input.lifeGrowthAction ? "本段行动：" + input.lifeGrowthAction : "",
     `最终正文：${narrative}`,
     `属性工具规则：${describeNarrativeAttributePolicy(policy)}`
   ].filter(Boolean).join("\n");
 }
 
 export function dynamicNarrativeRenderPrompt(input: DynamicNarrativeSceneInput, previousAge: number): string {
+  const focus = input.preparation?.aftermathFocus;
   return [
-    input.preparation?.lifeRange
+    input.preparation?.lifeRange && !focus
       ? `整段生活区间：${input.preparation.lifeRange.fromAge}—${input.preparation.lifeRange.throughAge}岁；本次覆盖：${input.backgroundAgeRange.fromAge}—${input.backgroundAgeRange.toAge}岁。`
       : input.presentation === "summary"
       ? "本段年龄区间：" + input.backgroundAgeRange.fromAge + "—" + input.backgroundAgeRange.toAge + "岁。"
       : "本段年龄：" + input.sceneAge + "岁；" + (input.sceneAge === previousAge
         ? "在当前岁内继续经历。" : "本段覆盖从" + previousAge + "岁到" + input.sceneAge + "岁的岁月。"),
-    input.lifeGrowthStat ? "本段成长方向：" + narrativeLifeGrowthDirections[input.lifeGrowthStat] + "。" : "",
+    input.lifeGrowthStat ? "本段成长属性：" + statNames[input.lifeGrowthStat] + "。" : "",
+    input.lifeGrowthAction ? "本段行动：" + input.lifeGrowthAction : "",
+    focus ? "本段主事：" + focus.text : "",
+    focus?.continuing ? "本段承接求生后的新处境，写危机怎样改变主角接下来的生活。" : "",
     input.flowEvent?.situation ? (input.flowEvent.actions ? "本段新增条件：" : "本段经历：") + input.flowEvent.situation : "",
     input.flowEvent?.actions ? "本段行动：" + input.flowEvent.actions : "",
     input.flowEvent?.result ? (input.flowEvent.kind === "life" ? "本段结果：" : "本段结果（由本次正文呈现）：") + input.flowEvent.result : "",
@@ -3437,7 +3456,7 @@ export function dynamicNarrativeRenderPrompt(input: DynamicNarrativeSceneInput, 
     input.flowEvent?.options ? "待玩家决定的行动：" + JSON.stringify(input.flowEvent.options) : "",
     input.flowEvent?.rules ? "本次处置规则：" + JSON.stringify(input.flowEvent.rules) : "",
     input.flowEvent?.ruleStats ? "本次规则所据的实际属性：" + JSON.stringify(input.flowEvent.ruleStats) : "",
-    narrativeProseProfileInstruction(narrativeProseProfile(input.presentation === "summary" ? "summary" : "scene")),
+    input.lifeGrowthAction ? "用一两句话简述这段时间做了什么。" : narrativeProseProfileInstruction(narrativeProseProfile(input.presentation === "summary" ? "summary" : "scene")),
     input.choiceCheck ? "出现抉择时的核查属性：" + {
       family: "家境：资源、信用与背景", intelligence: "智力：理解、推理与判断",
       charisma: "魅力：沟通、影响与信任", fortune: "气运：不确定机会与际遇", physique: "体魄：体能、耐力与战斗执行"
@@ -3469,18 +3488,18 @@ function generationChanges(
     assetUpdates: result.assetUpdates, factUpdates: result.factUpdates };
 }
 
-function withNarrativeLifeGrowthStat(run: InternalRunState, input: DynamicNarrativeSceneInput): DynamicNarrativeSceneInput {
+function preparedNarrativeLifeInput(input: DynamicNarrativeSceneInput): DynamicNarrativeSceneInput {
   const daily = input.presentation === "summary" && !input.flowEvent &&
     !(input.preparation?.mode === "life_interval" && input.preparation.lifePurpose === "aftermath");
-  return { ...input, lifeGrowthStat: daily
-    ? input.lifeGrowthStat ?? resolveNarrativeLifeGrowthStat(run, input.backgroundAgeRange, input.preparation?.deficits)
-    : undefined };
+  if (!daily) return { ...input, lifeGrowthStat: undefined, lifeGrowthAction: undefined };
+  if (!input.lifeGrowthStat || !input.lifeGrowthAction?.trim()) throw invalidNarrativeOutcome("daily_life_action_missing");
+  return input;
 }
 
 export async function generateDynamicNarrativeScene(
   run: InternalRunState, world: WorldConfig, input: DynamicNarrativeSceneInput, ctx: NarrativeContext
 ): Promise<DynamicNarrativeSceneResult> {
-  input = withNarrativeLifeGrowthStat(run, input);
+  input = preparedNarrativeLifeInput(input);
   if (ctx.narrativePlan) {
     ctx.narrativePlan.lifeProse = input.flowEvent?.kind === "life" && !input.flowEvent.actions;
     ctx.narrativePlan.lifePurpose = input.preparation?.mode === "life_interval" ? input.preparation.lifePurpose ?? "daily" : "daily";
@@ -3570,7 +3589,7 @@ export async function settleDynamicNarrativeScene(
 ): Promise<DynamicNarrativeSceneResult> {
   if (scene.createsDecision) return scene;
   if (scene.turnKind === "scene" && eventFlowAttributeRewards(run, scene.flowSource)) return { ...scene, attributeEffects: [] };
-  input = withNarrativeLifeGrowthStat(run, input);
+  input = preparedNarrativeLifeInput(input);
   const tools = dynamicNarrativeSceneTools(input);
   const parseEffects = (raw: Record<string, unknown>) => parseNarrativeEffects(raw.effects,
     scene.turnKind === "background" ? input.backgroundAttributePolicy : input.attributePolicy!,

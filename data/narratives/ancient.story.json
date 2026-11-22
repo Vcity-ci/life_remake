@@ -1,7 +1,7 @@
 {
   "version": 10,
   "worldId": "ancient",
-  "storyBible": "景元十九年秋，大衍已承平二百三十七年。清丈新政触动地方士族，土地兼并、国库吃紧、边军欠饷与流民问题并存。北方诸部正由分散袭扰转向联合征战；东洲海商活跃于合法海贸与走私，南洲宗族和教门在灾年争夺庇护与人心。",
+  "storyBible": "景元十九年秋，大衍已承平二百三十七年。土地兼并、国库吃紧、边军欠饷与流民问题并存。北方诸部正由分散袭扰转向联合征战；东洲海商活跃于合法海贸与走私，南洲宗族和教门在灾年争夺庇护与人心。",
   "opening": {
     "earlyLife": {
       "maxAge": 3
@@ -10,6 +10,13 @@
   "worldCards": [],
   "sceneArchetypes": [],
   "progression": {
+    "lifeGrowthActions": {
+      "physique": ["亲手搬运粮袋，锻炼肩背", "练剑", "跑步"],
+      "intelligence": ["阅读品评书中见闻，加深对世事万物的理解，必要时向长辈或师友请教", "研读战报", "总结战术"],
+      "charisma": ["帮药铺采药", "协助工匠制作器物", "帮助亲邻处理小事"],
+      "fortune": ["观察路边一块石头的纹理", "观察一棵树新长的枝叶", "观察屋前日影移动", "观察当晚月亮的形状"],
+      "family": ["种植作物，靠生产劳动改善生活", "牧养牲畜，靠生产劳动改善生活", "修补家中一件用具，改善生活"]
+    },
     "backgroundPacing": {
       "minYears": 1,
       "maxYears": 3
@@ -196,23 +203,6 @@
         }
       }
     },
-    "growthFocuses": [
-      {
-        "id": "insight",
-        "label": "审势求解",
-        "description": "先观察局势、请教有经验的人，再用推理与准备寻找可行办法。"
-      },
-      {
-        "id": "bond",
-        "label": "结伴立信",
-        "description": "通过合作、互助与兑现承诺学习，借助同伴与乡里的长处。"
-      },
-      {
-        "id": "resolve",
-        "label": "躬行历练",
-        "description": "亲手练习、承担实际任务并从失误中学习，重视纪律与恢复。"
-      }
-    ],
     "completion": {
       "requireCommittedDirection": true,
       "requireDecisionConsequence": true,

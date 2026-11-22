@@ -132,7 +132,7 @@ npm run build
 
 加载器发现 IF 文件，不在引擎绑定路线数量。开局快照所选路线及事件骨架；编辑文件不回改进行中的故事。世界卡描述局势和条件，正文负责实际发生的经历。
 
-使用[创作 skill](./skills/if-story-authoring/SKILL.md)与AI协作，先对齐设定和具体故事，再按[世界](./skills/if-story-authoring/references/world-authoring.md)、[IF](./skills/if-story-authoring/references/if-authoring.md)或[事件](./skills/if-story-authoring/references/event-authoring.md)合同填写[对应模板](./skills/if-story-authoring/assets/templates)。可以单独创作一层，开发者将交付文件粘贴到合同指定目录。模板用于示范格式与引用，加载通过不代表故事已经验收。运行机制见[事件组实现](./docs/EVENT_FLOW_IMPLEMENTATION.md)。
+使用[创作 skill](./skills/if-story-authoring/SKILL.md)与AI协作，先确认设定和具体故事，再按[世界](./skills/if-story-authoring/references/world-authoring.md)、[IF](./skills/if-story-authoring/references/if-authoring.md)或[事件](./skills/if-story-authoring/references/event-authoring.md)合同填写[空白骨架](./skills/if-story-authoring/assets/templates)及[五种单元片段](./skills/if-story-authoring/assets/templates/units)。可单独创作一层；合同内有逐鹿字段实例。开发者将填写完整并校验的文件粘贴到指定目录，片段不单独挂载。空白模板只保证JSON可解析，文件加载通过也不代表故事已经验收。运行机制见[事件组实现](./docs/EVENT_FLOW_IMPLEMENTATION.md)。
 
 首次运行会初始化 `storage/custom-content.json`；已有安装增加世界时需同步其世界列表。修改静态内容后重启后端，新规则以新局验证。
 

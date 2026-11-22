@@ -19,7 +19,7 @@
 
 - [创作 skill](../skills/if-story-authoring/SKILL.md)：与作者确认内容，再按合同与模板产出文件。
 - [世界合同](../skills/if-story-authoring/references/world-authoring.md)、[IF 合同](../skills/if-story-authoring/references/if-authoring.md)、[事件合同](../skills/if-story-authoring/references/event-authoring.md)。
-- [制作模板](../skills/if-story-authoring/assets/templates)：合法格式及引用示例。
+- [空白模板](../skills/if-story-authoring/assets/templates)与[单元片段](../skills/if-story-authoring/assets/templates/units)：按合同填入已确认内容，合并为完整文件后校验；逐鹿字段实例见三份合同。
 - [从小说与设定整理素材](NOVEL_DISTILLATION_GUIDE.md)：识别原作事实、世界规律及可改编的经历。
 
 实际世界和剧情文件位于 `data/`。本地作者表不属于运行材料；请求抓包、完整生成故事、存档和密钥不随仓库发布。

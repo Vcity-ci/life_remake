@@ -1,6 +1,6 @@
 {
   "id": "ancient.jianghu-master",
-  "revision": "2.0.0",
+  "revision": "2.0.1",
   "protocolVersion": 3,
   "actEntries": {
     "ancient.jianghu-master.apprenticeship": [
@@ -460,6 +460,7 @@
               "id": "graduate",
               "condition": "已经完成所选师承的学习和实际行动，依据当前属性落实实际层级。",
               "disposition": "你出师并带着真实所学、功过与关系开始独立江湖生活。武艺可达一流，但不把一流设为出师必须补考的条件。",
+              "observationScope": "act",
               "endsFlow": true,
               "nextFlowIds": []
             }
@@ -597,6 +598,7 @@
               "id": "graduate",
               "condition": "已经完成所选师承的学习和实际行动，依据当前属性落实实际层级。",
               "disposition": "你出师并带着真实所学、功过与关系开始独立江湖生活。武艺可达一流，但不把一流设为出师必须补考的条件。",
+              "observationScope": "act",
               "endsFlow": true,
               "nextFlowIds": []
             }
@@ -734,6 +736,7 @@
               "id": "graduate",
               "condition": "已经完成所选师承的学习和实际行动，依据当前属性落实实际层级。",
               "disposition": "你出师并带着真实所学、功过与关系开始独立江湖生活。武艺可达一流，但不把一流设为出师必须补考的条件。",
+              "observationScope": "act",
               "endsFlow": true,
               "nextFlowIds": []
             }
@@ -1800,6 +1803,7 @@
               "action": "争取盟主职权，以已有师承和交往承担武林共同事务。",
               "outcome": {
                 "result": "你已向师门和相交的朋友说明自己要争取武林共同事务的领导，安排好此行与本门的联系。道路已定，仍保有当前实际武艺和身份。",
+                "observationScope": "act",
                 "endsFlow": true,
                 "nextFlowIds": []
               }
@@ -1810,6 +1814,7 @@
               "action": "带着真实所学与功过回门授艺，让弟子和生计有可延续的道路。",
               "outcome": {
                 "result": "你已向师长和朋友说明回门授艺的决定，结束眼下的行旅，安排返门；当前所学、损失与关系原样承接。",
+                "observationScope": "act",
                 "endsFlow": true,
                 "nextFlowIds": []
               }
@@ -1820,6 +1825,7 @@
               "action": "从现有关系与伤势出发退出争位，在实际家计、亲友与日常中安顿。",
               "outcome": {
                 "result": "你已把退出争斗的决定告知相关亲友，处理眼下约定，带着实际家计、伤势和所得离开这场争位。",
+                "observationScope": "act",
                 "endsFlow": true,
                 "nextFlowIds": []
               }
@@ -2224,6 +2230,7 @@
           "situation": "交棒后，你过自己的晚年，旧友、家人和门人按实际生死与关系来往，伤势与衰老改变生活方式。",
           "outcome": {
             "result": "这段领导人生的实际成果、交接与晚年都已经形成，可以据此评价一生；不在结局前临时新开大战。",
+            "observationScope": "run",
             "endsFlow": true,
             "nextFlowIds": []
           },
@@ -2439,6 +2446,7 @@
           "situation": "你在实际形成的生活里度过晚年，旧友各有生死离合，门人已独立。交代几件属于你自己的晚年生活变化，让这一生真正走过后半程。",
           "outcome": {
             "result": "授艺或退居的后半生和晚年已经发生，可以根据真实成果与损失收束人生，不因没有盟主称号把它判为败亡。",
+            "observationScope": "run",
             "endsFlow": true,
             "nextFlowIds": []
           },

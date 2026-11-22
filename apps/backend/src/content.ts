@@ -439,6 +439,14 @@ function mergeNarrativeComponentCatalog(
 export function validateNarrativeWorldFactContract(
   definition: NarrativeWorldDefinition
 ): NarrativeWorldDefinition {
+  if (definition.version >= 10 || definition.progression) {
+    const stats = ["intelligence", "charisma", "family", "fortune", "physique"] as const;
+    const actions = definition.progression?.lifeGrowthActions;
+    if (!actions || Object.keys(actions).length !== stats.length || stats.some(stat =>
+      !Array.isArray(actions[stat]) || !actions[stat].length || actions[stat].some(action => typeof action !== "string" || !action.trim()))) {
+      throw new Error(`${definition.worldId}_life_growth_actions_invalid`);
+    }
+  }
   if (definition.version >= 8 && !(definition.worldCards?.length)) {
     throw new Error(`${definition.worldId}_world_cards_required`);
   }

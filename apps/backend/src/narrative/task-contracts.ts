@@ -1,4 +1,5 @@
 import type { NarrativeTask } from "../narrative-prompts.js";
+import type { NarrativeObservationScope } from "@reroll/shared";
 
 export type NarrativeTaskIdentity = "planner" | "adjudicator" | "writer" | "extractor" | "curator";
 export type NarrativeInteractionState = "none" | "choice_pending" | "choice_resolved" | "ending_pending" | "ending_locked";
@@ -28,11 +29,10 @@ const duties: Partial<Record<NarrativeTask, string>> = {
   ending: "用一段简短的文字总结并评价本局人生。",
   continuity: "对照本批实际对话，判断相关对象是否仍有持续作用，并维护其现状。只提交真正改变的字段、条目或关系；合并同一身份，撤下没有持续作用的登记。未变或无依据的内容省略，不转写经过。",
   curation: "将这一时期的正文压缩成简短的大事记，供后续续写。用两三句话概括重要转折与已经落定的结果，省略日常动作、对话和办理过程。不补充原文没有的事实。",
-  observation: "依据收束含义及 IF 整体方向与结局标准，判断实际历史应继续当前幕（ongoing）、结束本幕进入下一幕（act_closed），还是整局已经形成结局（run_ended）。收束提交实际结果依据；整局结束同时提交结局等级。局部受挫不自动判负，已经符合结局标准的实际结果也不因未来仍可能翻盘而强行继续。未来安排不是已发生的证据，最后一幕收束须同时判断整局结局。",
   settlement: "根据本轮最终正文与属性规则提取实际变化。"
 };
 
-export function narrativeTaskContract(task: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation", eventFlow = false, presetAssets = false, lifeProse = false, lifePurpose: "daily" | "aftermath" = "daily", endingObservation = false): NarrativeTaskContract {
+export function narrativeTaskContract(task: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation", eventFlow = false, presetAssets = false, lifeProse = false, lifePurpose: "daily" | "aftermath" = "daily", observationScope: NarrativeObservationScope = "act"): NarrativeTaskContract {
   const identity = identities[task];
   let duty = task === "planning"
     ? planningPurpose === "initial"
@@ -44,10 +44,10 @@ export function narrativeTaskContract(task: NarrativeTask, planningPurpose?: "in
   if (eventFlow && (task === "rendering" || task === "dynamic")) duty = "你是人生叙事游戏的主持人。依据本幕局势、当前人物和实际历史，讲述本段事件中主角与各方的行动。已给定的本段结果由这次正文落实；开放抉择时停在玩家作答前。";
   if (lifeProse && (task === "rendering" || task === "dynamic")) duty = duties.background!;
   if (task === "background") duty = lifePurpose === "aftermath"
-    ? "根据前段事件已经发生的结果，从主角与身边人的生活变化、主角的个人感悟、主角对环境变化的观察中，选择一个维度展开。不能与前几岁已经写过的场景、事件、意象重复。"
-    : "在当前处境下，围绕本段成长方向写主角的日常生活。不能与前几岁已经写过的场景、事件、意象重复。";
-  if (task === "observation") duty = endingObservation
-    ? "仅依据实际正文与收束标准判断结果，不推测剧情发展。尚未收束返回 ongoing；本幕结果已成立且还有下一幕时返回 act_closed；人生已符合本幕 IF 结局标准时返回 run_ended，并确认结局等级与主角生死。"
+    ? "写出本段新变化怎样进入主角的生活。"
+    : "用一两句话简述主角在当前处境下进行的本段生活行动。";
+  if (task === "observation") duty = observationScope === "run"
+    ? "仅依据实际正文与本幕 IF 结局标准判断人生结果，不推测剧情发展。尚未符合标准返回 ongoing；人生已符合标准时返回 run_ended，并确认结局等级与主角生死。"
     : "仅依据实际正文与收束标准判断整幕结果，不推测剧情发展。尚未收束返回 ongoing；本幕结果已成立时返回 act_closed。";
   if (presetAssets && task === "continuity") duty = "根据本组已经发生的正文，更新预设资产的当前状态。只提交变化后的值；已失效的值清除，未变或不明的字段省略。";
   return { task, identity, usesNarratorVoice: identity === "writer",

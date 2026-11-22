@@ -10,8 +10,12 @@ const positiveStats = z.object({ intelligence: z.number().int().positive().optio
   fortune: z.number().int().positive().optional(), physique: z.number().int().positive().optional() })
   .strict().refine(value => Object.keys(value).length > 0, "attribute_map_empty");
 const lifeBeforeSchema = z.object({ minYears: z.number().int().nonnegative(),
-  maxYears: z.number().int().nonnegative(), purpose: z.enum(["daily", "aftermath"]).optional() }).strict()
-  .refine((range) => range.maxYears >= range.minYears, "life_interval_range_invalid");
+  maxYears: z.number().int().nonnegative(), purpose: z.enum(["daily", "aftermath"]).optional(),
+  aftermathFocuses: z.array(text).min(1).optional() }).strict()
+  .refine((range) => range.maxYears >= range.minYears, "life_interval_range_invalid")
+  .refine(({ aftermathFocuses, minYears, purpose }) => !aftermathFocuses ||
+    purpose === "aftermath" && minYears >= aftermathFocuses.length && new Set(aftermathFocuses).size === aftermathFocuses.length,
+  "life_interval_aftermath_focuses_invalid");
 const worldCardRefs = z.array(text).optional();
 const unitFields = { actions: text.optional(), situation: z.string().trim() };
 const endingSchema = z.object({ polarity: z.enum(["good", "normal", "bad"]),
@@ -19,6 +23,7 @@ const endingSchema = z.object({ polarity: z.enum(["good", "normal", "bad"]),
   .refine(value => value.lifeStatus === "dead" ? Boolean(value.deathCause) : value.deathCause === undefined, "ending_death_cause_invalid");
 const resultSchema = z.object({ result: text, grantItems: z.array(text).optional(),
   ending: endingSchema.optional(),
+  observationScope: z.enum(["act", "run"]).optional(),
   attributeRewards: positiveStats.optional(),
   consumeItems: z.array(text).optional(), endsFlow: z.boolean().optional(),
   nextEventIds: z.array(text).optional(), nextFlowIds: z.array(text).optional() }).strict();
@@ -34,6 +39,7 @@ const eventSchema = z.union([
   z.object({ id: text, kind: z.literal("settlement"), entry: text.optional(), worldCardRefs, lifeBefore: lifeBeforeSchema.optional(), ...unitFields,
     rules: z.array(z.object({ id: text, condition: text, situation: z.string().trim().optional(), disposition: text, grantItems: z.array(text).optional(),
       ending: endingSchema.optional(),
+      observationScope: z.enum(["act", "run"]).optional(),
       attributeRewards: positiveStats.optional(),
       consumeItems: z.array(text).optional(), endsFlow: z.boolean().optional(), nextEventIds: z.array(text).optional(), nextFlowIds: z.array(text).optional() }).strict()).min(1) }).strict()
 ]);
@@ -67,6 +73,9 @@ export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeSto
       group.assetRoles?.some((id) => !roleIds.has(id))) throw new Error("event_flow_group_reference_invalid");
     let hasExit = false;
     for (const event of group.events) {
+      if (event.lifeBefore?.aftermathFocuses?.some(focus => referencedEventRoles([focus]).some(id => !roleIds.has(id)))) {
+        throw new Error("event_flow_aftermath_role_invalid");
+      }
       const results = event.kind === "decision" ? event.options.map((option) => option.outcome)
         : event.kind === "choice" ? event.options.flatMap((option) => [option.success, option.failure])
         : event.kind === "settlement" ? event.rules : [event.outcome];
@@ -79,6 +88,14 @@ export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeSto
       hasExit ||= results.some((result) => result.endsFlow === true || result.ending);
       if (results.some((result) => [...(result.grantItems ?? []), ...(result.consumeItems ?? [])].some((id) => !itemIds.has(id)))) throw new Error("event_flow_result_item_invalid");
       for (const result of results) {
+        if (result.observationScope) {
+          if (result.ending || result.endsFlow !== true || result.nextEventIds !== undefined || result.nextFlowIds?.length) {
+            throw new Error("event_flow_observation_exit_invalid");
+          }
+          if (group.actIds.some(id => result.observationScope === "run"
+            ? !pack.acts.find(act => act.id === id)?.endingDirections
+            : pack.acts.at(-1)?.id === id)) throw new Error("event_flow_observation_scope_invalid");
+        }
         if (result.ending) {
           if (result.nextEventIds !== undefined || result.nextFlowIds !== undefined) throw new Error("event_flow_ending_has_continuation");
           continue;
@@ -87,6 +104,9 @@ export function validateNarrativeEventFlow(raw: unknown, pack: Pick<NarrativeSto
             result.nextFlowIds?.some((id) => !flow.groups.some((candidate) => candidate.id === id && candidate.actIds.some((act) => group.actIds.includes(act))))) throw new Error("event_flow_continuation_invalid");
         if (flow.actEntries && (result.endsFlow ? result.nextEventIds !== undefined || result.nextFlowIds === undefined
           : result.nextEventIds === undefined || result.nextEventIds.length === 0 || result.nextFlowIds !== undefined)) throw new Error("event_flow_continuation_missing");
+        if (result.endsFlow && result.nextFlowIds?.length === 0 && !result.observationScope) {
+          throw new Error("event_flow_observation_scope_missing");
+        }
       }
     }
     if (group.routing === "planned" && !hasExit) throw new Error("event_flow_exit_missing");
@@ -186,21 +206,60 @@ export function currentEventFlowStep(run: InternalRunState): EventFlowStep | und
 }
 
 /** Ordinary years are counted by committed age, never by generation attempts. */
-export function prepareEventFlowLifeInterval(run: InternalRunState) {
+export function prepareEventFlowLifeInterval(run: InternalRunState, backgroundMaxYears = 3, deferFocused = false) {
   if (run.narrative.version < 20) return undefined;
   const step = currentEventFlowStep(run);
   if (!step?.event.lifeBefore) return undefined;
   const state = run.narrative.eventFlow!;
-  const { minYears, maxYears, purpose = "daily" } = step.event.lifeBefore;
+  const { minYears, maxYears, purpose = "daily", aftermathFocuses } = step.event.lifeBefore;
+  if (aftermathFocuses && deferFocused) return undefined;
   let interval = state.lifeInterval;
   if (!interval || interval.actId !== state.actId || interval.flowId !== step.flow.id || interval.nodeId !== step.event.id) {
     const random = seedrandom(`${run.seed}:event-life:${state.actId}:${step.flow.id}:${step.event.id}`)();
-    const years = minYears + Math.floor(random * (maxYears - minYears + 1));
+    const max = aftermathFocuses ? Math.min(maxYears, aftermathFocuses.length * backgroundMaxYears) : maxYears;
+    if (max < minYears) throw new Error("event_flow_aftermath_span_invalid");
+    const years = minYears + Math.floor(random * (max - minYears + 1));
     interval = state.lifeInterval = { actId: state.actId, flowId: step.flow.id, nodeId: step.event.id,
       fromAge: run.age, throughAge: run.age + years };
   }
   const remainingYears = Math.max(0, interval.throughAge - run.age);
-  return remainingYears ? { ...interval, remainingYears, purpose } : undefined;
+  if (!remainingYears) return undefined;
+  const focus = aftermathFocuses && currentAftermathFocus(interval, aftermathFocuses, run.age);
+  return { ...interval, remainingYears, purpose, focus };
+}
+
+function currentAftermathFocus(interval: { fromAge: number; throughAge: number }, focuses: string[], age: number) {
+  const years = interval.throughAge - interval.fromAge;
+  const base = Math.floor(years / focuses.length);
+  const extra = years % focuses.length;
+  let end = interval.fromAge;
+  for (const [index, text] of focuses.entries()) {
+    const start = end;
+    end += base + Number(index < extra);
+    if (age < end) return { text, throughAge: end, continuing: age > start };
+  }
+}
+
+export function referencedEventRoles(texts: ReadonlyArray<string | undefined>): string[] {
+  return [...new Set(texts.flatMap(text => [...(text ?? "").matchAll(/\{\{([^{}]+)\}\}/g)].map(match => match[1])))];
+}
+
+export function eventWritingRoleIds(run: InternalRunState, step: EventFlowStep, selected?: { optionId: string; result: string }): string[] {
+  const { event } = step;
+  const texts = [event.situation, event.actions];
+  if (event.kind === "life" || event.kind === "scene") texts.push(event.outcome.result);
+  if (event.kind === "settlement") {
+    for (const rule of event.rules) texts.push(rule.condition, rule.situation, rule.disposition);
+  }
+  if (event.kind === "choice" || event.kind === "decision") {
+    if (selected) texts.push(event.options.find(option => option.id === selected.optionId)?.action, selected.result);
+    else {
+      texts.push(event.question, event.stakes);
+      const visibleIds = event.kind === "decision" ? new Set(visibleEventDecisionOptions(run, step).map(option => option.id)) : undefined;
+      for (const option of event.options) if (!visibleIds || visibleIds.has(option.id)) texts.push(option.action, option.label);
+    }
+  }
+  return referencedEventRoles(texts);
 }
 
 /** Admission is latched at group entry, independently of the once-per-act admission. */
@@ -266,7 +325,7 @@ export function visibleEventDecisionOptions(run: InternalRunState, step: EventFl
 
 /** Only the authored result owns numeric rewards; a model cannot supply them. */
 export function eventFlowAttributeRewards(run: InternalRunState, source?: import("@reroll/shared").NarrativeEventFlowSource) {
-  if (!source || run.storyPackSnapshot?.eventFlow?.protocolVersion !== 3) return undefined;
+  if (!source || source.outcome === "pending" || run.storyPackSnapshot?.eventFlow?.protocolVersion !== 3) return undefined;
   const step = currentEventFlowStep(run);
   if (!step || step.flow.id !== source.flowId || step.event.id !== source.nodeId || step.eventIndex !== source.eventIndex) throw new Error("event_flow_reward_source_invalid");
   return eventFlowResult(run, source.outcome).attributeRewards;
@@ -278,6 +337,20 @@ export function eventFlowEnding(run: InternalRunState, source?: import("@reroll/
   const step = currentEventFlowStep(run);
   if (!step || step.flow.id !== source.flowId || step.event.id !== source.nodeId || step.eventIndex !== source.eventIndex) throw new Error("event_flow_ending_source_invalid");
   return eventFlowResult(run, source.outcome).ending;
+}
+
+/** Scene generation may open a choice, but only completed scenes own a result. */
+export function validateEventFlowSceneSource(
+  run: InternalRunState, source: import("@reroll/shared").NarrativeEventFlowSource | undefined, createsDecision: boolean
+): void {
+  if (!source) return;
+  const step = currentEventFlowStep(run);
+  if (!step || step.flow.id !== source.flowId || step.event.id !== source.nodeId || step.eventIndex !== source.eventIndex) {
+    throw new Error("event_flow_scene_source_invalid");
+  }
+  const pending = step.event.kind === "choice" || step.event.kind === "decision";
+  if (createsDecision !== pending || (source.outcome === "pending") !== pending) throw new Error("event_flow_scene_phase_invalid");
+  if (!pending) eventFlowResult(run, source.outcome);
 }
 
 export function effectiveAttributeRewards(stats: Stats, rewards: Partial<Stats>): Partial<Stats> {

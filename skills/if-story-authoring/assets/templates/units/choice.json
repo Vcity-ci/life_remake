@@ -1,0 +1,66 @@
+{
+  "id": "__EVENT_ID__",
+  "kind": "choice",
+  "entry": "",
+  "situation": "",
+  "actions": "",
+  "question": "",
+  "stakes": "",
+  "check": {
+    "stat": "",
+    "difficulty": 0
+  },
+  "options": [
+    {
+      "id": "safe",
+      "label": "",
+      "action": "",
+      "success": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      },
+      "failure": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      }
+    },
+    {
+      "id": "balanced",
+      "label": "",
+      "action": "",
+      "success": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      },
+      "failure": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      }
+    },
+    {
+      "id": "risky",
+      "label": "",
+      "action": "",
+      "success": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      },
+      "failure": {
+        "result": "",
+        "nextEventIds": [
+          "__NEXT_EVENT_ID__"
+        ]
+      }
+    }
+  ]
+}

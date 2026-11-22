@@ -34,6 +34,7 @@ export interface NarrativeTurnEnvelope {
   preparation?: { mode: "transition" | "prepare" | "flow_prepare" | "life_interval";
     lifePurpose?: "daily" | "aftermath";
     lifeRange?: { fromAge: number; throughAge: number };
+    aftermathFocus?: { text: string; throughAge: number; continuing: boolean };
     deficits: Array<{ stat: StatKey; label: string; value: number; target: number }> };
   clock: { mode: "advance" | "hold"; sameAgeTurnCount: number; maxSameAgeTurns: number };
 }

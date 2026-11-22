@@ -175,7 +175,6 @@ export default function App(): React.JSX.Element {
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
-  const [showGrowthFocus, setShowGrowthFocus] = useState(false);
   const [showFateArchive, setShowFateArchive] = useState(false);
   const [expandedOriginIds, setExpandedOriginIds] = useState<Set<string>>(() => new Set());
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -466,7 +465,6 @@ export default function App(): React.JSX.Element {
     setSelectedCards(restored.cards.map((card) => card.id));
     setFlippedCards(buildFlippedCards(restored.cards.map((card) => card.id)));
     setAutoAdvance(false);
-    setShowGrowthFocus(false);
     setShowEndingModal(false);
     setStatus(payload.environmentReady ? "已恢复本局人生。" : "已恢复本局人生，请在 Setting 重新确认本局环境。");
     return true;
@@ -501,20 +499,10 @@ export default function App(): React.JSX.Element {
     if (!runState || !envReady) return false;
     if (runState.pendingChoice) return true;
     if (runState.opening?.status === "pending") return false;
-    if (runState.growthFocus && !runState.growthFocus.selectedId) return false;
     if (!runState.nextMilestoneChoice && !runState.survivalCrisis && runState.actPlanning &&
         (runState.actPlanning.status === "failed" || (runState.actPlanning.status === "pending" && runState.actPlanning.bufferedTurns >= runState.actPlanning.bufferLimit))) return false;
     const runPhase = phaseOf(runState);
     return runPhase === "ready";
-  }
-
-  function needsGrowthFocus(runState: PublicRunState | null): boolean {
-    return Boolean(
-      runState &&
-      runState.opening?.status === "ready" &&
-      runState.growthFocus &&
-      !runState.growthFocus.selectedId
-    );
   }
 
   const resumedActRef = useRef(new Set<string>());
@@ -856,7 +844,6 @@ export default function App(): React.JSX.Element {
           setRun(event.data.run);
           runRef.current = event.data.run;
           setTurns([]);
-          setShowGrowthFocus(false);
           setExpandedOriginIds(new Set());
           setStatus(event.data.run.opening?.status === "pending" ? "身世正在显现..." : "角色已开局。");
           return;
@@ -875,8 +862,6 @@ export default function App(): React.JSX.Element {
           if (mergedPhase === "ended") {
             setStatus("本局结束。");
             setShowEndingModal(true);
-          } else if (needsGrowthFocus(mergedRun)) {
-            setStatus("身世已写就，踏入人生以确定此阶段的积累。");
           } else if (mergedRun.nextMilestoneChoice && mergedPhase === "waiting_decision") {
             setStatus("新的抉择出现。");
           } else {
@@ -1030,37 +1015,6 @@ export default function App(): React.JSX.Element {
     }
   }
 
-  async function onSelectGrowthFocus(focusId: string): Promise<void> {
-    const currentRun = runRef.current;
-    if (!currentRun || isStreaming || isGeneratingRef.current) return;
-    isGeneratingRef.current = true;
-    setIsGenerating(true);
-    try {
-      await stepRunStream({
-        runId: currentRun.runId,
-        action: "select_growth_focus",
-        growthFocusId: focusId,
-        requestId: makeStepRequestId(currentRun.runId, "select_growth_focus", ++requestNonceRef.current, focusId)
-      }, async (event: GameStreamEvent) => {
-        if (event.type === "done") {
-          if (event.data.turns) setTurns(event.data.turns);
-          setRun(event.data.run);
-          runRef.current = event.data.run;
-          setShowGrowthFocus(false);
-          setStatus("成长方向已确定。");
-          return;
-        }
-        if (event.type === "error") throw new Error(event.data.message);
-      });
-    } catch {
-      if (debugMode) setAutoAdvance(false);
-      setStatus("暂时无法确认成长方向，请稍后重试。");
-    } finally {
-      isGeneratingRef.current = false;
-      setIsGenerating(false);
-    }
-  }
-
   async function onGenerateOpening(): Promise<void> {
     const currentRun = runRef.current;
     if (!currentRun || currentRun.opening?.status !== "pending" || isStreaming || isGeneratingRef.current) return;
@@ -1081,7 +1035,6 @@ export default function App(): React.JSX.Element {
           if (event.data.turns) setTurns(event.data.turns);
           setRun(event.data.run);
           runRef.current = event.data.run;
-          setShowGrowthFocus(false);
           setStatus("身世已写就。");
           return;
         }
@@ -1109,7 +1062,6 @@ export default function App(): React.JSX.Element {
     setFlippedCards({});
     setStats(defaultStats);
     setTurns([]);
-    setShowGrowthFocus(false);
     setExpandedOriginIds(new Set());
     followLatestTimelineRef.current = true;
     resetPendingFlowState();
@@ -1136,7 +1088,6 @@ export default function App(): React.JSX.Element {
       setFlippedCards({});
       setStats(defaultStats);
       setTurns([]);
-      setShowGrowthFocus(false);
       setExpandedOriginIds(new Set());
       setSaveSlots([]);
       setSaveTitle("");
@@ -1172,10 +1123,7 @@ export default function App(): React.JSX.Element {
     if (isStreaming || isGenerating || !envReady) return;
 
     let action: (() => Promise<void>) | undefined;
-    if (debugMode && needsGrowthFocus(run)) {
-      const option = run.growthFocus?.options[1];
-      if (option) action = () => onSelectGrowthFocus(option.id);
-    } else if ((activeDecision || activeSurvivalCrisis) && phaseOf(run) === "waiting_decision") {
+    if ((activeDecision || activeSurvivalCrisis) && phaseOf(run) === "waiting_decision") {
       if (!debugMode) {
         setStatus("自动流转已暂停，等待抉择。");
         return;
@@ -1211,7 +1159,6 @@ export default function App(): React.JSX.Element {
     !run.ended && run.actPlanning?.status === "pending"
   ) || (
     debugMode && !run.ended && (
-      needsGrowthFocus(run) ||
       (phaseOf(run) === "waiting_decision" && Boolean(activeDecision || activeSurvivalCrisis))
     )
   );
@@ -1356,7 +1303,7 @@ export default function App(): React.JSX.Element {
               >
                 {timeline.map((item, index) => {
                   const isOrigin = item.kind === "origin";
-                  const originExpanded = isOrigin && (needsGrowthFocus(run) || expandedOriginIds.has(item.turnId));
+                  const originExpanded = isOrigin && expandedOriginIds.has(item.turnId);
                   return (
                     <article className={`narrative${isOrigin ? " narrative-origin" : ""}${originExpanded ? " is-expanded" : ""}`} key={timelineKey(item)}>
                       <header>
@@ -1454,16 +1401,9 @@ export default function App(): React.JSX.Element {
                     <button disabled={!envReady || isStreaming || isGenerating} onClick={() => void prepareCurrentAct()}>重试</button>
                   ) : <>
                   <button
-                    disabled={isStreaming || isGenerating || (needsGrowthFocus(run) ? false : !canAdvance(run))}
-                    onClick={() => {
-                      if (needsGrowthFocus(run)) {
-                        setShowGrowthFocus(true);
-                        setStatus("请选择此阶段的学习与行动方式。");
-                        return;
-                      }
-                      void onAdvance();
-                    }}
-                  >{needsGrowthFocus(run) ? "踏入人生" : run.actPlanning?.status === "pending" && run.actPlanning.bufferedTurns >= run.actPlanning.bufferLimit ? "请稍候…" : "继续推进"}</button>
+                    disabled={isStreaming || isGenerating || !canAdvance(run)}
+                    onClick={() => void onAdvance()}
+                  >{run.actPlanning?.status === "pending" && run.actPlanning.bufferedTurns >= run.actPlanning.bufferLimit ? "请稍候…" : "继续推进"}</button>
                   </>}
                 </div>
               ) : null}
@@ -1528,22 +1468,6 @@ export default function App(): React.JSX.Element {
           onConfirm={confirmStoryPack}
           onClose={() => setShowStoryPackPicker(false)}
         />
-      ) : null}
-
-      {showGrowthFocus && run?.growthFocus && !run.growthFocus.selectedId && !run.ended && run.opening?.status !== "pending" ? (
-        <div className="modal-mask" role="dialog" aria-modal="true" aria-label="选择成长方向">
-          <div className="modal growth-focus-modal">
-            <h2>此阶段的学习与行动方式</h2>
-            <div className="growth-focus-options">
-              {run.growthFocus.options.map((focus) => (
-                <button key={focus.id} disabled={isStreaming || isGenerating} onClick={() => void onSelectGrowthFocus(focus.id)}>
-                  <strong>{focus.label}</strong>
-                  <small>{focus.description}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
       ) : null}
 
       {run?.ended && showEndingModal ? (

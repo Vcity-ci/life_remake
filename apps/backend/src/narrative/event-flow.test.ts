@@ -9,18 +9,18 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } from "@reroll/shared";
 import { createRun, advanceWithDynamicNarrativeScene, applyDirectedClosureRequest, dynamicBackgroundAttributePolicy, approveNarrativeAttributeOutcome, settleNarrativeBackgroundOutcomes, toPublicMilestoneChoice, applyDirectNarrativeDecision, applyMilestoneDecisionAndAdvance, completeMilestoneDecision, resolveNarrativeStatTiers } from "../engine.js";
-import { loadNarrativeWorldDefinition, readContentBundle } from "../content.js";
+import { loadNarrativeWorldDefinition, readContentBundle, validateNarrativeWorldFactContract } from "../content.js";
 import { contentBundleSchema } from "../schema.js";
 import { loadNarrativeStoryPack, validateNarrativeStoryPack } from "../story-packs.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { ensureNarrativeActRuntime, ensureNarrativeRunState, buildNarrativePromptPlan } from "../narrative.js";
-import { generateDynamicNarrativeScene, generateNarrativeActWorldCard, observeNarrativeAct, planNextEventFlow, planNextEventUnit, settleDynamicNarrativeScene, renderDirectedDecisionNarrative, type NarrativeContext } from "../ai.js";
+import { generateDynamicNarrativeScene, generateNarrativeActWorldCard, observeNarrativeAct, planNextEventFlow, planNextEventUnit, settleDynamicNarrativeScene, renderDirectedDecisionNarrative, renderInterruptedBackground, type NarrativeContext } from "../ai.js";
 import { prepareChoiceCheck, rollChoice, selectDirectChoice, canOpenChoiceSurvival } from "../choice-check.js";
 import { currentEventFlowStep, eventFlowRoles, eventFlowRenderInput, eventFlowResult, applyEventFlowResultItems,
   availableNextEventFlows, availableNextEventUnits, validateEventFlowBindings, validateNarrativeEventFlow,
-  visibleEventDecisionOptions, eventFlowAttributeRewards, effectiveAttributeRewards } from "./event-flow.js";
+  visibleEventDecisionOptions, eventFlowAttributeRewards, eventFlowEnding, effectiveAttributeRewards } from "./event-flow.js";
 import { eventFlowRuntimeVersion, canAdvanceEventFlowVersion } from "./event-flow.js";
-import { prepareEventFlowEntry, prepareEventFlowLifeInterval } from "./event-flow.js";
+import { eventWritingRoleIds, prepareEventFlowEntry, prepareEventFlowLifeInterval } from "./event-flow.js";
 import { eventAssetCandidates, eventAssetLocationReferences, applyEventAssetChanges, presetAssetStateProjection } from "./event-assets.js";
 import { stageNarrativeAssetRound, preparePresetGroupAssetBatch } from "./asset-buffer.js";
 import { runNarrativeAgentTurn, runNarrativeAgentDecision, synchronizeNarrativeAssetBatch } from "./runtime.js";
@@ -29,10 +29,10 @@ import { applyActPreparationResult, eventActPreparationScope } from "./act-prepa
 import { ensureCurrentEventFlow, finishPendingNarrativeActEvent } from "./finalization.js";
 import { hostingFixture, eventHostingFixture } from "./hosting-fixture.js";
 import { dynamicSceneAttributePolicy } from "../engine.js";
-import { commitNarrativeEpisode } from "./commit.js";
+import { commitNarrativeEpisode, runNarrativeTurnTransaction } from "./commit.js";
 import { narrativeEventGroupProse } from "./observation.js";
 import { commitNarrativeMemory } from "../narrative-memory.js";
-import { resolveNarrativeLifeGrowthStat } from "./life.js";
+import { resolveNarrativeLifeGrowthStat, resolveNarrativeLifeGrowthAction } from "./life.js";
 import { appendTurnRecords, refreshLatestNarrativeAssetSnapshot } from "../engine.js";
 import { composeNarrativeContext } from "./context/orchestrator.js";
 import { initializePresetCharacter } from "./character-state.js";
@@ -267,6 +267,108 @@ test("生活间隔按素材选定并保存，失败重试不消耗年数，完�
   assert.deepEqual(run.narrative.eventFlow!.completed, []);
 });
 
+test("后日谈主事依次覆盖已保存区间，截断恢复仍承接本段", async () => {
+  const { run, definition, pack } = await fixture(1, "company-training", "ancient.frontier-commander", true);
+  const event = currentEventFlowStep(run)!.event;
+  event.lifeBefore = { minYears: 5, maxYears: 5, purpose: "aftermath", aftermathFocuses: ["与{{companion}}修屋", "开始与乡邻换工"] };
+  assert.equal(prepareEventFlowLifeInterval(run, 3, true), undefined);
+  assert.equal(run.narrative.eventFlow!.lifeInterval, undefined);
+  const first = prepareEventFlowLifeInterval(run)!;
+  assert.deepEqual(first.focus, { text: "与{{companion}}修屋", throughAge: 23, continuing: false });
+  assert.deepEqual(prepareEventFlowLifeInterval(structuredClone(run)), first);
+  const restored = JSON.parse(JSON.stringify(run)) as typeof run;
+  restored.age = 21;
+  assert.deepEqual(prepareEventFlowLifeInterval(restored)!.focus, { ...first.focus, continuing: true });
+  restored.age = 23;
+  assert.deepEqual(prepareEventFlowLifeInterval(restored)!.focus, { text: "开始与乡邻换工", throughAge: 25, continuing: false });
+  restored.age = 25;
+  assert.equal(prepareEventFlowLifeInterval(restored), undefined);
+  pack.eventFlow = structuredClone(run.storyPackSnapshot!.eventFlow!);
+  const fixtureLife = pack.eventFlow.groups.find(group => group.id === "company-training")!.events[0].lifeBefore!;
+  fixtureLife.maxYears = 7;
+  assert.throws(() => validateNarrativeStoryPack(pack, definition), /event_aftermath_span_invalid/);
+  const checkedLife = pack.eventFlow.groups.find(group => group.id === "company-training")!.events[0].lifeBefore!;
+  checkedLife.maxYears = 5;
+  checkedLife.aftermathFocuses![0] = "与{{missing_person}}修屋";
+  assert.throws(() => validateNarrativeEventFlow(pack.eventFlow, pack), /event_flow_aftermath_role_invalid/);
+});
+
+test("人物来源使用当前单元和已选结果，未选结果不加入正文", async () => {
+  const { run } = await fixture(1, "company-training", "ancient.frontier-commander", true);
+  const flow = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.events.some(event => event.id === "campaign-first-defense"))!;
+  const eventIndex = flow.events.findIndex(event => event.id === "campaign-first-defense");
+  const node = flow.events[eventIndex];
+  assert.equal(node.kind, "choice");
+  const event = structuredClone(node);
+  if (event.kind !== "choice") throw new Error("fixture_choice_missing");
+  event.situation = "{{ally}}前来接应";
+  event.actions = undefined;
+  event.question = "如何守渡？";
+  event.stakes = "渡口";
+  event.options[0].action = "同{{companion}}出发";
+  event.options[0].success.result = "{{companion}}接到同伍";
+  event.options[1].action = "让{{mentor}}出发";
+  event.options[1].success.result = "{{mentor}}接到同伍";
+  assert.deepEqual(eventWritingRoleIds(run, { flow, event, eventIndex }, { optionId: event.options[0].id, result: event.options[0].success.result }), ["ally", "companion"]);
+});
+
+test("后日谈渲染只发送本段主事和相关人物，截断后沿用同一主事", async t => {
+  for (const apiPath of ["/chat/completions", "/responses"] as const) await t.test(apiPath, async t => {
+    const { run, definition, act } = await fixture(1, "company-training", "ancient.frontier-commander", true);
+    currentEventFlowStep(run);
+    run.narrative.eventFlow!.bindings.token = "旧日护符";
+    stageNarrativeAssetRound(run, { sourceEventId: "test-origin", source: "origin", age: 0, subject: "身世", narrative: "你与父母同住。" }, {}, { age: 0 });
+    applyEventAssetChanges(run, run.narrative.assetBuffer!, { introductions: [], updates: [
+      { roleId: "mother", goal: "FIRST_FOCUS_PERSON" }, { roleId: "father", goal: "SECOND_FOCUS_PERSON" }
+    ] });
+    const { bindings } = run.narrative.eventFlow!;
+    currentEventFlowStep(run)!.event.lifeBefore = { minYears: 5, maxYears: 5, purpose: "aftermath",
+      aftermathFocuses: ["与{{mother}}修屋", "与{{father}}换工"] };
+    const captures = new Map<string, string[]>();
+    const respond = async (payload: any) => {
+      const name = (payload.tools[0].function ?? payload.tools[0]).name;
+      const list = captures.get(name) ?? [];
+      list.push(JSON.stringify(payload)); captures.set(name, list);
+      const args = name === "resolve_background_outcome" ? { effects: [{ stat: "physique", direction: "up", band: "light" }] }
+        : { narrative: "你在村里帮邻人修屋。" };
+      return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "focus" }] } : reply(name, args);
+    };
+    if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
+    else t.mock.method(OpenAI.Chat.Completions.prototype, "create", respond);
+    const ctx = { ...context, providerConfig: { ...context.providerConfig, apiPath } };
+    const play = async () => {
+      const interval = prepareEventFlowLifeInterval(run)!;
+      const preparation = { mode: "life_interval" as const, lifePurpose: "aftermath" as const, aftermathFocus: interval.focus, deficits: [] };
+      return runNarrativeAgentTurn({ run, world, narrativeWorld: definition, context: ctx,
+        envelope: { callId: `focus:${run.age}`, source: "background", worldId: run.worldId, currentAge: run.age,
+          backgroundAgeRange: { fromAge: run.age + 1, toAge: interval.focus!.throughAge }, act, capabilities: ["background"],
+          preparation, clock: { ...run.narrative.sceneClock } },
+        buildRenderInput: () => ({ act, presentation: "summary", allowedTurnKinds: ["background"],
+          socialForces: [], knownCharacters: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), preparation }) });
+    };
+    const first = await play();
+    assert.deepEqual(first.aftermath, { text: `与${bindings.mother}修屋`, roleIds: ["mother"] });
+    run.age = 21;
+    const interruptionPlan = buildNarrativePromptPlan(run, definition, null, "background", { characterRoleIds: first.aftermath!.roleIds })!;
+    interruptionPlan.lifePurpose = "aftermath";
+    await renderInterruptedBackground(run, world, { ...ctx, narrativePlan: interruptionPlan }, 21, [], [], undefined, first.aftermath!.text);
+    await play();
+    run.age = 23;
+    await play();
+    const [initial, resumed, next] = captures.get("render_background_prose")!;
+    for (const payload of [initial, resumed, captures.get("render_background_segment")![0]]) {
+      assert.ok(payload.includes(`本段主事：与${bindings.mother}修屋`));
+      assert.match(payload, /FIRST_FOCUS_PERSON/);
+      assert.doesNotMatch(payload, /SECOND_FOCUS_PERSON|换工|本段成长属性/);
+    }
+    assert.match(resumed, /承接求生后的新处境/);
+    assert.ok(next.includes(`本段主事：与${bindings.father}换工`));
+    assert.match(next, /SECOND_FOCUS_PERSON/);
+    assert.doesNotMatch(next, /FIRST_FOCUS_PERSON|承接求生后的新处境/);
+    assert.equal(captures.get("resolve_background_outcome")?.length, 3);
+  });
+});
+
 test("组前准备所经历的年份计入同一生活间隔，达标不跳过剩余生活", async () => {
   const { run } = await fixture(1, "company-training"); run.narrative.version = 20;
   const life = prepareEventFlowLifeInterval(run)!;
@@ -313,6 +415,8 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
     step.event.outcome.result = "UNSTARTED_EVENT_RESULT";
     const before = structuredClone({ completed: run.narrative.eventFlow!.completed, items: run.items });
     const captures: any[] = [], calls: string[] = [];
+    run.narrative.lastDailyLifeAction = { sourceEventId: "PRIVATE_DAILY_SOURCE", stat: "physique",
+      action: definition.progression!.lifeGrowthActions.physique[0] };
     const respond = async (payload: any) => {
       const tool = payload.tools[0].function ?? payload.tools[0]; calls.push(tool.name);
       const args = tool.name === "render_background_prose"
@@ -320,7 +424,7 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
         : { effects: [{ stat: "physique", direction: "up", band: "light" }] };
       assert.ok(["render_background_prose", "resolve_background_outcome"].includes(tool.name));
       assert.ok(!JSON.stringify(payload).includes("UNSTARTED_EVENT_RESULT"));
-      if (tool.name === "render_background_prose") captures.push(payload);
+      captures.push(payload);
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "life" }] }
         : reply(tool.name, args);
     };
@@ -331,7 +435,7 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
       const envelope = { callId: "life:" + age, source: "background", worldId: run.worldId, currentAge: age,
         backgroundAgeRange: { fromAge: age + 1, toAge: age + 2 }, act, capabilities: ["background"],
         storyPatterns: [], socialForces: [], focusReferences: [], statTiers: {},
-        preparation: { mode: "life_interval", context: "照常轮值，与家人生活。", deficits: [] },
+        preparation: { mode: "life_interval", context: "照常轮值，与家人生活。", deficits: [{ stat: "physique", value: 0, target: 5 }] },
         clock: { ...run.narrative.sceneClock } } as any;
       const result = await runNarrativeAgentTurn({ run, world, narrativeWorld: definition,
         context: { ...context, providerConfig: { ...context.providerConfig, apiPath } }, envelope,
@@ -341,15 +445,28 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
           backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) }) });
       assert.equal(result.scene.turnKind, "background");
       assert.equal(result.scene.flowSource, undefined);
+      assert.equal(result.lifeGrowth!.stat, "physique");
+      assert.notEqual(result.lifeGrowth!.action, run.narrative.lastDailyLifeAction!.action);
+      assert.ok(captures.every(payload => !JSON.stringify(payload).includes("PRIVATE_DAILY_SOURCE")), "去重记录不进入模型材料");
+      commitNarrativeEpisode(run, { callId: envelope.callId, sourceEventId: "daily:" + age, turnKind: "background",
+        ageFrom: age + 1, age: age + 2, lifeGrowth: result.lifeGrowth });
       assert.equal(run.pendingActFinalization, undefined);
       assert.deepEqual({ completed: run.narrative.eventFlow!.completed, items: run.items }, before);
     }
     assert.deepEqual(calls, ["render_background_prose", "resolve_background_outcome", "render_background_prose", "resolve_background_outcome"]);
     const system = (payload: any) => payload.instructions ?? payload.messages.filter((message: any) => message.role === "system");
-    assert.deepEqual(system(captures[0]), system(captures[1]));
-    assert.deepEqual(captures[0].tools, captures[1].tools);
-    assert.match(JSON.stringify(captures[0]), /在当前处境下，围绕本段成长方向写主角的日常生活。/);
+    assert.deepEqual(system(captures[0]), system(captures[2]));
+    assert.deepEqual(captures[0].tools, captures[2].tools);
+    assert.match(JSON.stringify(captures[0]), /用一两句话简述主角在当前处境下进行的本段生活行动。/);
     assert.doesNotMatch(JSON.stringify(captures[0]), /照常轮值，与家人生活。/);
+    const task = (payload: any): string => (payload.input ?? payload.messages).find((message: any) => message.content?.startsWith("【当前任务】")).content;
+    for (const index of [0, 2]) {
+      const action = task(captures[index]).match(/本段行动：([^\n]+)/)![1];
+      assert.ok(Object.values(definition.progression!.lifeGrowthActions).flat().includes(action));
+      assert.ok(task(captures[index + 1]).includes("本段行动：" + action));
+      assert.equal(task(captures[index]).split("本段行动：").length - 1, 1);
+      assert.ok(!task(captures[index]).includes("本段成长方向："));
+    }
   });
 });
 
@@ -641,21 +758,24 @@ test("四类正文实际请求只读稳定幕卡和相关现状；状态与年�
       backgroundAgeRange: { fromAge: run.age, toAge: run.age }, backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run),
       statTiers: resolveNarrativeStatTiers(run.stats),
       socialForces: [], knownCharacters: [], storyPatterns: [], flowEvent: eventFlowRenderInput(run, currentEventFlowStep(run)!) });
-    const ctx = (task: "rendering" | "decision" | "background") => ({ ...context, providerConfig: { ...context.providerConfig!, apiPath }, narrativePlan: buildNarrativePromptPlan(run, definition, null, task)! });
+    const ctx = (task: "rendering" | "decision" | "background", characterRoleIds = ["mother", "father"]) => ({ ...context,
+      providerConfig: { ...context.providerConfig!, apiPath }, narrativePlan: buildNarrativePromptPlan(run, definition, null, task, { characterRoleIds })! });
     await generateDynamicNarrativeScene(run, world, input(), ctx("rendering"));
     await renderDirectedDecisionNarrative(run, world, { decision: "safe", label: "守寨", description: "留在驻地", eventResult: "守住渡寨", allowSurvival: false }, ctx("decision"));
     for (const lifePurpose of ["daily", "aftermath"] as const) await generateDynamicNarrativeScene(run, world, {
       act, presentation: "summary", allowedTurnKinds: ["background"], sceneAge: run.age,
       backgroundAgeRange: { fromAge: run.age, toAge: run.age }, socialForces: [], knownCharacters: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), lifeGrowthStat: lifePurpose === "daily" ? "physique" : undefined,
+      lifeGrowthAction: lifePurpose === "daily" ? "跑步" : undefined,
       preparation: { mode: "life_interval", lifePurpose, deficits: [] }
-    }, ctx("background"));
-    for (const payload of captured) {
+    }, ctx("background", lifePurpose === "daily" ? [] : ["mother", "father"]));
+    for (const [index, payload] of captured.entries()) {
       const text = JSON.stringify(apiPath === "/responses" ? payload.input : payload.messages);
-      assert.equal(text.split("CURRENT_LIVELIHOOD").length - 1, 1);
-      assert.match(text, /CURRENT_GOAL/); assert.match(text, /STABLE_CONNECTION/); assert.match(text, /maintained:group/);
+      assert.equal(text.split("CURRENT_LIVELIHOOD").length - 1, index === 2 ? 0 : 1);
+      assert.equal(text.includes("CURRENT_GOAL"), index !== 2);
+      assert.match(text, /STABLE_CONNECTION/); assert.match(text, /maintained:group/);
       assert.equal(text.split("MACRO_BACKGROUND").length - 1, 1);
       assert.match(text, /MACRO_POWER/); assert.match(text, /MACRO_PRESSURE/); assert.match(text, /MACRO_RESOURCE/);
-      assert.match(text, /ENDPOINT_IDENTITY_ONLY/);
+      assert.equal(text.includes("ENDPOINT_IDENTITY_ONLY"), index !== 2);
       assert.doesNotMatch(text, /OBSOLETE_|FULL_PROFILE_NOT_FOR_PROSE|UNRELATED_STATE|UNSELECTED_ENDPOINT_|PRIVATE_UNINTRODUCED_/);
     }
     run.age += 1; run.stats.physique += 1; mother.goal = "UPDATED_GOAL";
@@ -814,6 +934,35 @@ async function fixture(actIndex = 0, flowId?: string, packId = "ancient.frontier
   return { run, definition, act, pack };
 }
 
+// Finalization tests supply a settled branch as fixture data. Choices still
+// enter through a pending background and the normal answer/commit boundary.
+function commitFlowFixtureResult(run: Parameters<typeof advanceWithDynamicNarrativeScene>[0],
+  definition: Parameters<typeof advanceWithDynamicNarrativeScene>[2], payload: Parameters<typeof advanceWithDynamicNarrativeScene>[3]) {
+  const step = currentEventFlowStep(run)!;
+  if (step.event.kind !== "choice" && step.event.kind !== "decision") {
+    advanceWithDynamicNarrativeScene(run, world, definition, payload);
+    return;
+  }
+  advanceWithDynamicNarrativeScene(run, world, definition, { ...payload, narrative: "本次行动的待选背景。",
+    createsDecision: true, attributeOutcome: undefined, eventFlow: { ...payload.eventFlow!, outcome: "pending" } });
+  const outcome = payload.eventFlow!.outcome;
+  const selected = outcome.split(":")[step.event.kind === "decision" ? 1 : 0];
+  if (step.event.kind === "decision") selectDirectChoice(run, selected);
+  else {
+    run.nextMilestoneChoice!.check = prepareChoiceCheck(run, definition, step.event.check);
+    const roll = rollChoice(run, selected as "safe" | "balanced" | "risky");
+    // Explicit saved-result fixture, rather than a live-play outcome override.
+    run.choiceExecution!.roll = { ...roll, success: outcome.endsWith(":success") };
+  }
+  run.choiceExecution!.outcome = { narrative: payload.narrative, effects: payload.attributeOutcome?.effects ?? [],
+    nextClock: payload.nextClock!, assetActivity: { locationIds: [], abilityIds: [] } };
+  const options = { narrative: payload.narrative, narrativeOutcome: payload.attributeOutcome ?? { effects: [] },
+    narrativeWorld: definition, deferCompletion: true };
+  const committed = step.event.kind === "decision" ? applyDirectNarrativeDecision(run, world, selected, options)
+    : applyMilestoneDecisionAndAdvance(run, world, difficulty, selected as "safe" | "balanced" | "risky", options);
+  completeMilestoneDecision(run, committed.decisionEvent, committed.sourceEventId, [], { narrativeWorld: definition });
+}
+
 test("整组观察按提交顺序读取原文，含抉择背景及关联求生，不混入摘要或外部生活", async () => {
   const { run, act } = await fixture(1, "regional-lord", "ancient.sovereign-rise", true);
   const group = { actId: act.id, flowId: "regional-lord" };
@@ -932,7 +1081,7 @@ test("逐鹿三幕观察只供应原收束标准与实际正文，不供应objec
         outline: card, currentSituation: "本组已经提交的实际正文。", eventFlowMode: true },
       { ...context, providerConfig: { ...context.providerConfig!, apiPath }, narrativePlan: buildNarrativePromptPlan(run, definition, null, "observation") });
       const text = JSON.stringify(apiPath === "/responses" ? captures[index].input : captures[index].messages);
-      assert.equal(text.split(expected[index]).length - 1, 1);
+      assert.equal(text.split(expected[index]).length - 1, index === 2 ? 0 : 1);
       assert.equal(text.split("本组已经提交的实际正文。").length - 1, 1);
       assert.equal(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), index === 2);
       if (index !== 2) assert.doesNotMatch(JSON.stringify(captures[index]), /run_ended|endingPolarity|lifeStatus|deathCause|整局|结局|本幕序位/);
@@ -947,7 +1096,7 @@ test("逐鹿三幕观察只供应原收束标准与实际正文，不供应objec
 });
 
 test("日常方向选择最大缺口、固定顺序解决并列，无缺口抽取只依赖已提交来源和年龄", async () => {
-  const { run } = await fixture(1, "company-training");
+  const { run, definition } = await fixture(1, "company-training");
   const range = { fromAge: 21, toAge: 23 };
   const deficits = [{ stat: "physique" as const, value: 5, target: 10 },
     { stat: "intelligence" as const, value: 3, target: 8 }, { stat: "charisma" as const, value: 4, target: 6 }];
@@ -961,11 +1110,105 @@ test("日常方向选择最大缺口、固定顺序解决并列，无缺口抽�
   assert.equal(resolveNarrativeLifeGrowthStat(run, range, [{ stat: "physique", value: 10, target: 9 }]), selected);
   const seen = new Set(Array.from({ length: 100 }, (_, i) => resolveNarrativeLifeGrowthStat(run, { fromAge: i + 1, toAge: i + 2 })));
   assert.equal(seen.size, 5);
+  const actions = definition.progression!.lifeGrowthActions;
+  const action = resolveNarrativeLifeGrowthAction(run, range, selected, actions);
+  assert.ok(actions[selected].includes(action));
+  assert.equal(resolveNarrativeLifeGrowthAction(JSON.parse(JSON.stringify(run)), range, selected, actions), action);
+  run.narrative.memoryRevision += 1;
+  assert.equal(resolveNarrativeLifeGrowthAction(run, range, selected, actions), action);
+  assert.equal(resolveNarrativeLifeGrowthAction(run, range, "physique", { ...actions, physique: ["同一训练可以继续"] }), "同一训练可以继续");
+  assert.throws(() => resolveNarrativeLifeGrowthAction(run, range, selected, undefined), /life_growth_actions_invalid/);
+});
+
+test("古代五属性行动连续抽取不重复，单候选世界保持原行为", async () => {
+  const { run, definition } = await fixture(1, "company-training");
+  const actions = definition.progression!.lifeGrowthActions;
+  for (const stat of ["intelligence", "charisma", "family", "fortune", "physique"] as const) {
+    assert.ok(new Set(actions[stat]).size > 1, "古代每项属性必须有可替换行动");
+    for (let index = 0; index < 60; index++) {
+      const range = { fromAge: index + 1, toAge: index + 2 };
+      const before = structuredClone(run.narrative);
+      const action = resolveNarrativeLifeGrowthAction(run, range, stat, actions);
+      assert.notEqual(action, run.narrative.lastDailyLifeAction?.action);
+      assert.ok(actions[stat].includes(action));
+      assert.equal(resolveNarrativeLifeGrowthAction(JSON.parse(JSON.stringify(run)), range, stat, actions), action);
+      assert.deepEqual(run.narrative, before, "抽取和失败重试不提前消费行动");
+      commitNarrativeEpisode(run, { callId: "daily", sourceEventId: `${stat}:${index}`, turnKind: "background", age: range.toAge,
+        lifeGrowth: { stat, action } });
+    }
+  }
+  const range = { fromAge: 80, toAge: 82 };
+  run.narrative.lastDailyLifeAction = { sourceEventId: "last", stat: "physique", action: "跑步" };
+  assert.equal(resolveNarrativeLifeGrowthAction(run, range, "physique", { ...actions, physique: ["跑步", " 跑步 ", "练剑"] }), "练剑");
+  for (const worldId of ["modern", "fantasy"]) {
+    const singleton = (await loadNarrativeWorldDefinition(worldId))!.progression!.lifeGrowthActions;
+    for (const stat of ["intelligence", "charisma", "family", "fortune", "physique"] as const) {
+      assert.equal(singleton[stat].length, 1);
+      run.narrative.lastDailyLifeAction = { sourceEventId: "last", stat, action: singleton[stat][0] };
+      assert.equal(resolveNarrativeLifeGrowthAction(run, range, stat, singleton), singleton[stat][0]);
+    }
+  }
+});
+
+test("日常去重只随实际提交更新，跨幕读档、截断提交、失败事务与重复提交保持一致", async () => {
+  const { run, definition, pack } = await fixture(1, "company-training", "ancient.frontier-commander", true);
+  const range = { fromAge: 21, toAge: 23 }, stat = "physique" as const;
+  const action = resolveNarrativeLifeGrowthAction(run, range, stat, definition.progression!.lifeGrowthActions);
+  const draft = { callId: "daily", sourceEventId: "daily:21:23", turnKind: "background" as const,
+    ageFrom: 21, age: 21, lifeGrowth: { stat, action } };
+  const before = structuredClone(run.narrative);
+  await assert.rejects(runNarrativeTurnTransaction(run, async working => {
+    commitNarrativeEpisode(working, draft);
+    throw new Error("commit_failed");
+  }), /commit_failed/);
+  assert.deepEqual(run.narrative, before);
+  assert.equal(resolveNarrativeLifeGrowthAction(run, range, stat, definition.progression!.lifeGrowthActions), action);
+  commitNarrativeEpisode(run, draft);
+  assert.deepEqual(run.narrative.lastDailyLifeAction, { sourceEventId: draft.sourceEventId, ...draft.lifeGrowth });
+  const restored = JSON.parse(JSON.stringify(run)) as typeof run;
+  restored.narrative = ensureNarrativeRunState(restored.narrative, true);
+  restored.narrative.actRuntime!.actId = pack.acts[2].id;
+  const nextRange = { fromAge: 22, toAge: 24 };
+  const nextAction = resolveNarrativeLifeGrowthAction(restored, nextRange, stat, definition.progression!.lifeGrowthActions);
+  assert.notEqual(nextAction, action);
+  commitNarrativeEpisode(restored, { ...draft, sourceEventId: "next", age: 24, lifeGrowth: { stat, action: nextAction } });
+  const latest = structuredClone(restored.narrative.lastDailyLifeAction);
+  commitNarrativeEpisode(restored, draft);
+  commitNarrativeEpisode(restored, { callId: "aftermath", sourceEventId: "aftermath", turnKind: "background", age: 25 });
+  commitNarrativeEpisode(restored, { ...draft, sourceEventId: "event-life", turnKind: "scene", age: 25 });
+  assert.deepEqual(restored.narrative.lastDailyLifeAction, latest);
+  // The last daily source survives beyond the retained episode/history window.
+  for (let index = 0; index < 250; index++) commitNarrativeEpisode(restored, {
+    callId: "scene", sourceEventId: "later:" + index, turnKind: "scene", age: 26
+  });
+  const loaded = ensureNarrativeRunState(JSON.parse(JSON.stringify(restored.narrative)), true);
+  assert.deepEqual(loaded.lastDailyLifeAction, latest);
+  assert.notEqual(resolveNarrativeLifeGrowthAction({ ...restored, narrative: loaded }, nextRange, stat, definition.progression!.lifeGrowthActions), nextAction);
+});
+
+test("三个世界共用五属性行动合同，缺失、空值和多余属性不能加载", async () => {
+  for (const worldId of ["ancient", "modern", "fantasy"]) {
+    const definition = (await loadNarrativeWorldDefinition(worldId))!;
+    validateNarrativeWorldFactContract(definition);
+    for (const mutate of [
+      (value: any) => { delete value.progression.lifeGrowthActions; },
+      (value: any) => { value.progression.lifeGrowthActions.physique = []; },
+      (value: any) => { value.progression.lifeGrowthActions.physique = [" "]; },
+      (value: any) => { value.progression.lifeGrowthActions.unknown = ["行动"]; }
+    ]) {
+      const invalid = structuredClone(definition);
+      mutate(invalid);
+      assert.throws(() => validateNarrativeWorldFactContract(invalid), /life_growth_actions_invalid/);
+    }
+  }
 });
 
 test("两种外部生活职责贯通两种provider，准备优先日常且工具和固定前缀不随年龄与方向变化", async t => {
   for (const apiPath of ["/chat/completions", "/responses"] as const) await t.test(apiPath, async t => {
     const { run, definition, act } = await fixture(1, "company-training", "ancient.frontier-commander", true);
+    Object.assign(run.narrative.actRuntime!, { growthFocusId: "retired", growthFocusOptions: [
+      { id: "retired", label: "旧风格", description: "RETIRED_GROWTH_STYLE" }
+    ] });
     const captures: any[] = [];
     const respond = async (payload: any) => {
       captures.push(payload);
@@ -979,26 +1222,36 @@ test("两种外部生活职责贯通两种provider，准备优先日常且工具
       run.age = age;
       await generateDynamicNarrativeScene(run, world, { act, presentation: "summary", sceneAge: age + 1,
         backgroundAgeRange: { fromAge: age + 1, toAge: age + 1 }, allowedTurnKinds: ["background"], knownCharacters: [],
-        socialForces: [], lifeGrowthStat: age === 21 ? "physique" : "charisma",
-        preparation: { mode: "life_interval", lifePurpose, lifeRange: { fromAge: 20, throughAge: 25 }, deficits: [] },
+        socialForces: [], lifeGrowthStat: age === 21 ? "physique" : "charisma", lifeGrowthAction: age === 21 ? "跑步" : "帮药铺采药",
+        preparation: { mode: "life_interval", lifePurpose, lifeRange: { fromAge: 20, throughAge: 25 }, deficits: [],
+          aftermathFocus: lifePurpose === "aftermath" ? { text: age === 21 ? "修屋" : "乡邻换工", throughAge: age + 1, continuing: age === 24 } : undefined },
         backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) }, { ...context, providerConfig: { ...context.providerConfig!, apiPath },
         narrativePlan: buildNarrativePromptPlan(run, definition, null, "background") });
     }
     await generateDynamicNarrativeScene(run, world, { act, presentation: "summary", sceneAge: 25,
       backgroundAgeRange: { fromAge: 25, toAge: 25 }, allowedTurnKinds: ["background"], knownCharacters: [],
-      socialForces: [], preparation: { mode: "flow_prepare", lifePurpose: "aftermath", deficits: [{ stat: "physique", label: "体魄", value: 5, target: 10 }] },
+      socialForces: [], lifeGrowthStat: "physique", lifeGrowthAction: "运粮", preparation: { mode: "flow_prepare", lifePurpose: "aftermath", deficits: [{ stat: "physique", label: "体魄", value: 5, target: 10 }] },
       backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) }, { ...context, providerConfig: { ...context.providerConfig!, apiPath },
       narrativePlan: buildNarrativePromptPlan(run, definition, null, "background") });
     const system = (p: any) => apiPath === "/responses" ? p.instructions : p.messages[0].content;
     const messages = (p: any) => apiPath === "/responses" ? p.input : p.messages;
     for (const [i, capture] of captures.entries()) {
-      const duty = i === 2 || i === 3 ? "根据前段事件已经发生的结果，从主角与身边人的生活变化、主角的个人感悟、主角对环境变化的观察中，选择一个维度展开。不能与前几岁已经写过的场景、事件、意象重复。"
-        : "在当前处境下，围绕本段成长方向写主角的日常生活。不能与前几岁已经写过的场景、事件、意象重复。";
+      const duty = i === 2 || i === 3 ? "写出本段新变化怎样进入主角的生活。"
+        : "用一两句话简述主角在当前处境下进行的本段生活行动。";
       assert.equal(system(capture).split(duty).length - 1, 1);
-      assert.equal(JSON.stringify(capture).split("不能与前几岁已经写过的场景、事件、意象重复。").length - 1, 1);
-      assert.equal(JSON.stringify(messages(capture)).split("本段成长方向：").length - 1, i === 2 || i === 3 ? 0 : 1);
-      assert.ok(!system(capture).includes("本段成长方向" + "："));
+      assert.ok(system(capture).startsWith("只完成下述写作任务。"));
+      if (i === 2 || i === 3) {
+        const task = JSON.stringify(messages(capture));
+        assert.match(task, i === 2 ? /本段主事：修屋/ : /本段主事：乡邻换工/);
+        assert.doesNotMatch(task, i === 2 ? /乡邻换工|整段生活区间/ : /修屋|整段生活区间/);
+        assert.equal(task.includes("承接求生后的新处境"), i === 3);
+      }
+      assert.equal(JSON.stringify(messages(capture)).split("本段成长属性：").length - 1, i === 2 || i === 3 ? 0 : 1);
+      assert.equal(JSON.stringify(messages(capture)).split("本段行动：").length - 1, i === 2 || i === 3 ? 0 : 1);
+      assert.ok(!system(capture).includes("本段行动："));
       assert.ok(!JSON.stringify(capture).includes("旧责任清单不应发送"));
+      assert.ok(!JSON.stringify(capture).includes("RETIRED_GROWTH_STYLE"));
+      assert.ok(!JSON.stringify(capture).includes("你的学习与行动方式"));
       const tool = apiPath === "/responses" ? capture.tools[0] : capture.tools[0].function;
       assert.equal(tool.parameters.properties.narrative.description, "本段生活正文。");
       assert.deepEqual(capture.tools, captures[0].tools);
@@ -1007,7 +1260,7 @@ test("两种外部生活职责贯通两种provider，准备优先日常且工具
     assert.equal(system(captures[0]), system(captures[1]));
     assert.equal(system(captures[2]), system(captures[3]));
     assert.equal(system(captures[4]), system(captures[0]));
-    assert.ok(JSON.stringify(messages(captures[4])).includes("本段成长方向：自我锻炼，精进体魄。"));
+    assert.ok(JSON.stringify(messages(captures[4])).includes("本段行动：运粮"));
     assert.ok(!JSON.stringify(messages(captures[4])).includes("准备不足项"));
   });
 });
@@ -1027,6 +1280,7 @@ test("日常正文与结算收到同一成长方向，结算仍提取实际变�
     else t.mock.method(OpenAI.Chat.Completions.prototype, "create", respond);
     const input = { act, presentation: "summary" as const, sceneAge: 23, backgroundAgeRange: { fromAge: 21, toAge: 23 },
       allowedTurnKinds: ["background" as const], knownCharacters: [], socialForces: [], storyPatterns: [], statTiers: resolveNarrativeStatTiers(run.stats),
+      lifeGrowthStat: "physique" as const, lifeGrowthAction: "跑步",
       preparation: { mode: "prepare" as const, deficits: [{ stat: "physique" as const, label: "体魄", value: 5, target: 12 },
         { stat: "intelligence" as const, label: "智力", value: 5, target: 8 }] }, backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) };
     const ctx = { ...context, providerConfig: { ...context.providerConfig!, apiPath }, narrativePlan: buildNarrativePromptPlan(run, definition, null, "background") };
@@ -1035,7 +1289,9 @@ test("日常正文与结算收到同一成长方向，结算仍提取实际变�
     const settled = await settleDynamicNarrativeScene(run, world, input, scene, ctx);
     const text = (p: any) => JSON.stringify(apiPath === "/responses" ? p.input : p.messages);
     for (const capture of captures) {
-      assert.equal(text(capture).split("本段成长方向：自我锻炼，精进体魄。").length - 1, 1);
+      assert.equal(text(capture).split("本段成长属性：体魄。").length - 1, 1);
+      assert.equal(text(capture).split("本段行动：跑步").length - 1, 1);
+      assert.ok(!text(capture).includes("本段成长方向："));
       assert.ok(!text(capture).includes("准备不足项"));
     }
     assert.deepEqual(settled.backgroundAttributeEffects, [{ stat: "physique", direction: "up", band: "medium" }]);
@@ -1043,7 +1299,8 @@ test("日常正文与结算收到同一成长方向，结算仍提取实际变�
     assert.deepEqual({ stats: run.stats, history: run.history, age: run.age }, before);
     const aftermath = { ...input, lifeGrowthStat: "physique" as const, preparation: { mode: "life_interval" as const, lifePurpose: "aftermath" as const, deficits: [] } };
     await settleDynamicNarrativeScene(run, world, aftermath, scene, ctx);
-    assert.ok(!text(captures.at(-1)).includes("本段成长方向"));
+    assert.ok(!text(captures.at(-1)).includes("本段成长属性"));
+    assert.ok(!text(captures.at(-1)).includes("本段行动：跑步"));
     assert.deepEqual(captures[1].tools, captures[2].tools);
   });
 });
@@ -1140,26 +1397,48 @@ test("边境直接去留保存恢复后无掷点，接受现职换幕，离军�
   });
 });
 
-test("战后去向、失败后续和交图使用显式接续，退役生活共享且不重置前情", async () => {
-  const { run, pack } = await fixture(2, "postwar-direction", "ancient.frontier-commander", true);
+test("战后战果明确接通封赏或降调，第二幕离军仍有完整归乡人生", async () => {
+  const { run, pack } = await fixture(2, "victory-honors", "ancient.frontier-commander", true);
   const state = run.narrative.eventFlow!;
-  for (const [outcome, next] of [["decision:serve", "peace-service"], ["decision:retire", "retired-life"]]) {
+  for (const [outcome, next] of [["decision:serve", "honored-later-life"], ["decision:retire", "honorable-retirement"]]) {
     state.completed = [{ sourceEventId: outcome, actId: state.actId, flowId: state.flowId!, nodeId: "postwar-choice", outcome, age: run.age }];
-    assert.deepEqual(availableNextEventFlows(run).map(group => group.id), [next]);
+    assert.deepEqual(availableNextEventUnits(run, currentEventFlowStep(run)!).map(event => event.id), [next]);
+    assert.equal(eventFlowResult(run, outcome).ending, undefined);
   }
-  state.flowId = "decisive-frontier-war"; state.eventIndex = 1;
-  state.completed = [{ sourceEventId: "war-failure", actId: state.actId, flowId: state.flowId, nodeId: "war-decision", outcome: "balanced:failure", age: run.age }];
-  assert.deepEqual(availableNextEventFlows(run).map(group => group.id), ["last-frontier-line"]);
-  assert.equal(eventFlowResult(run, "risky:failure").ending!.lifeStatus, "dead");
-  assert.equal(eventFlowResult(run, "risky:failure").nextFlowIds, undefined);
+  for (const [flowId, nodeId, outcomes] of [
+    ["decisive-frontier-war", "war-decision", { "safe:success": "victory-honors", "balanced:success": "victory-honors",
+      "risky:success": "victory-honors", "safe:failure": "defeat-transfer", "balanced:failure": "last-frontier-line" }],
+    ["last-frontier-line", "last-defense", { "safe:success": "defeat-transfer", "balanced:success": "defeat-transfer", "risky:success": "victory-honors" }]
+  ] as const) {
+    state.flowId = flowId;
+    state.eventIndex = pack.eventFlow!.groups.find(group => group.id === flowId)!.events.findIndex(event => event.id === nodeId);
+    for (const [outcome, next] of Object.entries(outcomes)) {
+      state.completed = [{ sourceEventId: outcome, actId: state.actId, flowId, nodeId, outcome, age: run.age }];
+      assert.deepEqual(availableNextEventFlows(run).map(group => group.id), [next]);
+    }
+    assert.equal(eventFlowResult(run, "risky:failure").ending!.lifeStatus, "dead");
+  }
   const retired = pack.eventFlow!.groups.find(group => group.id === "retired-life")!;
-  assert.deepEqual(retired.actIds, [pack.acts[1].id, pack.acts[2].id]);
-  state.flowId = "retired-life"; state.eventIndex = 1;
-  const before = structuredClone(state.completed);
-  assert.ok(prepareEventFlowLifeInterval(run)!.remainingYears >= 6);
-  assert.deepEqual(state.completed, before);
+  assert.deepEqual(retired.actIds, [pack.acts[1].id]);
+  assert.deepEqual(retired.events.map(event => event.id), ["retired-settling", "retired-years", "retired-later-life"]);
+  assert.deepEqual(retired.events.map(event => event.lifeBefore), [
+    { minYears: 1, maxYears: 2, purpose: "aftermath" },
+    { minYears: 6, maxYears: 10, purpose: "daily" }, { minYears: 2, maxYears: 4, purpose: "daily" }
+  ]);
+  for (const id of ["victory-honors", "defeat-transfer"]) {
+    const group = pack.eventFlow!.groups.find(group => group.id === id)!;
+    for (const event of group.events.filter(event => event.lifeBefore)) {
+      assert.equal(event.lifeBefore!.minYears, 2);
+      assert.equal(event.lifeBefore!.maxYears, 4);
+      assert.equal(event.lifeBefore!.purpose, "aftermath");
+    }
+    assert.ok(group.events.every(event => event.kind !== "life" ||
+      event.outcome.endsFlow && event.outcome.observationScope === "run"));
+  }
+  assert.equal(pack.eventFlow!.groups.find(group => group.id === "victory-honors")!.events.find(event => event.id === "honorable-retirement")!.lifeBefore, undefined);
+  assert.equal(pack.eventFlow!.groups.some(group => ["peace-service", "postwar-direction"].includes(group.id)), false);
+  assert.equal(pack.eventFlow!.groups.find(group => group.id === "defeat-transfer")!.events.some(event => event.kind === "decision"), false);
   assert.ok(!pack.eventFlow!.groups.find(group => group.id === "invasion-arrival")!.requiresItems?.includes("command-banner"));
-  assert.ok(!pack.eventFlow!.groups.find(group => group.id === "invasion-arrival")!.entry.includes("已经实际成为将军"));
 });
 
 test("生活请求同时标出保存的整个间隔与本次覆盖，动态区间不改变职责", async t => {
@@ -1171,6 +1450,7 @@ test("生活请求同时标出保存的整个间隔与本次覆盖，动态区�
   });
   for (const range of [{ fromAge: 21, toAge: 23 }, { fromAge: 24, toAge: 25 }]) {
     const input: any = { act, presentation: "summary", sceneAge: range.toAge, backgroundAgeRange: range,
+      lifeGrowthStat: "physique", lifeGrowthAction: "跑步",
       socialForces: [], storyPatterns: [],
       preparation: { mode: "life_interval", context: "以实际军职服役，与同伍和亲友生活。", lifeRange: { fromAge: 20, throughAge: 25 }, deficits: [] },
       statTiers: {}, backgroundAttributePolicy: {}, allowedTurnKinds: ["background"] };
@@ -1187,7 +1467,7 @@ test("生活请求同时标出保存的整个间隔与本次覆盖，动态区�
     assert.ok(!text.includes("以实际军职服役"));
     assert.ok(!text.includes("这一阶段的普通生活"));
     assert.ok(!text.includes("后续事件另行展开"));
-    assert.ok(capture.messages[0].content.includes("在当前处境下，围绕本段成长方向写主角的日常生活。"));
+    assert.ok(capture.messages[0].content.includes("用一两句话简述主角在当前处境下进行的本段生活行动。"));
   }
   assert.equal(captures.length, 2);
   assert.deepEqual(captures[0].messages.filter((message: any) => message.role === "system"), captures[1].messages.filter((message: any) => message.role === "system"));
@@ -1218,19 +1498,21 @@ test("普通幕的显式后续不被观察器换幕或整局判断跳过", async
   });
 });
 
-test("生活单元使用通用生活职责，保留实际结果、时间交接及事件提交", async t => {
-  for (const apiPath of ["/chat/completions", "/responses"]) await t.test(apiPath, async t => {
+test("组内生活按有无actions选择事件或旧生活职责，保留结果、时间及提交", async t => {
+  for (const authored of [false, true]) for (const apiPath of ["/chat/completions", "/responses"]) await t.test(`${authored ? "事件过程" : "旧生活格式"}:${apiPath}`, async t => {
     const { run, definition, act } = await fixture(1, "retired-life", "ancient.frontier-commander", true);
     const step = currentEventFlowStep(run)!;
     const flowEvent = eventFlowRenderInput(run, step);
+    if (!authored) delete flowEvent.actions;
     assert.equal(flowEvent.kind, "life");
+    const narrativeDescription = authored ? "本轮实际行动及形成的新处境。" : "给定年龄或区间的日常生活正文。";
     const captures: any[] = [];
     const respond = (payload: any) => {
       captures.push(structuredClone(payload));
       const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
       assert.equal(tool.name, "render_scene_prose");
       assert.ok(tool.parameters.required.includes("nextClock"));
-      assert.equal(tool.parameters.properties.narrative.description, "给定年龄或区间的日常生活正文。");
+      assert.equal(tool.parameters.properties.narrative.description, narrativeDescription);
       const args = { narrative: "你在家乡安顿下来，有了住处和生计，与亲友恢复往来。", nextClock: "hold" };
       return apiPath === "/responses" ? { id: "life", output: [{ type: "function_call", call_id: "life", name: tool.name, arguments: JSON.stringify(args) }] }
         : reply(tool.name, args);
@@ -1248,16 +1530,22 @@ test("生活单元使用通用生活职责，保留实际结果、时间交接�
       assert.equal(result.nextClock, "hold");
     }
     const fixed = (payload: any) => apiPath === "/responses" ? payload.instructions : payload.messages[0].content;
-    assert.ok(fixed(captures[0]).includes("在当前处境下，写主角一段富有变化的日常生活经历。"));
+    if (authored) {
+      assert.ok(!fixed(captures[0]).includes("在当前处境下，写主角一段富有变化的日常生活经历。"));
+      assert.ok(flowEvent.actions, "新稿保留自己的事件过程");
+    } else {
+      assert.ok(fixed(captures[0]).includes("在当前处境下，写主角一段富有变化的日常生活经历。"));
+      assert.doesNotMatch(fixed(captures[0]), /主持人|讲述本段事件|已给定的本段结果/);
+    }
     assert.ok(!fixed(captures[0]).includes("场景、事件、意象"), "组内 life 单元不继承外部生活的新职责");
     assert.ok(!JSON.stringify(captures).includes("本段成长方向："));
     const lifeTool = apiPath === "/responses" ? captures[0].tools[0] : captures[0].tools[0].function;
-    assert.equal(lifeTool.parameters.properties.narrative.description, "给定年龄或区间的日常生活正文。");
-    assert.doesNotMatch(fixed(captures[0]), /主持人|讲述本段事件|已给定的本段结果/);
+    assert.equal(lifeTool.parameters.properties.narrative.description, narrativeDescription);
     assert.equal(fixed(captures[0]), fixed(captures[1]));
     assert.deepEqual(captures[0].tools, captures[1].tools);
     const task = (apiPath === "/responses" ? captures[0].input : captures[0].messages).at(-1).content;
     assert.ok(task.includes(flowEvent.result!));
+    if (authored) assert.ok(task.includes("本段行动：" + flowEvent.actions));
     assert.ok(task.includes(flowEvent.situation), "生活类事件仍取得本单元的实际情境");
     assert.doesNotMatch(task, /当前完整事件组|叙事地位|由本次正文呈现/);
     advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
@@ -1507,6 +1795,7 @@ test("布衣结算校验进入现有单次纠错，不放宽属性、不重写�
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
     else t.mock.method(OpenAI.Chat.Completions.prototype, "create", respond);
     const input = { act, presentation: "summary", allowedTurnKinds: ["background"], backgroundAgeRange: { fromAge: 51, toAge: 52 },
+      lifeGrowthStat: "family", lifeGrowthAction: "种植作物，靠生产劳动改善生活",
       socialForces: [], storyPatterns: [], knownCharacters: [], knownFactIds: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) } as any;
     const scene = { turnKind: "background", createsDecision: false, narrative: "你与家人生活，偶有小病，休息后继续相处。" } as any;
     const before = structuredClone({ age: run.age, stats: run.stats, history: run.history });
@@ -1806,7 +2095,7 @@ test("节点体魄检定沿用概率和一次掷点；实际战死直接写入�
   const roll = rollChoice(run, "risky"), restored = structuredClone(run);
   assert.deepEqual(rollChoice(restored, "risky"), roll);
   run.nextMilestoneChoice = undefined; run.choiceExecution = undefined;
-  advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
+  commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
     narrative: "你率最后部曲反击，战死，边境陷落。", nextClock: "hold", attributeOutcome: { effects: [] },
     eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome: "risky:failure" } });
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async () => reply("observe_act_closure", {
@@ -1984,47 +2273,70 @@ test("单元行动与处置新增条件到达两种传输，空情境不补写�
   });
 });
 
-test("战争胜败先承接战后处置和生活，完整组结束才观察整局", async (t) => {
+test("封赏或降调与短尾声共同提交，完整战后组才判断人生且恢复不重复结果", async t => {
   for (const scenario of [
-    { flow: "decisive-frontier-war", choice: "safe:success", settlement: "war-reckoning", rule: "war-frontier-secured", aftermath: "war-homecoming", polarity: "good" },
-    { flow: "decisive-frontier-war", choice: "safe:failure", settlement: "war-reckoning", rule: "war-limited-peace", aftermath: "war-homecoming", polarity: "normal" },
-    { flow: "last-frontier-line", choice: "balanced:success", settlement: "last-defense-reckoning", rule: "last-defense-preserved", aftermath: "last-defense-resettlement", polarity: "normal" }
-  ] as const) await t.test(scenario.flow + ":" + scenario.choice, async (t) => {
-    const { run, definition } = await fixture(2, scenario.flow);
-    run.narrative.version = 20;
-    currentEventFlowStep(run);
-    const flow = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.id === scenario.flow)!;
-    run.narrative.eventFlow!.eventIndex = flow.events.findIndex(event => event.kind === "choice");
-    const calls: string[] = [];
-    t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
-      const name = payload.tools[0].function.name;
-      calls.push(name);
-      if (name === "route_event_unit") return reply(name, { nextEventId:
-        currentEventFlowStep(run)!.event.kind === "choice" ? scenario.settlement : scenario.aftermath });
-      if (name === "sync_event_assets") return reply(name, { introductions: [], updates: [] });
-      assert.equal(name, "observe_act_closure");
-      return reply(name, { decision: "run_ended", evidence: "战争、军议和军民战后去处已经实际落定。",
-        endingPolarity: scenario.polarity, lifeStatus: "alive" });
+    { flow: "decisive-frontier-war", battle: "safe:success", next: "victory-honors", selected: "serve", tail: "honored-later-life", polarity: "good" },
+    { flow: "decisive-frontier-war", battle: "safe:success", next: "victory-honors", selected: "retire", tail: "honorable-retirement", polarity: "good" },
+    { flow: "decisive-frontier-war", battle: "safe:failure", next: "defeat-transfer", selected: "", tail: "transferred-later-life", polarity: "normal" },
+    { flow: "last-frontier-line", battle: "balanced:success", next: "defeat-transfer", selected: "", tail: "transferred-later-life", polarity: "normal" }
+  ] as const) for (const apiPath of ["/chat/completions", "/responses"] as const)
+    await t.test(scenario.flow + scenario.battle + scenario.selected + apiPath, async t => {
+      const setup = await fixture(2, scenario.flow, "ancient.frontier-commander", true);
+      let run = setup.run;
+      const { definition, act } = setup;
+      const group = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.id === scenario.flow)!;
+      run.narrative.eventFlow!.eventIndex = group.events.findIndex(event => event.kind === "choice");
+      const observations: any[] = [];
+      const respond = async (payload: any) => {
+        const name = (payload.tools[0].function ?? payload.tools[0]).name;
+        assert.equal(name, "observe_act_closure");
+        observations.push(payload);
+        const args = observations.length === 1 ? { decision: "ongoing", evidence: "" }
+          : { decision: "run_ended", evidence: "朝命及此后的晚年已有实际结果。", endingPolarity: scenario.polarity, lifeStatus: "alive" };
+        return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
+      };
+      if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
+      else t.mock.method(OpenAI.Chat.Completions.prototype, "create", respond);
+      const ctx = { ...context, providerConfig: { ...context.providerConfig, apiPath } };
+      const commit = (outcome: string, narrative: string) => {
+        const step = currentEventFlowStep(run)!;
+        commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
+          sceneAge: run.age, narrative, nextClock: "hold", attributeOutcome: { effects: [] },
+          eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome } });
+        commitNarrativeEpisode(run, { callId: outcome, sourceEventId: run.pendingActFinalization!.sourceEventId,
+          turnKind: "scene", age: run.age, actId: act.id });
+        run.pendingActFinalization!.assetsAttempted = true;
+      };
+      commit(scenario.battle, "BATTLE_SOURCE：这次战争已有明确结果。");
+      await finishPendingNarrativeActEvent(run, world, definition, ctx, async () => {});
+      assert.equal(currentEventFlowStep(run)!.flow.id, scenario.next);
+      assert.equal(observations.length, 1);
+      assert.equal(run.narrative.confirmedEnding, undefined);
+      commit(scenario.selected ? "decision:" + scenario.selected : "experience",
+        "POSTWAR_SOURCE：朝廷封赏或处分已经当次交付。");
+      assert.equal(run.choiceExecution, undefined);
+      await finishPendingNarrativeActEvent(run, world, definition, ctx, async () => {});
+      assert.equal(currentEventFlowStep(run)!.event.id, scenario.tail);
+      assert.equal(observations.length, 1, "命运转折不能跳过短尾声");
+      commit("experience", "LATER_SOURCE：主角已经历此后的生活，人事更替与晚年已有归宿。");
+      await assert.rejects(() => finishPendingNarrativeActEvent(run, world, definition, ctx, async () => {
+        if (run.pendingActFinalization?.observation) throw new Error("postwar_observation_saved");
+      }), /postwar_observation_saved/);
+      run = JSON.parse(JSON.stringify(run));
+      run.narrative = ensureNarrativeRunState(run.narrative, true);
+      const saved = { stats: structuredClone(run.stats), history: run.history.length,
+        completed: run.narrative.eventFlow!.completed.length };
+      await finishPendingNarrativeActEvent(run, world, definition, ctx, async () => {});
+      assert.equal(observations.length, 2);
+      const text = JSON.stringify(observations[1]);
+      assert.equal(text.split("POSTWAR_SOURCE").length - 1, 1);
+      assert.equal(text.split("LATER_SOURCE").length - 1, 1);
+      assert.equal(text.includes("BATTLE_SOURCE"), false);
+      assert.equal(run.narrative.confirmedEnding!.polarity, scenario.polarity);
+      assert.equal(run.pendingActFinalization, undefined);
+      assert.deepEqual({ stats: run.stats, history: run.history.length,
+        completed: run.narrative.eventFlow!.completed.length }, saved);
     });
-    const commit = async (outcome: string, narrative: string) => {
-      const step = currentEventFlowStep(run)!;
-      advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
-        sceneAge: run.age, narrative, nextClock: "hold", attributeOutcome: { effects: [] },
-        eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome } });
-      await finishPendingNarrativeActEvent(run, world, definition, context, async () => {});
-    };
-    await commit(scenario.choice, "这次军事行动已经按实际成败结束，主角和幸存部众返回驻地。");
-    assert.equal(currentEventFlowStep(run)!.event.id, scenario.settlement);
-    assert.deepEqual(calls, ["route_event_unit"], "战斗结果不提前跳过军议与战后生活");
-    await commit("settlement:" + scenario.rule, "镇将已按实际功过处理军职和防区，军议结束。");
-    assert.equal(currentEventFlowStep(run)!.event.id, scenario.aftermath);
-    assert.deepEqual(calls, ["route_event_unit", "route_event_unit"]);
-    await commit("experience", "幸存军民与部众已经安顿，你回到实际驻地，接回战后的生活。");
-    assert.deepEqual(calls, ["route_event_unit", "route_event_unit", "sync_event_assets", "observe_act_closure"]);
-    assert.equal(run.narrative.confirmedEnding!.polarity, scenario.polarity);
-    assert.equal(run.narrative.eventFlow!.completed.length, 3);
-    assert.equal(run.narrative.sceneClock.mode, "hold");
-  });
 });
 
 test("决战战死直接提交终局，不观察也不路由到存活者军议", async (t) => {
@@ -2035,7 +2347,7 @@ test("决战战死直接提交终局，不观察也不路由到存活者军议",
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
     assert.fail("明确战死不应再调用模型");
   });
-  advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
+  commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
     sceneAge: run.age, narrative: "你在敌后中伏战死，所属主力覆灭，关城陷落。", nextClock: "hold", attributeOutcome: { effects: [] },
     eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome: "risky:failure" } });
   await finishPendingNarrativeActEvent(run, world, definition, context, async () => {});
@@ -2489,6 +2801,145 @@ test("方术教门按生命周期覆盖三幕、疫病教团行为与道具链�
   assert.ok(lineageExit.outcome.endsFlow);
 });
 
+test("统一观察出口覆盖全部显式接续素材，字段与所属幕、后续及确定终局相容", async () => {
+  for (const id of ["ancient.frontier-commander", "ancient.sovereign-rise", "ancient.jianghu-master"]) {
+    const { pack } = await fixture(0, undefined, id, true);
+    for (const group of pack.eventFlow!.groups) for (const node of group.events) {
+      const results = node.kind === "choice" ? node.options.flatMap(option => [option.success, option.failure])
+        : node.kind === "decision" ? node.options.map(option => option.outcome) : node.kind === "settlement" ? node.rules : [node.outcome];
+      for (const result of results) {
+        if (!result.ending && result.endsFlow && result.nextFlowIds?.length === 0) {
+          assert.ok(result.observationScope, id + ":" + node.id);
+          for (const actId of group.actIds) {
+            if (result.observationScope === "act") assert.notEqual(actId, pack.acts.at(-1)!.id);
+            else assert.ok(pack.acts.find(act => act.id === actId)!.endingDirections);
+          }
+        } else assert.equal(result.observationScope, undefined);
+      }
+    }
+    assert.doesNotThrow(() => validateNarrativeEventFlow(pack.eventFlow, pack));
+  }
+  const { pack } = await fixture(1, "border-campaign", "ancient.frontier-commander", true);
+  const reject = (change: (flow: any) => void, error: RegExp) => {
+    const flow = structuredClone(pack.eventFlow!); change(flow);
+    assert.throws(() => validateNarrativeEventFlow(flow, pack), error);
+  };
+  const exit = (flow: any) => flow.groups.find((g: any) => g.id === "border-campaign").events.find((e: any) => e.id === "service-direction").options[0].outcome;
+  reject(flow => { delete exit(flow).observationScope; }, /observation_scope_missing/);
+  reject(flow => { exit(flow).nextFlowIds = ["retired-life"]; }, /observation_exit_invalid/);
+  reject(flow => { exit(flow).nextEventIds = ["service-direction"]; }, /observation_exit_invalid/);
+  reject(flow => { exit(flow).endsFlow = false; }, /observation_exit_invalid/);
+  reject(flow => { exit(flow).ending = { polarity: "normal", lifeStatus: "alive" }; }, /observation_exit_invalid/);
+  reject(flow => { flow.groups.find((g: any) => g.id === "victory-honors").events.at(-1).outcome.observationScope = "act"; }, /observation_scope_invalid/);
+  reject(flow => { flow.groups.find((g: any) => g.id === "formal-enlistment").events.at(-1).outcome.observationScope = "run"; }, /observation_scope_invalid/);
+});
+
+test("显式出口在保存快照中漏失范围时停止，不回退为混合观察或擅自推进", async t => {
+  const { run, definition } = await fixture(1, "border-campaign", "ancient.frontier-commander", true);
+  const index = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.id === "border-campaign")!.events.findIndex(event => event.id === "service-direction");
+  run.narrative.eventFlow!.eventIndex = index;
+  const result = eventFlowResult(run, "decision:remain");
+  delete result.observationScope;
+  t.mock.method(OpenAI.Chat.Completions.prototype, "create", async () => { assert.fail("缺少出口范围不能请求模型猜测"); });
+  commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
+    narrative: "你接受现职继续服役。", nextClock: "hold", attributeOutcome: { effects: [] },
+    eventFlow: { flowId: "border-campaign", eventIndex: index, nodeId: "service-direction", outcome: "decision:remain" } });
+  run.pendingActFinalization!.assetsAttempted = true;
+  await assert.rejects(() => finishPendingNarrativeActEvent(run, world, definition, context, async () => {}), /observation_scope_missing/);
+  assert.equal(run.pendingActFinalization!.observation, undefined);
+  assert.equal(run.narrative.confirmedEnding, undefined);
+});
+
+test("边境与逐鹿使用同一观察职责和工具，动态标准不改变固定前缀，越权返回进入纠正", async t => {
+  for (const apiPath of ["/chat/completions", "/responses"] as const) await t.test(apiPath, async t => {
+    const fixed = new Map<string, unknown>();
+    for (const id of ["ancient.frontier-commander", "ancient.sovereign-rise"]) {
+      for (const scope of ["act", "run"] as const) {
+        const { run, act } = await fixture(scope === "act" ? 1 : 2, undefined, id, true);
+        const captures: any[] = [];
+        const respond = (payload: any) => {
+          captures.push(payload);
+          const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
+          assert.deepEqual(tool.parameters.properties.decision.enum, ["ongoing", scope === "act" ? "act_closed" : "run_ended"]);
+          const text = JSON.stringify(apiPath === "/responses" ? payload.input : payload.messages);
+          if (scope === "act") {
+            assert.ok(text.includes(act.closureMeaning!));
+            if (captures.length === 1) assert.doesNotMatch(JSON.stringify(payload), /endingPolarity|lifeStatus|deathCause|IF 结局标准/);
+          } else {
+            assert.ok(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.normal![0]));
+            assert.ok(!text.includes(act.closureMeaning!));
+            assert.doesNotMatch(JSON.stringify(tool), /act_closed/);
+          }
+          const args = captures.length === 1
+            ? scope === "act" ? { decision: "run_ended", evidence: "越权人生判断", endingPolarity: "normal", lifeStatus: "alive" }
+              : { decision: "act_closed", evidence: "越权阶段判断" }
+            : { decision: scope === "act" ? "act_closed" : "run_ended", evidence: "实际结果已经成立。",
+              ...(scope === "run" ? { endingPolarity: "normal", lifeStatus: "alive" } : {}) };
+          return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "scope" }] } : reply(tool.name, args);
+        };
+        if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => respond(payload));
+        else t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => respond(payload));
+        const result = await observeNarrativeAct(run, world, { callId: "scope", actId: act.id, sourceEventId: "scope:source",
+          outline: run.narrative.actRuntime!.outline!, currentSituation: "仅本组实际正文。", eventFlowMode: true, observationScope: scope },
+          { ...context, providerConfig: { ...context.providerConfig, apiPath } });
+        assert.equal(result.decision, scope === "act" ? "act_closed" : "run_ended");
+        assert.equal(captures.length, 2);
+        assert.match(JSON.stringify(captures[1]), /observation_scope_exceeded/);
+        const prefix = { system: apiPath === "/responses" ? captures[0].instructions : captures[0].messages[0].content, tools: captures[0].tools };
+        if (fixed.has(scope)) assert.deepEqual(prefix, fixed.get(scope), "不同IF不改变同一职责的system及工具");
+        else fixed.set(scope, prefix);
+      }
+    }
+  });
+});
+
+test("实际选中出口贯通观察、跨幕及结局，观察提交中断后恢复不重做正文或请求", async t => {
+  const scenarios = [
+    { pack: "ancient.frontier-commander", act: 1, flow: "border-campaign", node: "service-direction", outcome: "decision:remain", scope: "act" },
+    { pack: "ancient.frontier-commander", act: 1, flow: "border-campaign", node: "general-commission", outcome: "settlement:appoint-general", scope: "act" },
+    { pack: "ancient.frontier-commander", act: 1, flow: "retired-life", node: "retired-later-life", outcome: "experience", scope: "run" },
+    { pack: "ancient.frontier-commander", act: 2, flow: "victory-honors", node: "honored-later-life", outcome: "experience", scope: "run" },
+    { pack: "ancient.frontier-commander", act: 2, flow: "victory-honors", node: "honorable-retirement", outcome: "experience", scope: "run" },
+    { pack: "ancient.frontier-commander", act: 2, flow: "defeat-transfer", node: "transferred-later-life", outcome: "experience", scope: "run" },
+    { pack: "ancient.sovereign-rise", act: 0, flow: "base-established", node: "base-recognition", outcome: "experience", scope: "act" },
+    { pack: "ancient.sovereign-rise", act: 1, flow: "regional-lord", node: "regional-aftermath", outcome: "experience", scope: "act" },
+    { pack: "ancient.sovereign-rise", act: 2, flow: "western-settlement", node: "west-retirement", outcome: "experience", scope: "run" },
+    { pack: "ancient.sovereign-rise", act: 2, flow: "founder-life", node: "retired-sovereign", outcome: "experience", scope: "run" },
+    { pack: "ancient.sovereign-rise", act: 2, flow: "minister-life", node: "minister-retirement", outcome: "experience", scope: "run" }
+  ];
+  for (const scenario of scenarios) await t.test(scenario.pack + ":" + scenario.node + ":" + scenario.act, async t => {
+    const { run, pack, definition } = await fixture(scenario.act, scenario.flow, scenario.pack, true);
+    run.narrative.eventFlow!.eventIndex = pack.eventFlow!.groups.find(g => g.id === scenario.flow)!.events.findIndex(e => e.id === scenario.node);
+    const step = currentEventFlowStep(run)!;
+    assert.equal(eventFlowResult(run, scenario.outcome).observationScope, scenario.scope);
+    let calls = 0;
+    t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
+      calls++;
+      const tool = payload.tools[0].function;
+      assert.equal(tool.name, "observe_act_closure");
+      assert.deepEqual(tool.parameters.properties.decision.enum, ["ongoing", scenario.scope === "act" ? "act_closed" : "run_ended"]);
+      return reply(tool.name, { decision: scenario.scope === "act" ? "act_closed" : "run_ended", evidence: "本组实际成果。",
+        ...(scenario.scope === "run" ? { endingPolarity: "normal", lifeStatus: "alive" } : {}) });
+    });
+    commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
+      narrative: "本组已经发生的实际成果。", nextClock: "hold", attributeOutcome: { effects: [] },
+      eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome: scenario.outcome } });
+    run.pendingActFinalization!.assetsAttempted = true;
+    await assert.rejects(() => finishPendingNarrativeActEvent(run, world, definition, context, async () => {
+      if (run.pendingActFinalization?.observation) throw new Error("after_observation_checkpoint");
+    }), /after_observation_checkpoint/);
+    const restored = JSON.parse(JSON.stringify(run)) as typeof run;
+    restored.narrative = ensureNarrativeRunState(restored.narrative, true);
+    const before = { history: restored.history.length, records: restored.turnRecords.length, stats: structuredClone(restored.stats) };
+    await finishPendingNarrativeActEvent(restored, world, definition, context, async () => {});
+    assert.equal(calls, 1); assert.equal(restored.pendingActFinalization, undefined);
+    assert.equal(restored.narrative.eventFlow!.completed.filter(entry => entry.nodeId === scenario.node).length, 1);
+    assert.deepEqual({ history: restored.history.length, records: restored.turnRecords.length, stats: restored.stats }, before);
+    if (scenario.scope === "run") assert.equal(restored.narrative.confirmedEnding!.polarity, "normal");
+    else assert.equal(restored.narrative.confirmedEnding, undefined);
+  });
+});
+
 test("按幕结局合同拒绝旧根字段、空等级及缺失末幕标准，不向派生模板复制未来标准", async () => {
   const base = (await loadNarrativeWorldDefinition("ancient"))!;
   const { pack, definition } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
@@ -2527,7 +2978,7 @@ test("边境第二幕的退役结局仅接受本幕等级，两种provider不混
       narrative: "你按制度离军，归乡后授徒谋生并经历晚年。", nextClock: "hold", attributeOutcome: { effects: [] } });
     const pending = run.pendingActFinalization!;
     const observation = await observeNarrativeAct(run, world, { callId: "retired", actId: act.id, sourceEventId: pending.sourceEventId,
-      outline: run.narrative.actRuntime!.outline!, currentSituation: "你按制度离军，归乡后授徒谋生并经历晚年。", eventFlowMode: true },
+      outline: run.narrative.actRuntime!.outline!, currentSituation: "你按制度离军，归乡后授徒谋生并经历晚年。", eventFlowMode: true, observationScope: "run" },
       { ...context, providerConfig: { ...context.providerConfig!, apiPath } });
     const { finalizeNarrativeActEvent } = await import("../engine.js");
     assert.equal(finalizeNarrativeActEvent(run, definition, observation), true);
@@ -2549,7 +3000,7 @@ test("确定终局在结果保存后提交；中断恢复不重做正文、库�
     const step = currentEventFlowStep(run)!;
     assert.equal(run.narrative.confirmedEnding, undefined);
     t.mock.method(OpenAI.Chat.Completions.prototype, "create", async () => { assert.fail("无维护批次时，确定终局不应调用模型"); });
-    advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
+    commitFlowFixtureResult(run, definition, { patternIds: [], forceIds: [], participants: [],
       narrative: eventFlowResult(run, scenario.outcome).result, nextClock: "hold", attributeOutcome: { effects: [] },
       eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome: scenario.outcome } });
     await assert.rejects(() => finishPendingNarrativeActEvent(run, world, definition, context, async () => { throw new Error("checkpoint_interrupted"); }), /checkpoint_interrupted/);
@@ -2640,6 +3091,131 @@ test("明确战死关闭结果求生，其他危险失败保留求生且重试�
     });
 });
 
+test("真实生成入口的待选来源跨同年、跨年及恢复后只提交一次实际结果", async t => {
+  for (const packId of ["ancient.frontier-commander", "ancient.sovereign-rise"])
+    for (const mode of ["direct", "check"] as const) for (const clock of ["hold", "advance"] as const)
+      for (const apiPath of ["/chat/completions", "/responses"] as const)
+        await t.test(`${packId}:${mode}:${clock}:${apiPath}`, async t => {
+          const frontier = packId === "ancient.frontier-commander";
+          const { run, definition, act } = await fixture(1, frontier ? "border-campaign" : "attack-county", packId, true);
+          const nodeId = frontier ? mode === "direct" ? "service-direction" : "campaign-first-defense"
+            : mode === "direct" ? "ally-choice" : "county-choice";
+          const flow = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.id === run.narrative.eventFlow!.flowId)!;
+          run.narrative.eventFlow!.eventIndex = flow.events.findIndex(event => event.id === nodeId);
+          run.narrative.sceneClock.mode = clock;
+          run.stats.physique = 40;
+          const step = currentEventFlowStep(run)!;
+          assert.equal(step.event.id, nodeId);
+          const requests: string[] = [];
+          const respond = async (payload: any) => {
+            const name = (payload.tools[0].function ?? payload.tools[0]).name;
+            requests.push(name);
+            const args = name === "render_choice_prose" ? { narrative: "你来到这次行动的关键取舍前。" }
+              : name === "render_decision_outcome" ? { narrative: "你依已选办法完成行动，本次结果已经落定。", nextClock: "hold" }
+              : name === "observe_act_closure" ? { decision: "ongoing", evidence: "" }
+              : name === "resolve_decision_outcome" ? { effects: [] } : undefined;
+            assert.ok(args, "未预期的模型请求：" + name);
+            return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
+          };
+          if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
+          else t.mock.method(OpenAI.Chat.Completions.prototype, "create", respond);
+          const ctx = { ...context, providerConfig: { ...context.providerConfig, apiPath } };
+          const generated = await runNarrativeAgentTurn({ run, world, narrativeWorld: definition, context: ctx,
+            envelope: { callId: "pending-lifecycle", source: "scene", worldId: run.worldId, currentAge: run.age,
+              backgroundAgeRange: { fromAge: run.age, toAge: run.age }, act, actOutline: run.narrative.actRuntime!.outline,
+              capabilities: ["scene"], clock: run.narrative.sceneClock } as any,
+            buildRenderInput: () => ({ act, presentation: "scene", allowedTurnKinds: ["scene"], socialForces: [],
+              knownCharacters: [], statTiers: resolveNarrativeStatTiers(run.stats), attributePolicy: dynamicSceneAttributePolicy(),
+              backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) }) });
+          assert.equal(generated.scene.createsDecision, true);
+          assert.equal(generated.scene.flowSource!.outcome, "pending");
+          assert.equal(generated.time.sceneAge, run.age + Number(clock === "advance"));
+          assert.deepEqual(requests, ["render_choice_prose"], "待选背景不提取结果属性");
+          const payload = { patternIds: [], forceIds: [], participants: [], narrative: generated.scene.narrative,
+            sceneAge: generated.time.sceneAge, createsDecision: true, eventFlow: generated.scene.flowSource };
+          for (const invalid of [
+            { ...payload, eventFlow: { ...payload.eventFlow!, outcome: "experience" } },
+            { ...payload, eventFlow: { ...payload.eventFlow!, nodeId: "another-node" } },
+            { ...payload, createsDecision: false, nextClock: "hold" as const }
+          ]) {
+            const draft = structuredClone(run);
+            assert.throws(() => advanceWithDynamicNarrativeScene(draft, world, definition, invalid), /event_flow_scene_(source|phase)_invalid/);
+            for (const key of ["age", "stats", "history", "items", "nextMilestoneChoice", "pendingActFinalization"] as const)
+              assert.deepEqual(draft[key], run[key], "非法来源不得部分提交：" + key);
+          }
+          advanceWithDynamicNarrativeScene(run, world, definition, payload);
+          if (generated.scene.choiceCheck) run.nextMilestoneChoice!.check = generated.scene.choiceCheck;
+          assert.equal(run.pendingDynamicScene!.eventFlow!.outcome, "pending");
+          assert.equal(run.pendingActFinalization, undefined);
+          assert.equal(run.narrative.eventFlow!.completed.length, 0);
+          assert.equal(run.narrative.confirmedEnding, undefined);
+          const restored: typeof run = JSON.parse(JSON.stringify(run));
+          restored.narrative = ensureNarrativeRunState(restored.narrative, true);
+          assert.equal(restored.pendingDynamicScene!.eventFlow!.outcome, "pending");
+          await finishPendingNarrativeActEvent(restored, world, definition, ctx, async () => {});
+          assert.equal(restored.narrative.eventFlow!.completed.length, 0, "待选不能进入完成、库存或接续消费");
+          const selected = mode === "check" ? "safe" : frontier ? "leave" : "mutual";
+          const option = restored.nextMilestoneChoice!.options.find(option => option.id === selected)!;
+          assert.ok(option);
+          const roll = mode === "check" ? rollChoice(restored, "safe") : undefined;
+          if (mode === "direct") selectDirectChoice(restored, selected);
+          const execute = (state: typeof run) => runNarrativeAgentDecision({ run: state, world, narrativeWorld: definition,
+            context: ctx, callId: "pending-result", decision: { decision: selected, label: option.label,
+              description: option.description, attributePolicy: dynamicSceneAttributePolicy() } });
+          const first = await execute(restored);
+          const resumed: typeof run = JSON.parse(JSON.stringify(restored));
+          const reused = await execute(resumed);
+          assert.deepEqual(reused.outcome, JSON.parse(JSON.stringify(first.outcome)));
+          assert.equal(requests.filter(name => name === "render_decision_outcome").length, 1);
+          assert.deepEqual(resumed.choiceExecution!.roll, roll);
+          const options = { narrative: reused.outcome.narrative, narrativeOutcome: { effects: reused.outcome.effects },
+            narrativeWorld: definition, deferCompletion: true };
+          const commit = () => mode === "direct" ? applyDirectNarrativeDecision(resumed, world, selected, options)
+            : applyMilestoneDecisionAndAdvance(resumed, world, difficulty, "safe", options);
+          const committed = commit(), historyLength = resumed.history.length;
+          assert.deepEqual(commit().decisionEvent, committed.decisionEvent);
+          assert.equal(resumed.history.length, historyLength);
+          completeMilestoneDecision(resumed, committed.decisionEvent, committed.sourceEventId, [], { narrativeWorld: definition });
+          const expected = mode === "direct" ? "decision:" + selected : "safe:" + (roll!.success ? "success" : "failure");
+          assert.equal(resumed.pendingActFinalization!.eventFlow!.outcome, expected);
+          commitNarrativeEpisode(resumed, { callId: "pending-result", sourceEventId: committed.sourceEventId,
+            turnKind: "scene", age: resumed.age, actId: act.id });
+          await finishPendingNarrativeActEvent(resumed, world, definition, ctx, async () => {});
+          const finalState = JSON.stringify({ items: resumed.items, completed: resumed.narrative.eventFlow!.completed,
+            age: resumed.age, stats: resumed.stats, history: resumed.history });
+          await finishPendingNarrativeActEvent(resumed, world, definition, ctx, async () => {});
+          assert.equal(JSON.stringify({ items: resumed.items, completed: resumed.narrative.eventFlow!.completed,
+            age: resumed.age, stats: resumed.stats, history: resumed.history }), finalState);
+          assert.equal(resumed.narrative.eventFlow!.completed.length, 1);
+          assert.equal(resumed.narrative.eventFlow!.completed[0].outcome, expected);
+          assert.equal(resumed.nextMilestoneChoice, undefined);
+          assert.equal(resumed.pendingActFinalization, undefined);
+          assert.equal(resumed.narrative.sceneClock.mode, "hold");
+        });
+});
+
+test("待选背景不读取固定奖励或终局，跨年仍执行年度低体魄风险", async t => {
+  for (const kind of ["choice", "decision"] as const) for (const advance of [false, true])
+    await t.test(`${kind}:${advance}`, async () => {
+      const { run, definition, act } = await fixture(1, "legacy-invitation", "ancient.jianghu-master", true);
+      const group = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.actIds.includes(act.id) && group.events.some(event => event.kind === kind))!;
+      const eventIndex = group.events.findIndex(event => event.kind === kind), event = group.events[eventIndex];
+      run.narrative.eventFlow!.flowId = group.id; run.narrative.eventFlow!.eventIndex = eventIndex;
+      const source = { flowId: group.id, eventIndex, nodeId: event.id, outcome: "pending" };
+      assert.equal(eventFlowAttributeRewards(run, source), undefined);
+      assert.equal(eventFlowEnding(run, source), undefined);
+      run.stats.physique = 0; run.stats.family = 0;
+      definition.progression!.survival!.graceYears = 1;
+      for (const stage of definition.progression!.survival!.stages) { stage.baseCrisisRisk = 1; stage.maxCrisisRisk = 1; }
+      advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
+        narrative: "你正面对眼前取舍，行动尚未作答。", createsDecision: true,
+        sceneAge: run.age + Number(advance), eventFlow: source });
+      assert.equal(Boolean(run.survivalCrisis), advance);
+      assert.ok(run.nextMilestoneChoice);
+      assert.equal(run.pendingActFinalization, undefined);
+    });
+});
+
 test("普通和处置单元的确定终局先于年度求生，未配置终局时仍保留年度求生", async t => {
   for (const kind of ["life", "scene", "settlement"] as const) for (const terminal of [false, true])
     await t.test(`${kind}:${terminal}`, async t => {
@@ -2696,39 +3272,172 @@ test("求生失败归入统一确定终局；求生成功保持原事件待收�
   }
 });
 
-test("创作模板经真实目录加载，单组片段合并后仍保持引用闭合", async () => {
+async function filledAuthoringTemplates() {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
   const templates = path.join(root, "skills/if-story-authoring/assets/templates");
   const read = async (file: string) => JSON.parse(await fs.readFile(path.join(templates, file), "utf8"));
-  const worlds = await read("world.example.json");
+  const worldId = "authoring-fixture", packId = worldId + ".route";
+  const tokens = { __WORLD_ID__: worldId, __ROUTE_ID__: "route", __FORCE_ID__: "local", __CARD_ID__: "rules" };
+  const fillIds = (value: unknown) => JSON.parse(Object.entries(tokens)
+    .reduce((text, [key, replacement]) => text.replaceAll(key, replacement), JSON.stringify(value)));
+  const worlds = fillIds(await read("world.example.json"));
+  Object.assign(worlds[0], { name: "创作合同校验", intro: "仅供模板加载检查。", yearlyEventHints: ["亲友往来"] });
+  for (const stage of worlds[0].ageThresholds) stage.label = stage.id;
+  const world = fillIds(await read("story.example.json"));
+  world.storyBible = "用于校验共同背景字段。";
+  for (const stat of ["intelligence", "charisma", "family", "fortune", "physique"]) world.progression.lifeGrowthActions[stat] = [stat + "的校验行动"];
+  world.worldCore = { identity: "共同社会。", powerStructure: "各方有各自权责。", everydayLife: "居民维持日常生计。" };
+  Object.assign(world.socialForces[0], { label: "地方社会", summary: "共同生活的居民。", methods: ["协作"] });
+  for (const blueprint of world.endingBlueprints) Object.assign(blueprint, {
+    title: blueprint.polarity, premise: "共同背景。", finalConflict: "人生回顾。",
+    payoffFocus: "实际结果。", epilogueFocus: "实际归宿。"
+  });
+  const cards = fillIds(await read("world-cards.example.json"));
+  Object.assign(cards.cards[0], { title: "共同规则", kind: "world_rule", content: "职责依据已经成立的安排。" });
+  cards.cards.push({ ...cards.cards[0], id: worldId + ".practice", title: "协作方法", kind: "practice", content: "参与者共同协作。" });
+  const pack = fillIds(await read("story-pack.example.json"));
+  Object.assign(pack, { name: "合同校验路线", tagline: "检查文件交接。", summary: "只验证格式与引用。",
+    centralConflict: "共同处境中的利益冲突。", entryLens: "出生于地方社会。", worldCardRefs: [cards.cards[0].id] });
+  for (const [index, act] of pack.acts.entries()) Object.assign(act, {
+    label: "阶段" + (index + 1), objective: "经历本阶段变化。", payoffMeaning: "本阶段结果已经成立。",
+    entryRequirements: { physique: index + 1 }
+  });
+  pack.acts[2].endingDirections = { normal: ["已经历后半生并有归宿。"] };
+  const flow = fillIds(await read("event-flow.example.json"));
+  flow.roles = [{ id: "companion", kind: "character", identity: "同行者" },
+    { id: "token-role", kind: "item", identity: "协作信物" }];
+  flow.items = [{ id: "token", roleId: "token-role", description: "协作信物。" }];
+  const kinds = ["scene", "life", "choice", "decision", "settlement"] as const;
+  const units = [];
+  for (const kind of kinds) {
+    const unit = await read("units/" + kind + ".json");
+    Object.assign(unit, { id: kind, entry: "前一段已经完成。", situation: "",
+      actions: "主角与{{companion}}共同处理眼前的事情。", worldCardRefs: [worldId + ".practice"] });
+    if (kind === "scene" || kind === "life") unit.outcome = { result: "共同事情已经有了结果。", nextEventIds: [kind === "scene" ? "life" : "choice"] };
+    if (kind === "choice") {
+      Object.assign(unit, { question: "采取什么办法？", stakes: "同行者与可用资源。", check: { stat: "physique", difficulty: 12 } });
+      for (const option of unit.options) Object.assign(option, { label: option.id, action: "按这项办法行动。",
+        success: { result: "行动完成并取得成果。", nextEventIds: ["decision"] },
+        failure: { result: "行动失败并损失资源。", nextEventIds: ["decision"] } });
+    }
+    if (kind === "decision") {
+      Object.assign(unit, { question: "如何选择合作关系？", stakes: "之后的合作方式。" });
+      for (const [index, option] of unit.options.entries()) Object.assign(option, {
+        id: "option-" + index, label: "关系" + index, action: "选择这项关系。",
+        outcome: { result: "这项关系已经成立。", nextEventIds: ["settlement"] }
+      });
+    }
+    if (kind === "settlement") unit.rules = [{ ...unit.rules[0], id: "applied",
+      condition: "关系已经成立。", situation: "对应职责开始生效。", disposition: "各方开始承担职责。",
+      grantItems: ["token"], endsFlow: true, nextFlowIds: [], observationScope: "act" }];
+    if (kind === "settlement") delete unit.rules[0].nextEventIds;
+    units.push(unit);
+  }
+  const groupTemplate = fillIds(await read("event-group.example.json"));
+  for (const [index, act] of pack.acts.entries()) {
+    const group = { ...structuredClone(groupTemplate), id: "group-" + index, actIds: [act.id],
+      narrativeRole: "本阶段发展", label: "阶段经历", entry: "进入本阶段。",
+      assetRoles: ["companion", "token-role"], events: index === 0 ? units : [] };
+    if (index > 0) {
+      const unit = await read("units/" + (index === 1 ? "life" : "scene") + ".json");
+      Object.assign(unit, { id: "later-" + index, entry: "进入后续经历。", actions: "主角与{{companion}}共同生活。",
+        outcome: { result: "本阶段生活已有结果。", endsFlow: true, nextFlowIds: [], observationScope: index === 2 ? "run" : "act" } });
+      group.events.push(unit);
+    }
+    flow.groups.push(group);
+    flow.actEntries[act.id] = [group.id];
+  }
+  return { root, worldId, packId, worlds, world, cards, pack, flow, read, fillIds };
+}
+
+test("空白模板填稿后经真实目录加载，支持独立世界、IF依赖及组片段合并", async () => {
+  const { root, worldId, packId, worlds, world, cards, pack, flow, read, fillIds } = await filledAuthoringTemplates();
   const bundle = await readContentBundle();
   contentBundleSchema.parse({ ...bundle, worlds: [...bundle.worlds, ...worlds] });
   const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), "if-contract-"));
+  const write = async (relative: string, value: unknown) => {
+    const target = path.join(sandbox, relative);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, JSON.stringify(value));
+  };
   try {
-    const outputs = [
-      ["data/worlds/tideport.json", worlds],
-      ["data/narratives/tideport.story.json", await read("story.example.json")],
-      ["data/narratives/world-cards/tideport/rules.json", await read("world-cards.example.json")],
-      ["data/narratives/story-packs/tideport/boatbuilder.json", await read("story-pack.example.json")],
-      ["data/narratives/event-flows/tideport.boatbuilder.json", await read("event-flow.example.json")]
-    ] as const;
-    for (const [relative, value] of outputs) {
-      const target = path.join(sandbox, relative);
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, JSON.stringify(value));
-    }
+    await write("data/worlds/" + worldId + ".json", worlds);
+    await write("data/narratives/" + worldId + ".story.json", world);
+    await write("data/narratives/world-cards/" + worldId + "/rules.json", cards);
     const content = pathToFileURL(path.join(root, "apps/backend/src/content.ts")).href;
     const packs = pathToFileURL(path.join(root, "apps/backend/src/story-packs.ts")).href;
-    const code = "import {loadNarrativeWorldDefinition} from " + JSON.stringify(content) + ";"
-      + "import {loadNarrativeStoryPack} from " + JSON.stringify(packs) + ";"
-      + "const w=await loadNarrativeWorldDefinition('tideport');if(!w)throw Error('world_not_loaded');"
-      + "const p=await loadNarrativeStoryPack(w,'tideport.boatbuilder');if(p?.eventFlow?.protocolVersion!==3)throw Error('flow_not_loaded');console.log('loaded');";
-    const execute = () => promisify(execFile)(process.execPath, ["--import", pathToFileURL(path.join(root, "node_modules/tsx/dist/loader.mjs")).href, "--input-type=module", "-e", code], { cwd: sandbox });
-    assert.match((await execute()).stdout, /loaded/);
-    const flow = await read("event-flow.example.json");
-    flow.groups.push(await read("event-group.example.json"));
-    flow.actEntries["tideport.boatbuilder.workshop"] = ["optional-library"];
-    await fs.writeFile(path.join(sandbox, "data/narratives/event-flows/tideport.boatbuilder.json"), JSON.stringify(flow));
-    assert.match((await execute()).stdout, /loaded/);
+    const execute = (hasPack: boolean) => {
+      const code = "import {loadNarrativeWorldDefinition} from " + JSON.stringify(content) + ";"
+        + "import {loadNarrativeStoryPack} from " + JSON.stringify(packs) + ";"
+        + "const w=await loadNarrativeWorldDefinition(" + JSON.stringify(worldId) + ");if(!w)throw Error('world_not_loaded');"
+        + "const p=await loadNarrativeStoryPack(w," + JSON.stringify(packId) + ");"
+        + (hasPack ? "if(p?.eventFlow?.protocolVersion!==3)throw Error('flow_not_loaded');" : "if(p)throw Error('unexpected_pack');")
+        + "console.log(JSON.stringify({cards:w.worldCards.map(c=>c.id),groups:p?.eventFlow?.groups}));";
+      return promisify(execFile)(process.execPath, ["--import",
+        pathToFileURL(path.join(root, "node_modules/tsx/dist/loader.mjs")).href, "--input-type=module", "-e", code],
+        { cwd: sandbox, timeout: 30000 });
+    };
+    // A world/card deliverable is loadable before any IF is added.
+    const worldOnly = JSON.parse((await execute(false)).stdout);
+    assert.deepEqual(worldOnly.cards.sort(), cards.cards.map((card: { id: string }) => card.id).sort());
+    await write("data/narratives/story-packs/" + worldId + "/route.json", pack);
+    await write("data/narratives/event-flows/" + packId + ".json", flow);
+    const loaded = JSON.parse((await execute(true)).stdout);
+    assert.deepEqual(loaded.groups, flow.groups);
+    assert.deepEqual(new Set(loaded.groups.flatMap((group: { events: Array<{ kind: string }> }) =>
+      group.events.map(event => event.kind))), new Set(["life", "scene", "choice", "decision", "settlement"]));
+
+    const originalGroups = structuredClone(flow.groups);
+    const fragment = fillIds(await read("event-group.example.json"));
+    const event = await read("units/scene.json");
+    Object.assign(event, { id: "extra-event", entry: "进入补充事件。", actions: "主角同{{companion}}协作。",
+      outcome: { result: "协作完成。", endsFlow: true, nextFlowIds: ["group-1"] } });
+    Object.assign(fragment, { id: "extra-group", actIds: [pack.acts[1].id], narrativeRole: "辅助经历",
+      label: "补充经历", entry: "本阶段已开始。", events: [event], assetRoles: ["companion"] });
+    flow.groups.push(fragment);
+    flow.actEntries[pack.acts[1].id] = [fragment.id];
+    assert.doesNotMatch(JSON.stringify({ worlds, world, cards, pack, flow }), /__[A-Z0-9_]+__/);
+    await write("data/narratives/event-flows/" + packId + ".json", flow);
+    const updated = JSON.parse((await execute(true)).stdout);
+    assert.deepEqual(updated.groups.slice(0, originalGroups.length), originalGroups);
+    assert.deepEqual(updated.groups.at(-1), fragment);
   } finally { await fs.rm(sandbox, { recursive: true, force: true }); }
+});
+
+test("填稿后的可选能力与按幕结局通过实际合同校验，错误引用和终局组合被拒绝", async () => {
+  const { world, cards, pack, flow } = await filledAuthoringTemplates();
+  const choice = flow.groups[0].events.find((event: { kind: string }) => event.kind === "choice");
+  const decision = flow.groups[0].events.find((event: { kind: string }) => event.kind === "decision");
+  choice.lifeBefore = { minYears: 2, maxYears: 4, purpose: "daily" };
+  choice.options[0].success.attributeRewards = { physique: 2 };
+  choice.options[0].failure.consumeItems = ["token"];
+  decision.options.push({ id: "conditional", label: "另一种合作", action: "依已有能力选择合作。",
+    visibleWhen: { minStats: { intelligence: 24, fortune: 16 } },
+    outcome: { result: "合作已经成立。", attributeRewards: { intelligence: 30 }, nextEventIds: ["settlement"] } });
+  const last = flow.groups[2].events[0].outcome;
+  delete last.nextFlowIds;
+  delete last.observationScope;
+  last.ending = { polarity: "normal", lifeStatus: "alive" };
+  const input = { ...pack, eventFlow: flow };
+  const sourceWorld = { ...world, worldCards: cards.cards };
+  assert.equal(validateNarrativeStoryPack(input, sourceWorld).eventFlow!.protocolVersion, 3);
+  const reject = (change: (value: typeof input) => void, message: RegExp) => {
+    const invalid = structuredClone(input);
+    change(invalid);
+    assert.throws(() => validateNarrativeStoryPack(invalid, sourceWorld), message);
+  };
+  reject(value => { value.acts[2].endingDirections = undefined; }, /story_pack_final_ending_missing/);
+  reject(value => { value.acts[2].endingDirections.normal = []; }, /story_pack_ending_invalid/);
+  reject(value => { value.eventFlow.groups[2].events[0].outcome.nextFlowIds = []; }, /ending_has_continuation/);
+  reject(value => { value.eventFlow.groups[2].events[0].outcome.ending.lifeStatus = "dead"; }, /ending_death_cause_invalid/);
+  reject(value => { value.eventFlow.groups[0].events[0].worldCardRefs = ["unknown"]; }, /event_world_card_reference_invalid/);
+  reject(value => { value.eventFlow.groups[0].events[0].outcome.nextEventIds = ["unknown"]; }, /continuation_invalid/);
+  reject(value => { value.eventFlow.protocolVersion = 2; }, /protocol_capability_invalid/);
+
+  const terminal = structuredClone(input);
+  terminal.eventFlow.groups[2].events[0].outcome.ending = { polarity: "bad", lifeStatus: "dead", deathCause: "实际战死。" };
+  assert.equal(validateNarrativeStoryPack(terminal, sourceWorld).eventFlow!.groups[2].events[0].kind, "scene");
+  const legacy = (await filledAuthoringTemplates()).flow;
+  legacy.protocolVersion = 2;
+  assert.equal(validateNarrativeStoryPack({ ...pack, eventFlow: legacy }, sourceWorld).eventFlow!.protocolVersion, 2);
 });

@@ -70,7 +70,7 @@ import {
   readContentBundle,
   writeContentBundle
 } from "./content.js";
-import { buildNarrativePromptPlan, narrativeRouteBeatGuidance, ensureNarrativeActRuntime, isNarrativeEarlyLife, refreshNarrativeActAdmission, narrativeActDeficits, selectNarrativeGrowthFocus } from "./narrative.js";
+import { buildNarrativePromptPlan, narrativeRouteBeatGuidance, ensureNarrativeActRuntime, isNarrativeEarlyLife, refreshNarrativeActAdmission, narrativeActDeficits } from "./narrative.js";
 import { ActPreparationJobs, actPreparationMode, prepareActRequest, recordActTransition } from "./narrative/act-preparation.js";
 import { protagonistIntroduction, statNames } from "./narrative/protagonist.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
@@ -1249,10 +1249,11 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
       () => saveRun(structuredClone(run), sessionId));
   }
   const previousLifeInterval = run.narrative.eventFlow?.lifeInterval;
-  const lifeInterval = currentActReady ? prepareEventFlowLifeInterval(run) : undefined;
   const groupPreparation = currentActReady ? prepareEventFlowEntry(run) : undefined;
-  if (run.narrative.eventFlow?.lifeInterval !== previousLifeInterval) await saveRun(structuredClone(run), sessionId);
   const backgroundPacing = narrativeWorld.progression?.backgroundPacing ?? { minYears: 1, maxYears: 1 };
+  const lifeInterval = currentActReady ? prepareEventFlowLifeInterval(run,
+    Math.max(1, Math.trunc(backgroundPacing.minYears), Math.trunc(backgroundPacing.maxYears)), Boolean(groupPreparation)) : undefined;
+  if (run.narrative.eventFlow?.lifeInterval !== previousLifeInterval) await saveRun(structuredClone(run), sessionId);
   const backgroundMinYears = Math.max(1, Math.trunc(backgroundPacing.minYears));
   // Waiting for hosting material is not a multi-year training interval.
   const configuredBackgroundMaxYears = run.narrative.version >= 20 && !runtime.outline
@@ -1261,11 +1262,12 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
   const ageLimitedBackgroundMaxYears = earlyLife && Number.isInteger(earlyLifeMaxAge)
     ? Math.max(1, Math.min(configuredBackgroundMaxYears, (earlyLifeMaxAge as number) - run.age))
     : configuredBackgroundMaxYears;
-  const backgroundMaxYears = lifeInterval
-    ? Math.min(ageLimitedBackgroundMaxYears, lifeInterval.remainingYears) : ageLimitedBackgroundMaxYears;
+  const focusedYears = lifeInterval?.focus ? lifeInterval.focus.throughAge - run.age : undefined;
+  const backgroundMaxYears = focusedYears ?? (lifeInterval
+    ? Math.min(ageLimitedBackgroundMaxYears, lifeInterval.remainingYears) : ageLimitedBackgroundMaxYears);
   const backgroundAttributePolicy = dynamicBackgroundAttributePolicy(run);
   const turnAges = resolveDynamicNarrativeTurnAges(run, {
-    min: Math.min(backgroundMinYears, backgroundMaxYears),
+    min: focusedYears ?? Math.min(backgroundMinYears, backgroundMaxYears),
     max: backgroundMaxYears
   });
   const allowedTurnKinds = narrativeTurnKindsForReadiness(earlyLife, currentActReady && !groupPreparation && !lifeInterval);
@@ -1295,6 +1297,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
       : groupPreparation ? { mode: "flow_prepare",
         deficits: groupPreparation.deficits.map((entry) => ({ ...entry, label: statNames[entry.stat] })) }
       : lifeInterval ? { mode: "life_interval", lifePurpose: lifeInterval.purpose,
+        aftermathFocus: lifeInterval.focus,
         lifeRange: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2
           ? { fromAge: lifeInterval.fromAge, throughAge: lifeInterval.throughAge } : undefined, deficits: [] } : undefined,
     clock: { ...run.narrative.sceneClock }
@@ -1345,8 +1348,9 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     }
     let background = scene;
     if (run.age < committedAges.backgroundAgeRange.toAge) {
-      narrativeCtx.narrativePlan = buildNarrativePromptPlan(run, narrativeWorld, null, "background");
-      const interrupted = await renderInterruptedBackground(run, world, narrativeCtx, committedAges.backgroundAgeRange.fromAge, advanced.chunk, narrativeWorld.socialForces ?? []);
+      narrativeCtx.narrativePlan = buildNarrativePromptPlan(run, narrativeWorld, null, "background", { characterRoleIds: agentTurn.aftermath?.roleIds });
+      if (narrativeCtx.narrativePlan) narrativeCtx.narrativePlan.lifePurpose = envelope.preparation?.mode === "life_interval" ? envelope.preparation.lifePurpose : undefined;
+      const interrupted = await renderInterruptedBackground(run, world, narrativeCtx, committedAges.backgroundAgeRange.fromAge, advanced.chunk, narrativeWorld.socialForces ?? [], agentTurn.lifeGrowth, agentTurn.aftermath?.text);
       background = {
         ...scene, ...interrupted,
         handoff: interrupted.handoff,
@@ -1407,6 +1411,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
       ageFrom: committedAges.backgroundAgeRange.fromAge,
       age: run.age,
       actId: act.id,
+      lifeGrowth: agentTurn.lifeGrowth,
       locationIds: Array.from(new Set([...background.assetActivity.locationIds, ...committedBackgroundAssets.locationIds])),
       abilityIds: Array.from(new Set([...background.assetActivity.abilityIds, ...committedBackgroundAssets.abilityIds])),
     });
@@ -1541,11 +1546,6 @@ async function generateSegmentForRun(
   if (usesNarrativeDirector && narrativeWorld) {
     run.narrative = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
     if (run.narrative.opening?.status === "pending") {
-      markRunPhase(run, "ready");
-      return { run, generatedChunk: [], fromAge, toAge, rawChunkCount: 0 };
-    }
-    const runtime = run.narrative.actRuntime;
-    if (runtime && (runtime.growthFocusOptions?.length ?? 0) > 0 && !runtime.growthFocusId) {
       markRunPhase(run, "ready");
       return { run, generatedChunk: [], fromAge, toAge, rawChunkCount: 0 };
     }
@@ -1842,28 +1842,6 @@ async function runStepFlowUnlocked(
   const difficulty = resolveDifficulty(content.difficulties, run.difficultyId);
   const milestoneEventPool = flattenMilestoneEventPool(factionEvents);
   run.narrative = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
-
-  if (action === "select_growth_focus") {
-    if (!body.growthFocusId) throw new Error("growth_focus_required");
-    if (run.narrative.opening?.status === "pending") throw new Error("opening_not_ready");
-    run.narrative = selectNarrativeGrowthFocus(run.narrative, narrativeWorld, body.growthFocusId);
-    const visible = run.turnRecords.at(-1);
-    if (visible?.age === run.age && !run.narrativeReservoir.queued.length) {
-      visible.protagonistIntroductionSnapshot = protagonistIntroduction(run);
-    }
-    syncRunPhase(run);
-    rememberRequestId(run, body.requestId);
-    await saveRun(run, sessionId);
-    return {
-      updatedRun: run,
-      timelineChunk: [],
-      rawChunkCount: 0,
-      fromAge: run.age,
-      toAge: run.age,
-      tuning: allocation,
-      action
-    };
-  }
 
   const providerConfig = resolveProviderConfig(env, runtime.cloud);
   const apiKey = resolveApiKey(env);

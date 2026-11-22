@@ -1,0 +1,18 @@
+{
+  "id": "__EVENT_ID__",
+  "kind": "settlement",
+  "entry": "",
+  "situation": "",
+  "actions": "",
+  "rules": [
+    {
+      "id": "__RULE_ID__",
+      "condition": "",
+      "situation": "",
+      "disposition": "",
+      "nextEventIds": [
+        "__NEXT_EVENT_ID__"
+      ]
+    }
+  ]
+}

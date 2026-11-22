@@ -1,26 +1,22 @@
 {
   "version": 2,
   "id": "ancient.frontier-commander",
-  "revision": "2.4.0",
+  "revision": "3.1.0",
   "eventFlowId": "ancient.frontier-commander",
   "worldId": "ancient",
   "name": "边镇将帅",
   "tagline": "从边地军户走入军营，带起自己的部伍，亲自面对守边大战。",
-  "summary": "从边地遇险、侦察报信和实际军旅行动进入军中，以救援与作战取得同伴和指挥职责，最终率军面对外敌入侵及战后军权的归属。",
-  "centralConflict": "一股正在由边境侵扰升级为全面战争的外部力量持续压迫边地，使军镇、朝廷与边民必须围绕守土、求和或扩张付出真实代价。",
-  "entryLens": "家庭立足于边境守御生活，能接触巡哨、操练与山道；家中有一件用于军旅生活的实物，有一位与守军相熟的亲友。人设与天赋决定行事方式，家庭身份与生计以这份入口为准。",
+  "summary": "军户少年在边地遇险后从军，经历带队救援、合编出击与军议任职，随后以所得军职参加全面守边战争，在战后的封赏或失地处分中走向人生归宿。",
+  "centralConflict": "北方诸部争夺牧地、贸易与边境通道，从斥候潜入、游骑出掠逐渐发展为合军入侵。大衍西北边镇以关城、山口和渡路相互接应，军户与沿线百姓的生计依赖这些道路和驻地；守军必须在兵力、伤亡与军民安危之间承担守土的代价。",
+  "entryLens": "出生于西北边境的军户家庭。家境决定田产、牲畜、手艺或军中收入的多寡，家庭生活同驻防关城、山路和聚落往来相连。家中有一件用于军旅生活的实物，有一位熟悉守军的长辈或亲友。",
   "acts": [
     {
       "id": "ancient.frontier-commander.service",
       "label": "从戎",
-      "objective": "通过成长、操练和实际军旅经历锻炼自己，正式入伍，开始承担士兵的职责。",
-      "payoffMeaning": "主角已实际入伍并开始履行士兵职责，是本幕的成功结果。一次报信、获得认可或获准训练只是成长经历，不等于入伍。若实际结果已经终结本线军旅道路，则依据 IF 失败标准判断整局结局。",
+      "objective": "边地的巡哨与侵扰逐渐影响家庭和伙伴的生活，主角从军户孩子成长为能够应对危险的人，进入守军承担士兵职责。",
+      "payoffMeaning": "主角已正式入伍，并完成军中勤务。",
       "worldCardRefs": [
-        "ancient.snapshot.frontier_pressure",
-        "ancient.snapshot.nine_regions",
-        "ancient.domain.military.reconnaissance",
-        "ancient.domain.military.training_command",
-        "ancient.domain.military.raid_siege"
+        "ancient.snapshot.frontier_pressure"
       ],
       "entryRequirements": {
         "physique": 9,
@@ -30,65 +26,54 @@
     {
       "id": "ancient.frontier-commander.command",
       "label": "掌军",
-      "objective": "从士兵成长为能够实际带队、承担边防职责的人，经历训练与出击，形成明确的军职和事业结果；成为将军是其中较高的成果。",
-      "payoffMeaning": "训练与实际行动已经形成带队能力，军议按功过确定授将、留任或降职，主角接受实际职责继续服役，本幕即可收束并进入全面战争，不以成为将军为准入条件。留任或降职后的去留尚未作答时继续本幕；选择离军后展开实际归乡生活，再按整局标准收束。一次救援仍只是其中的发展。",
+      "objective": "边境侵扰使守军需要能够带队的人。主角从同伍中接掌小队，在救援与合军作战中带领部众，形成相应的军职与事业位置。",
+      "payoffMeaning": "军议已经确定主角的军职，主角已接受相应职责继续服役。",
       "worldCardRefs": [
-        "ancient.snapshot.nine_regions",
-        "ancient.snapshot.central_figures",
-        "ancient.domain.military.prisoners_retreat",
-        "ancient.domain.military.raid_siege",
-        "ancient.domain.military.reconnaissance"
+        "ancient.snapshot.frontier_pressure"
       ],
       "entryRequirements": {
         "physique": 16,
         "intelligence": 14
       },
       "endingDirections": {
-        "closureBoundary": "正常离军先落实交接，再展开军旅之后的生活；未升将或选择离军本身不构成失败。",
         "normal": [
-          "主角以实际军职作出守边贡献，按制度正常交接离军，归乡后的生活已充分展开；未升将或军议后选择离军本身不构成失败。"
+          "主角以实际军职作出守边贡献，完成交接后离军，归乡生计、亲友生活与晚年已有归宿。"
         ],
         "bad": [
-          "主角死亡，或部伍覆灭、被彻底清算而实际终结其军旅事业；正常交接退休与接受降职不属此类。"
-        ]
+          "主角死亡，或部伍覆灭、遭到彻底清算，军旅事业实际败亡。"
+        ],
+        "closureBoundary": "留任、降职与正常交接离军各有后续；正常退役以归乡后的人生为依据。"
       }
     },
     {
       "id": "ancient.frontier-commander.frontier",
       "label": "镇疆",
-      "objective": "面对外敌全面入侵，以实际军职和所属力量参与守御；战争落定后，经历继续守边或交权退居的人生。",
-      "payoffMeaning": "战争已落定为击退、停战、撤守或实际败亡，军民与边境秩序有了结果。存活者还需实际作答战后去留，并展开所选道路的生活、职责交接和后来者的变化，之后才收束一生；战争结束或只选择退役不等于这些经历已经发生。实际死亡或事业败亡仍可提前形成结局。",
+      "objective": "北方诸部合军入侵，边镇军民面对关城、要道与家园的存亡。主角带领所属部伍承担守御与出击，战争中的功过改变其仕途，也将其带向功名或退居的人生归宿。",
+      "payoffMeaning": "主角的守边功过及相应任职已有结果，此后的人生已有归宿。",
       "worldCardRefs": [
-        "ancient.snapshot.central_figures",
-        "ancient.snapshot.frontier_pressure",
-        "ancient.domain.military.raid_siege",
-        "ancient.domain.military.prisoners_retreat",
-        "ancient.domain.military.training_command"
+        "ancient.snapshot.frontier_pressure"
       ],
       "entryRequirements": {
         "physique": 24,
         "intelligence": 21
       },
       "endingDirections": {
-        "closureBoundary": "局部失利、暂时失地或被俘仍可形成后续经历；留任、降职和未升将不等于事业败亡。接受现职者可以进入同一场全面战争，职责依实际军职。正常离军与大战之后的去留选择先落实交接，再展开军旅之后的生活；不能在选择当场代写完余生。实际死亡、部伍覆灭或事业败亡仍可提前结束，不必为续命补发部众与功名。",
         "good": [
-          "本次全面入侵已被击退或迫退，主要防区保住或收复，军民得到实际保护；主角完成实际职责与之后的人生交接，守边事业留下成立的成果。较低军职同样可以作出决定性贡献。"
+          "守边功业得到朝廷确认；主角受封显功或获准辞荣，经历此后的人事变化与晚年，功业与人生都有归宿。"
         ],
         "normal": [
-          "战争以停战、撤守或有限防卫落定，军民得到保全但守土成果有限，主角完成实际交接并经历后续生活。",
-          "主角以实际军职作出守边贡献，按制度正常交接离军，归乡后的生活已充分展开；未升将或军议后选择离军本身不构成失败。"
+          "主角因失地承担军责、降职调任，此后完成余下服役并告老归乡，一生已有归宿。"
         ],
         "bad": [
-          "主角死亡，或部伍覆灭、被彻底清算而实际终结其军旅事业；正常交接退休与接受降职不属此类。",
-          "战争失败导致边镇陷落或军民遭受毁灭性损失，守边事业已经败亡。"
-        ]
+          "主角死亡，或部伍覆灭、遭到彻底清算，军旅事业实际败亡。",
+          "边镇陷落或军民遭受毁灭性损失，守边事业已经败亡。"
+        ],
+        "closureBoundary": "受封与辞荣均不单独决定人生等级；失地调任仍有余生；暂时退守求援仍在战争中，实际死亡或守边事业毁灭构成终局。"
       }
     }
   ],
   "worldCardRefs": [
-    "ancient.domain.military.ranks_and_merit",
-    "ancient.snapshot.frontier_pressure",
     "ancient.snapshot.nine_regions",
-    "ancient.snapshot.central_figures"
+    "ancient.domain.military.ranks_and_merit"
   ]
 }

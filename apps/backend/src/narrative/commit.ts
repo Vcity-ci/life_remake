@@ -1,4 +1,4 @@
-import type { NarrativeActCanon, NarrativeEpisodeRecord } from "@reroll/shared";
+import type { NarrativeActCanon, NarrativeEpisodeRecord, StatKey } from "@reroll/shared";
 import type { InternalRunState } from "../engine.js";
 import { committedNarrativeSequence, retainNarrativeHistory } from "./history.js";
 
@@ -17,6 +17,7 @@ export interface NarrativeCommitDraft {
   characterIds?: string[];
   locationIds?: string[];
   abilityIds?: string[];
+  lifeGrowth?: { stat: StatKey; action: string };
 }
 
 function unique(values: Array<string | undefined>): string[] {
@@ -50,6 +51,9 @@ export function commitNarrativeEpisode(run: InternalRunState, draft: NarrativeCo
   run.narrative.committedEpisodeSequence = committedNarrativeSequence(run.narrative) + (exists ? 0 : 1);
   run.narrative.episodes = retainNarrativeHistory(run.narrative,
     [...run.narrative.episodes.filter((entry) => entry.id !== record.id), record], entry => entry.sourceEventId);
+  if (!exists && draft.turnKind === "background" && draft.lifeGrowth) {
+    run.narrative.lastDailyLifeAction = { sourceEventId: draft.sourceEventId, ...draft.lifeGrowth };
+  }
   return record;
 }
 

@@ -43,13 +43,14 @@ function currentState(state: NarrativeRunState, role: NarrativeEventFlowDefiniti
 }
 
 /** Present state only: never expands descriptions, acquisition history or unintroduced bindings. */
-export function presetAssetStateProjection(state: NarrativeRunState, definition: NarrativeEventFlowDefinition): string {
+export function presetAssetStateProjection(state: NarrativeRunState, definition: NarrativeEventFlowDefinition, characterRoleIds?: readonly string[]): string {
   const group = definition.groups.find(entry => entry.id === state.eventFlow?.flowId);
   const ids = new Set([...(definition.originRoles ?? []), ...(group?.assetRoles ?? [])]);
   if (state.assets?.currentLocationId) ids.add(state.assets.currentLocationId.replace(/^event-asset:/, ""));
+  const relevantCharacters = characterRoleIds && new Set(characterRoleIds);
   const registered = definition.roles.filter(role => {
     const record = assetRecord(state, role);
-    if (role.kind === "character") return record && (state.version >= 24 ? isPresetCharacterEnabled(state, role.id)
+    if (role.kind === "character") return record && (state.version >= 24 ? isPresetCharacterEnabled(state, role.id) && (!relevantCharacters || relevantCharacters.has(role.id))
       : ids.has(role.id) && !record.retired && (record as import("@reroll/shared").NarrativeDynamicCharacter).status !== "gone");
     return ids.has(role.id) && record && !record.retired;
   });
@@ -66,10 +67,10 @@ export function presetAssetStateProjection(state: NarrativeRunState, definition:
   return [boundary ? `已整理资产状态（截至${boundary.age}岁，来源 ${boundary.sourceEventId}；此后变化见实际正文）：` : "已登记资产状态：",
     ...selected.map(role => {
       const record = assetRecord(state, role);
-      const retired = role.kind === "character" && record?.retired;
       const person = role.kind === "character" ? record as import("@reroll/shared").NarrativeDynamicCharacter : undefined;
+      const terminal = person && (person.retired || person.status === "gone" || person.condition === "死亡" || person.condition === "离场");
       return JSON.stringify({ roleId: role.id, kind: role.kind, name: record?.name ?? state.eventFlow?.bindings[role.id],
-        ...(retired ? { retired: true, status: person?.status, condition: person?.condition }
+        ...(terminal ? { retired: person.retired, status: person.status, condition: person.condition }
           : registered.includes(role) ? currentState(state, role) : {}) });
     })].join("\n");
 }
@@ -201,7 +202,7 @@ export const eventAssetTool = () => ({ type: "function", function: {
       roleId: { type: "string", description: "当前候选中的预设身份。" },
       condition: { type: "string", enum: [...characterStates, ...locationStates], description: "人物使用健在/负伤/被俘/死亡/离场；地点使用可用/受威胁/交战/受损/失守/荒废。" },
       relationship: { type: "string", enum: relationships, description: "人物与主角的当前关系。" },
-      role: { type: ["string", "null"], description: "人物当前职责。" },
+      role: { type: ["string", "null"], description: "人物当前持续职责。正文须明确已任职、接受分工或形成持续承担，单次帮忙和临时动作留在正文。" },
       goal: { type: ["string", "null"], description: "人物当前个人目标。" },
       forces: { type: ["string", "null"], description: "人物当前可依靠的力量、资源与能力。" },
       relationships: { type: ["string", "null"], description: "人物与其他人或组织的当前关系；与对主角的 relationship 分开。" },

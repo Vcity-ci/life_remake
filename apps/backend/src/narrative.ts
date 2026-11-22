@@ -13,7 +13,6 @@ import type {
   NarrativeBeat,
   NarrativeCharacterRelationship,
   NarrativeDynamicCharacter,
-  NarrativeGrowthFocusDefinition,
   NarrativeMemoryEntry,
   NarrativeEpisodeRecord,
   NarrativeActCanon,
@@ -47,6 +46,7 @@ import { createDefaultGameplayTuning } from "@reroll/shared";
 import { formatNarrativeAssets, normalizeNarrativeAssets, selectNarrativeAssets, narrativeAbilityLabel, narrativeLocationLabel, type NarrativeAssetNames } from "./narrative-assets.js";
 import { normalizeNarrativeActOutline } from "./narrative/act-outline.js";
 import { committedNarrativeSequence, retainNarrativeHistory } from "./narrative/history.js";
+import { normalizeLastDailyLifeAction } from "./narrative/life.js";
 import { buildNarrativeStoryHistory, type NarrativeStoryHistory } from "./narrative/story-history.js";
 import { formatNarrativeActOutline, formatNarrativeActStableOutline } from "./narrative/act-outline.js";
 import { presetAssetStateProjection } from "./narrative/event-assets.js";
@@ -81,8 +81,8 @@ export interface NarrativePromptPlan {
   task?: NarrativeTask;
   /** Fixed task variant; its changing event data stays in the dynamic request. */
   eventFlowMode?: boolean;
-  /** Fixed observer capability, selected by the current act's authored standards. */
-  endingObservation?: boolean;
+  /** One fixed observer duty, selected from the actual result's authored exit. */
+  observationScope?: import("@reroll/shared").NarrativeObservationScope;
   /** Writing duty only; life event units retain their scene commit and time handoff. */
   lifeProse?: boolean;
   /** Fixed duty for external life requests; event life units keep their own contract. */
@@ -422,6 +422,7 @@ export interface NarrativePromptOptions {
   /** Frozen planner candidates; execution consumes the chosen entries directly. */
   worldCardCandidates?: NarrativePromptPlan["activeWorldCardSources"];
   eventWorldCardRefs?: string[];
+  characterRoleIds?: string[];
 }
 
 const relationshipStances: NarrativeCharacterRelationship["stance"][] = [
@@ -746,18 +747,6 @@ export function ensureNarrativeRunState(
       createdAt: Math.max(0, Math.trunc(Number(entry.createdAt) || 0))
     }))
     : [];
-  const normalizeGrowthFocuses = (value: unknown): NarrativeGrowthFocusDefinition[] => Array.isArray(value)
-    ? value.filter((focus): focus is NarrativeGrowthFocusDefinition => Boolean(
-      focus && typeof focus === "object" &&
-      typeof (focus as NarrativeGrowthFocusDefinition).id === "string" &&
-      typeof (focus as NarrativeGrowthFocusDefinition).label === "string" &&
-      typeof (focus as NarrativeGrowthFocusDefinition).description === "string"
-    )).slice(0, 8).map((focus) => ({
-      id: compactText(focus.id, 80),
-      label: (focus.label).trim(),
-      description: (focus.description).trim()
-    })).filter((focus) => focus.id && focus.label && focus.description)
-    : [];
   const statKeys: Array<keyof Stats> = ["intelligence", "charisma", "family", "fortune", "physique"];
   const tierKeys: NarrativeStatTier[] = ["low", "developing", "steady", "advanced", "high"];
   const normalizeStatTierPresentation = (value: unknown): NarrativeStatTierPresentation | undefined => {
@@ -797,8 +786,6 @@ export function ensureNarrativeRunState(
       lastAdvancedAge: normalizeAge(state.actRuntime.lastAdvancedAge),
       selectedRouteIds: uniqueRecent(state.actRuntime.selectedRouteIds ?? [], 12),
       decisionCount: Math.max(0, Math.min(32, Number(state.actRuntime.decisionCount) || 0)),
-      growthFocusId: state.actRuntime.growthFocusId?.trim() || undefined,
-      growthFocusOptions: normalizeGrowthFocuses(state.actRuntime.growthFocusOptions),
       outline: actOutline,
       admittedAtAge: typeof state.actRuntime.admittedAtAge === "number" ? state.actRuntime.admittedAtAge : undefined,
       preparation: state.actRuntime.preparation ? { ...state.actRuntime.preparation } : undefined
@@ -862,6 +849,7 @@ export function ensureNarrativeRunState(
     memoryEntries,
     episodes,
     committedEpisodeSequence: Math.max(episodes.length, Math.trunc(Number(state.committedEpisodeSequence) || 0)),
+    lastDailyLifeAction: normalizeLastDailyLifeAction(state.lastDailyLifeAction),
     actCanon,
     memoryRevision: Math.max(0, Math.trunc(Number(state.memoryRevision) || 0)),
     memoryDigests,
@@ -897,10 +885,6 @@ export function ensureNarrativeRunState(
 
 const actBeats: Array<Exclude<NarrativeBeat, "ending">> = ["setup", "escalation", "pressure", "climax", "payoff"];
 
-function growthFocusesForWorld(world: NarrativeWorldDefinition | null | undefined): NarrativeGrowthFocusDefinition[] {
-  return (world?.progression?.growthFocuses ?? []).map((focus) => ({ ...focus }));
-}
-
 export function ensureNarrativeActRuntime(
   state: NarrativeRunState,
   world: NarrativeWorldDefinition | null | undefined,
@@ -919,7 +903,6 @@ export function ensureNarrativeActRuntime(
     lastAdvancedAge: age,
     selectedRouteIds: [],
     decisionCount: 0,
-    growthFocusOptions: growthFocusesForWorld(world)
   };
   next.activeMainlineActId = act.id;
   return next;
@@ -961,7 +944,6 @@ export function advanceNarrativeAct(
       lastAdvancedAge: age,
       selectedRouteIds: [],
       decisionCount: 0,
-      growthFocusOptions: growthFocusesForWorld(world)
     };
     next.activeMainlineActId = nextAct.id;
     // The previous per-route marker is legacy state; a new act never inherits it.
@@ -971,21 +953,6 @@ export function advanceNarrativeAct(
   }
   if (next.horizonPlan) next.horizonPlan = { ...next.horizonPlan, status: "stale" };
   return { state: next, completedActId };
-}
-
-/** Records the player's learning and action style without advancing time. */
-export function selectNarrativeGrowthFocus(
-  state: NarrativeRunState,
-  world: NarrativeWorldDefinition | null | undefined,
-  focusId: string
-): NarrativeRunState {
-  const next = ensureNarrativeActRuntime(state, world, 0);
-  const runtime = next.actRuntime;
-  if (!runtime || runtime.growthFocusId) return next;
-  const options = runtime.growthFocusOptions?.length ? runtime.growthFocusOptions : growthFocusesForWorld(world);
-  if (!options.some((focus) => focus.id === focusId)) return next;
-  next.actRuntime = { ...runtime, growthFocusId: focusId, growthFocusOptions: options };
-  return next;
 }
 
 export function getNarrativeRouteProgress(
@@ -1827,12 +1794,10 @@ function buildTaskNarrativePlan(
   const mixedTurn = (task === "dynamic" || task === "planning") && options?.backgroundAllowed === true;
   const lifeContext = task === "background" || mixedTurn;
   const recentNarratives = source.history?.filter((event) => event.summary.trim()).slice(-2) ?? [];
-  const focus = source.narrative.actRuntime?.growthFocusOptions?.find((entry) => entry.id === source.narrative.actRuntime?.growthFocusId);
 
   const taskQuery = [
     options?.semanticQuery,
     lifeContext || task === "origin" ? source.personaPrompt : act?.prompt,
-    lifeContext ? focus?.description : "",
     task === "decision" ? recentNarratives.at(-1)?.summary : ""
   ].filter(Boolean).join(" ");
   const recalledPatternIds = task === "decision" ? pending?.patternIds : options?.patternIds;
@@ -1875,8 +1840,7 @@ function buildTaskNarrativePlan(
     options?.semanticQuery,
     task === "origin" || lifeContext ? source.personaPrompt : act?.prompt,
     task === "decision" ? recentNarratives.at(-1)?.summary : "",
-    task === "decision" ? (world.socialForces ?? []).filter((entry) => pending?.forceIds.includes(entry.id)).map((entry) => entry.summary).join("；") : "",
-    lifeContext ? focus?.description : ""
+    task === "decision" ? (world.socialForces ?? []).filter((entry) => pending?.forceIds.includes(entry.id)).map((entry) => entry.summary).join("；") : ""
   ].filter(Boolean).join(" ");
   // v8 makes worldCards the single source of authored recall. Earlier world
   // packages retain their legacy lore path for compatibility.
@@ -1995,7 +1959,8 @@ function buildTaskNarrativePlan(
     actBackground: currentStateProse
       ? formatNarrativeActStableOutline(activeOutline)
       : formatNarrativeActOutline(activeOutline, task === "observation"),
-    currentAssetState: currentStateProse ? presetAssetStateProjection(source.narrative, storyPack!.eventFlow!) : undefined,
+    currentAssetState: currentStateProse ? presetAssetStateProjection(source.narrative, storyPack!.eventFlow!,
+      options?.characterRoleIds ?? (task === "background" ? [] : undefined)) : undefined,
     storyHistory: ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task) ? buildNarrativeStoryHistory(source.narrative, source.turnRecords) : undefined,
     protagonist: protagonist && initialPlanning ? { ...protagonist, currentState: "" } : protagonist,
     persona: source.personaPrompt,

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { continuityDetailIds, retireNarrativeAssets } from "./asset-scope.js";
 import { prepareChoiceCheck, canOpenChoiceSurvival } from "../choice-check.js";
-import type { NarrativeAgentAttemptRecord, NarrativeAttributePolicy, NarrativeActObservation, NarrativeDecisionBrief, NarrativeStoryPackSnapshot, NarrativeWorldDefinition, PublicMilestoneChoice, WorldConfig } from "@reroll/shared";
+import type { NarrativeAgentAttemptRecord, NarrativeAttributePolicy, NarrativeActObservation, NarrativeDecisionBrief, NarrativeStoryPackSnapshot, NarrativeWorldDefinition, PublicMilestoneChoice, StatKey, WorldConfig } from "@reroll/shared";
 import {
   generateDynamicNarrativeScene,
   settleDynamicNarrativeScene,
@@ -30,8 +30,9 @@ import { acknowledgeNarrativeAssetBatch, narrativeAssetBatchReady, stageNarrativ
 import { applyNarrativeAssetActivity, applyNarrativeAssetUpdates, commitNarrativeAssets } from "../narrative-assets.js";
 import { formatNarrativeDialogue, formatNarrativeExperience } from "../narrative-memory.js";
 import { committedNarrativeSequence } from "./history.js";
-import { currentEventFlowStep, eventFlowRenderInput, eventFlowResult, bindEventFlowText } from "./event-flow.js";
+import { currentEventFlowStep, eventFlowRenderInput, eventFlowResult, bindEventFlowText, eventWritingRoleIds, referencedEventRoles } from "./event-flow.js";
 import { usesPresetEventAssets, applyEventAssetChanges } from "./event-assets.js";
+import { resolveNarrativeLifeGrowthStat, resolveNarrativeLifeGrowthAction } from "./life.js";
 
 export interface NarrativeAgentTurnInput {
   run: InternalRunState;
@@ -50,6 +51,8 @@ export interface NarrativeAgentTurnResult {
   scene: DynamicNarrativeSceneResult;
   worldCardIds: string[];
   eventWorldCards: NonNullable<NarrativePromptPlan["eventWorldCards"]>;
+  lifeGrowth?: { stat: StatKey; action: string };
+  aftermath?: { text: string; roleIds: string[] };
 }
 
 interface NarrativeTurnBrief {
@@ -132,12 +135,18 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
   });
 
   const renderTask = plan.turnKind === "background" ? "background" : "rendering";
+  const preparation = envelope.preparation;
+  const focus = renderTask === "background" ? preparation?.aftermathFocus : undefined;
+  const aftermath = focus && run.narrative.eventFlow ? {
+    text: bindEventFlowText(focus.text, run.narrative.eventFlow.bindings), roleIds: referencedEventRoles([focus.text])
+  } : undefined;
   const narrativeAge = plan.turnKind === "background" ? time.backgroundAgeRange.toAge : time.sceneAge;
   const protagonistAtNarrativeAge = { ...run, age: narrativeAge, ageStage: resolveAgeStageByWorld(world, narrativeAge) };
   const promptPlan = buildNarrativePromptPlan(protagonistAtNarrativeAge, narrativeWorld, null, renderTask, {
     backgroundAllowed: plan.turnKind === "background",
     worldCardCandidates: backgroundOnly ? undefined : worldCardCandidates,
-    eventWorldCardRefs: flowStep?.event.worldCardRefs
+    eventWorldCardRefs: flowStep?.event.worldCardRefs,
+    characterRoleIds: renderTask === "background" ? aftermath?.roleIds ?? [] : flowStep ? eventWritingRoleIds(run, flowStep) : undefined
   });
   if (!promptPlan) throw new Error("narrative_agent_prompt_plan_missing");
   const sourceEventId = plan.turnKind === "background"
@@ -146,12 +155,20 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
   const brief = createNarrativeTurnBrief(attemptId, plan, promptPlan, sourceEventId, run);
   context.narrativePlan = brief.promptPlan;
   await input.onProgress?.("rendering");
+  const daily = plan.turnKind === "background" &&
+    !(envelope.preparation?.mode === "life_interval" && envelope.preparation.lifePurpose === "aftermath");
+  const lifeGrowthStat = daily ? resolveNarrativeLifeGrowthStat(run, time.backgroundAgeRange, envelope.preparation?.deficits) : undefined;
+  const lifeGrowthAction = lifeGrowthStat ? resolveNarrativeLifeGrowthAction(run, time.backgroundAgeRange, lifeGrowthStat,
+    narrativeWorld.progression?.lifeGrowthActions) : undefined;
   const renderInput = { ...input.buildRenderInput(brief.plan, brief.promptPlan), ...time, choiceCheck,
+    lifeGrowthStat, lifeGrowthAction,
+    preparation: aftermath && focus ? { ...preparation!, aftermathFocus: { ...focus, text: aftermath.text } } : preparation,
     flowEvent: flowStep ? eventFlowRenderInput(run, flowStep) : undefined,
     handoff: brief.handoff, protagonistAnchor: narrativeProtagonistAnchor(run), plan: brief.plan };
   let scene = await generateDynamicNarrativeScene(run, world, renderInput, context);
   if (flowStep) scene.flowSource = { flowId: flowStep.flow.id, eventIndex: flowStep.eventIndex,
-    nodeId: flowStep.event.id, outcome: flowStep.event.kind === "settlement" ? "settlement:" + scene.resolutionId : "experience" };
+    nodeId: flowStep.event.id, outcome: flowStep.event.kind === "choice" || flowStep.event.kind === "decision" ? "pending"
+      : flowStep.event.kind === "settlement" ? "settlement:" + scene.resolutionId : "experience" };
   appendAttempt(run, {
     callId: envelope.callId,
     attemptId,
@@ -173,7 +190,8 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
     scene = await settleDynamicNarrativeScene(run, world, renderInput, scene, context);
   }
   // Annual survival may shorten a background interval before its assets can be registered.
-  if (scene.turnKind === "background") return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds, eventWorldCards: promptPlan.eventWorldCards ?? [] };
+  if (scene.turnKind === "background") return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds, eventWorldCards: promptPlan.eventWorldCards ?? [],
+    lifeGrowth: lifeGrowthStat && lifeGrowthAction ? { stat: lifeGrowthStat, action: lifeGrowthAction } : undefined, aftermath };
   const synchronized = await synchronizeNarrativeAgentScene({ ...input, scene, plan, promptPlan, callId: envelope.callId, age: time.sceneAge, deferSync: true });
   scene = synchronized.scene;
   // The caller first commits prose, settlement and source before maintenance.
@@ -373,9 +391,15 @@ export async function runNarrativeAgentDecision(input: {
   const execution = input.run.choiceExecution;
   const attemptId = execution?.attemptId ?? `attempt:${randomUUID()}`;
   if (execution) execution.attemptId = attemptId;
+  const flowStep = currentEventFlowStep(input.run);
+  const resolvedChoice = execution?.mode === "direct" ? execution.optionId : execution?.roll?.decision;
+  const selectedResult = flowStep && resolvedChoice ? eventFlowResult(input.run, execution?.mode === "direct"
+    ? "decision:" + resolvedChoice : resolvedChoice + ":" + (execution?.roll?.success ? "success" : "failure")) : undefined;
   input.context.narrativePlan = buildNarrativePromptPlan(input.run, input.narrativeWorld, null, "decision", {
     factionIds: input.run.pendingDynamicScene?.forceIds, patternIds: input.run.pendingDynamicScene?.patternIds,
-    focusIds: [...(input.decision.abilityRefs ?? []), ...(input.decision.locationDirective?.locationRef ? [input.decision.locationDirective.locationRef] : [])]
+    focusIds: [...(input.decision.abilityRefs ?? []), ...(input.decision.locationDirective?.locationRef ? [input.decision.locationDirective.locationRef] : [])],
+    characterRoleIds: flowStep && resolvedChoice && selectedResult ? eventWritingRoleIds(input.run, flowStep,
+      { optionId: resolvedChoice, result: selectedResult.result }) : undefined
   });
   const briefId = `${attemptId}:brief`;
   const briefFocusIds = Array.from(new Set([
@@ -402,9 +426,6 @@ export async function runNarrativeAgentDecision(input: {
   });
   await input.onProgress?.("rendering");
   const check = input.run.nextMilestoneChoice?.check;
-  const flowStep = currentEventFlowStep(input.run);
-  const selectedResult = flowStep && execution ? eventFlowResult(input.run, execution.mode === "direct"
-    ? "decision:" + execution.optionId : execution.roll!.decision + ":" + (execution.roll!.success ? "success" : "failure")) : undefined;
   const rendered = execution?.rendered ?? await renderDirectedDecisionNarrative(input.run, input.world, {
     ...input.decision, check, roll: execution?.roll,
     eventResult: selectedResult ? bindEventFlowText(selectedResult.result, input.run.narrative.eventFlow!.bindings) : undefined,

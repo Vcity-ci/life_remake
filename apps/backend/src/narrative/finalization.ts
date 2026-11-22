@@ -124,12 +124,13 @@ async function finishPendingEventFlow(
       decisionResult: record?.decisionResult?.roll ? record.decisionResult.roll.success ? "success" : "failure" : undefined });
   };
   if (complete && !pending.observation) {
+    if (result.nextFlowIds?.length === 0 && !result.observationScope) throw new Error("event_flow_observation_scope_missing");
     pending.observation = await observeNarrativeAct(run, world, {
       callId: "flow:" + pending.sourceEventId, actId: pending.actId, sourceEventId: pending.sourceEventId,
       actContinuationPending: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2 && availableNextEventFlows(run).length > 0,
       outline: run.narrative.actRuntime!.outline!,
       currentSituation: narrativeEventGroupProse(run, { actId: pending.actId, flowId: source.flowId }),
-      eventFlowMode: true
+      eventFlowMode: true, observationScope: result.observationScope
     }, context);
     await checkpoint();
   }

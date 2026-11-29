@@ -10,9 +10,15 @@ const readinessStages: NarrativeMainlineActDefinition["readinessStage"][] = ["op
 
 export function resolveNarrativeExperience(
   world: NarrativeWorldDefinition,
-  storyPack: NarrativeStoryPackSnapshot
+  storyPack: NarrativeStoryPackSnapshot,
+  options: { lifeRestart?: boolean } = {}
 ): ResolvedNarrativeExperience {
   if (world.worldId !== storyPack.worldId) throw new Error("story_pack_world_mismatch");
+  if (storyPack.version === 3 || storyPack.version === 4 || storyPack.version === 5) return {
+    ...structuredClone(world), storyPack: structuredClone(storyPack),
+    mainlineActs: [], mainlineSkeleton: undefined, storyPatterns: [], worldCards: [],
+    socialForces: [], narrativeFactions: [], endingBlueprints: []
+  };
   const forceLabels = new Map((world.socialForces ?? []).map((force) => [force.id, force.label]));
   const mainlineActs = storyPack.acts.map((act, index): NarrativeMainlineActDefinition => {
     const focus = (storyPack.eventFlow ? [] : [...new Set([...(act.focusForceIds ?? []), ...(storyPack.focusForceIds ?? [])])])
@@ -21,7 +27,6 @@ export function resolveNarrativeExperience(
     return {
       id: act.id,
       label: act.label,
-      entryRequirements: { ...act.entryRequirements },
       objective: act.objective,
       closureMeaning: act.payoffMeaning,
       prompt: [
@@ -39,7 +44,7 @@ export function resolveNarrativeExperience(
     ...structuredClone(world),
     storyPack: structuredClone(storyPack),
     mainlineActs,
-    ...(!storyPack.eventFlow ? { mainlineSkeleton: {
+    ...(!storyPack.eventFlow && !options.lifeRestart ? { mainlineSkeleton: {
       premise: storyPack.centralConflict,
       opening: storyPack.acts[0].objective,
       pressure: storyPack.acts[1].objective,
@@ -55,5 +60,5 @@ export function resolveNarrativeExperience(
 
     endingBlueprints
   };
-  return validateNarrativeWorldFactContract(resolved) as ResolvedNarrativeExperience;
+  return validateNarrativeWorldFactContract(resolved, options) as ResolvedNarrativeExperience;
 }

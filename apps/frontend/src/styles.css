@@ -621,6 +621,7 @@ button.danger:hover { background: #8a4b41; }
 .stats-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .stat-box { border-color: #4e493e; border-radius: 4px; background: #171b1d; }
 .stat-box strong { color: #e3d4b6; font-size: 14px; }
+.stat-box > small { display: block; margin: 6px 0; color: #a69d8c; font-size: 12px; line-height: 1.5; }
 .stat-box .row { justify-content: space-between; }
 .stat-box .row button { width: 28px; height: 28px; padding: 0; }
 .stat-box .row span { color: #f1e7d2; font-size: 18px; }

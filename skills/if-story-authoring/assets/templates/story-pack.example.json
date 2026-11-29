@@ -16,7 +16,6 @@
       "label": "",
       "objective": "",
       "payoffMeaning": "",
-      "entryRequirements": {},
       "worldCardRefs": []
     },
     {
@@ -24,7 +23,6 @@
       "label": "",
       "objective": "",
       "payoffMeaning": "",
-      "entryRequirements": {},
       "worldCardRefs": []
     },
     {
@@ -32,7 +30,6 @@
       "label": "",
       "objective": "",
       "payoffMeaning": "",
-      "entryRequirements": {},
       "worldCardRefs": [],
       "endingDirections": { "good": [""], "normal": [""], "bad": [""] }
     }

@@ -1,4 +1,5 @@
 import type { NarrativeAttributeEffect, NarrativeAttributePolicy, StatKey } from "@reroll/shared";
+import { formatStatMeanings } from "@reroll/shared";
 
 export interface NarrativeValidationIssue {
   rule: string;
@@ -48,6 +49,7 @@ export function validateNarrativeEffects(raw: unknown, policy: NarrativeAttribut
 
 export function describeNarrativeAttributePolicy(policy: NarrativeAttributePolicy): string {
   return [
+    formatStatMeanings(policy.allowedStats),
     `提交${policy.minEffects}-${policy.maxEffects}项，每个属性只出现一次。`,
     `属性：${policy.allowedStats.join("、")}；方向：${policy.allowedDirections.join("、")}；幅度：${policy.allowedBands.join("、")}。`,
     policy.requirePositive ? "至少一项为正向成长（up）。" : "",

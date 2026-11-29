@@ -3,144 +3,128 @@
     "id": "c_street_sense",
     "name": "街头直觉",
     "rarity": "common",
-    "description": "巷陌里一句未尽的话、席间一瞬停顿，总能让你先察觉风向。",
+    "description": "你对人的情绪和周围局势的变化较为敏锐。",
     "modifiers": { "charisma": 1, "fortune": 1 },
-    "tags": ["social", "survival"],
-    "narrative": { "bias": "善于从人情缝隙读出局势变化。", "affinities": ["试探", "交涉", "求援"], "riskTone": "先探虚实" }
+    "tags": ["social", "survival"]
   },
   {
     "id": "c_hard_study",
     "name": "苦读本能",
     "rarity": "common",
-    "description": "灯火熄了仍肯回到案前，慢功夫终会在岁月里留下痕迹。",
+    "description": "在阅读与学习时，更容易全神贯注。",
     "modifiers": { "intelligence": 2 },
-    "tags": ["learning"],
-    "narrative": { "bias": "把困局拆成可积累的学问与判断。", "affinities": ["求学", "推演", "复盘"], "riskTone": "稳中求进" }
+    "tags": ["learning"]
   },
   {
     "id": "c_family_trade",
     "name": "家传手艺",
     "rarity": "common",
-    "description": "家中总有一门能安身的营生，平常日子里也留着退路。",
+    "description": "获得家中的一门传承的秘法。",
     "modifiers": { "family": 2 },
-    "tags": ["economy"],
-    "narrative": { "bias": "资源、手艺与家人责任总会一同出现。", "affinities": ["营生", "调度", "守成"], "riskTone": "保留余地" }
+    "tags": ["economy"]
   },
   {
     "id": "c_tough_bones",
     "name": "硬朗筋骨",
     "rarity": "common",
-    "description": "风雨和劳作没有轻易压垮你，身体总比旁人多一分耐受。",
+    "description": "你先天筋骨结实，体力和耐力优于常人。",
     "modifiers": { "physique": 2 },
-    "tags": ["survival", "resilience"],
-    "narrative": { "bias": "在奔波、劳作与病痛中仍能保持行动。", "affinities": ["远行", "劳作", "坚守"], "riskTone": "能扛代价" }
+    "tags": ["survival", "resilience"]
   },
   {
     "id": "r_public_speaker",
     "name": "天生演说家",
     "rarity": "rare",
-    "description": "你能把纷乱的心思说成众人听得懂的话，也敢在关键处开口。",
+    "description": "你拥有极强的感染力。",
     "modifiers": { "charisma": 2, "intelligence": 1 },
-    "tags": ["social", "career"],
-    "narrative": { "bias": "擅长以言辞凝聚人心，也容易被推到台前。", "affinities": ["陈情", "说服", "斡旋"], "riskTone": "愿担声名" }
+    "tags": ["social", "career"]
   },
   {
     "id": "r_lucky_break",
     "name": "逢凶化吉",
     "rarity": "rare",
-    "description": "险路走到尽头时，常会有一扇原本看不见的门为你留着。",
+    "description": "在面临困难时，会获得帮助。",
     "modifiers": { "fortune": 2 },
-    "tags": ["luck"],
-    "narrative": { "bias": "绝境里仍可能出现可信的转机。", "affinities": ["偶遇", "补救", "转圜"], "riskTone": "可作一试" }
+    "tags": ["luck"]
   },
   {
     "id": "r_patron_network",
     "name": "贵人网络",
     "rarity": "rare",
-    "description": "总有人愿意替你递一句话、留一扇门，但人情从来需要偿还。",
+    "description": "大人物对你的观感很好。",
     "modifiers": { "family": 1, "charisma": 1, "fortune": 1 },
-    "tags": ["resource", "social"],
-    "narrative": { "bias": "机会常以关系和承诺的形式来到面前。", "affinities": ["举荐", "结盟", "求援"], "riskTone": "先计人情" }
+    "tags": ["resource", "social"]
   },
   {
     "id": "r_warm_heart",
     "name": "仁心相护",
     "rarity": "rare",
-    "description": "你记得他人的难处，也总有人因这份记得在危急时站到你身边。",
+    "description": "你更容易获得亲朋好友的帮助。",
     "modifiers": { "physique": 1, "charisma": 1, "family": 1 },
-    "tags": ["care", "relationship"],
-    "narrative": { "bias": "照料与被照料的关系会成为持续的牵挂。", "affinities": ["照拂", "调停", "守诺"], "riskTone": "先保全人" }
+    "tags": ["care", "relationship"]
   },
   {
     "id": "r_medic_memory",
     "name": "岐黄入心",
     "rarity": "rare",
-    "description": "你对病容、药性与伤后的变化格外敏锐，知道何时该停下来。",
+    "description": "你对身体变化非常敏感，身体素质增强。",
     "modifiers": { "physique": 2, "intelligence": 1 },
-    "tags": ["medical", "survival"],
-    "narrative": { "bias": "会留意身体代价、照护方法与恢复的时机。", "affinities": ["诊治", "照护", "避险"], "riskTone": "审慎自保" }
+    "tags": ["medical", "survival"]
   },
   {
     "id": "r_oathbound",
     "name": "守誓之人",
     "rarity": "rare",
-    "description": "一旦把话说出口，你会比旁人更久地记住它，也更难轻易回头。",
+    "description": "朋友不容易拒绝你。",
     "modifiers": { "charisma": 1, "family": 1, "physique": 1 },
-    "tags": ["oath", "commitment"],
-    "narrative": { "bias": "承诺会沉入人物关系，并在后来要求兑现。", "affinities": ["立誓", "担责", "守护"], "riskTone": "不轻许诺" }
+    "tags": ["oath", "commitment"]
   },
   {
     "id": "e_strategist",
     "name": "远见策士",
     "rarity": "epic",
-    "description": "你能在零散迹象里看见趋势，也明白每一步布局都有代价。",
+    "description": "你善于联系零散信息，理解局势与选择的长远影响。",
     "modifiers": { "intelligence": 2, "fortune": 1 },
-    "tags": ["strategy"],
-    "narrative": { "bias": "倾向从长期后果与信息关联中寻找破局点。", "affinities": ["布局", "预判", "破局"], "riskTone": "以小博大" }
+    "tags": ["strategy"]
   },
   {
     "id": "e_noble_lineage",
     "name": "显赫血脉",
     "rarity": "epic",
-    "description": "门第带来资源、名望与被注视的目光，你很难只为自己而活。",
+    "description": "你出身于优渥，可以获得更多成长资源。",
     "modifiers": { "family": 3 },
-    "tags": ["status"],
-    "narrative": { "bias": "出身既是助力，也会把家门责任压在选择之上。", "affinities": ["门第", "举荐", "担名"], "riskTone": "顾及全局" }
+    "tags": ["status"]
   },
   {
     "id": "e_unbroken_will",
     "name": "百折不屈",
     "rarity": "epic",
-    "description": "跌倒后仍能重新站稳，最坏的年月也难以磨灭你的行动意志。",
+    "description": "对失败的抵抗能力提升。",
     "modifiers": { "physique": 2, "fortune": 1 },
-    "tags": ["resilience", "survival"],
-    "narrative": { "bias": "挫败后仍会寻找下一次行动的机会。", "affinities": ["逆转", "坚守", "重建"], "riskTone": "逆境前行" }
+    "tags": ["resilience", "survival"]
   },
   {
     "id": "e_burden_bearer",
     "name": "负重而行",
     "rarity": "epic",
-    "description": "越是众人退让的难处，你越容易被推去承担，也越能撑住局面。",
+    "description": "你处理困难事务时更有耐力。",
     "modifiers": { "physique": 1, "intelligence": 1, "charisma": 1 },
-    "tags": ["duty", "leadership"],
-    "narrative": { "bias": "责任会把人物推向真实的组织与公共后果。", "affinities": ["担当", "统筹", "救援"], "riskTone": "承担风险" }
+    "tags": ["duty", "leadership"]
   },
   {
     "id": "l_destiny_weaver",
     "name": "命运织者",
     "rarity": "legendary",
-    "description": "你总能在最险处看见一线可供翻转的因果，却仍要亲手承担选择。",
+    "description": "你对偶然的机会较为敏感，也较容易遇到有利的际遇。",
     "modifiers": { "fortune": 3, "intelligence": 1 },
-    "tags": ["destiny", "risk"],
-    "narrative": { "bias": "危险与机会会以更紧密的因果同时出现。", "affinities": ["翻盘", "回收", "险局"], "riskTone": "高险高回" }
+    "tags": ["destiny", "risk"]
   },
   {
     "id": "l_crown_aura",
     "name": "王者气场",
     "rarity": "legendary",
-    "description": "你一出现，旁人的判断与追随便会随之偏转，权力也更容易向你靠近。",
+    "description": "你具有凝聚人心的感染力。",
     "modifiers": { "charisma": 3, "family": 1 },
-    "tags": ["leadership"],
-    "narrative": { "bias": "群体会把目光、期待与责任一并交到人物手中。", "affinities": ["统合", "裁断", "号召"], "riskTone": "高压担责" }
+    "tags": ["leadership"]
   }
 ]

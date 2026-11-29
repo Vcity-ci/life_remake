@@ -1,4 +1,4 @@
-import { hostingFixture } from "./narrative/hosting-fixture.js";
+import { hostingFixture, writerChangeFixture } from "./narrative/hosting-fixture.js";
 import { finishPendingNarrativeActEvent } from "./narrative/finalization.js";
 import { dynamicNarrativeSceneTools, narrativeTurnPlanTools, narrativeTurnPlanningPrompt, narrativeDecisionOutcomeTool, narrativeDecisionRenderTool, narrativeActObservationPrompt, normalizeMilestoneOptionOverrides, parseDynamicNarrativeParticipants, NarrativeOutcomeError, prepareNarrativeOutcomeRequest, interruptedBackgroundTask, recordDirectedDecisionOutcome, recordDirectedStoryTurnOutcome, buildNarrativeContinuityWriteSet, narrativeContinuityReadSet, narrativeContinuityWritableSet, hasNarrativeContinuityWork, validateNarrativeContinuityToolArguments, extractProviderUsage, type NarrativeContext } from "./ai.js";
 import { factUpdateContract, parseFactUpdates, prepareNarrativeFactUpdates, parseRelationshipUpdates, narrativeFactResolutionModes, narrativeContinuityFacts, NarrativeContinuityValidationError } from "./narrative-continuity.js";
@@ -134,6 +134,11 @@ function nextNarrativeScript<T extends { name: string; args: Record<string, unkn
     return { ...step, args: planningReplyForTest(materials) };
   }
   if (step?.name === "observe_act_closure") return { ...step, args: { ...step.args, ...observationReplyForTest(String(step.args.beatDecision)) } };
+  if (step && ["render_background_prose", "render_scene_prose"].includes(step.name)) {
+    const proposal = scripts[0]?.name.startsWith("resolve_") ? scripts[0].args.effects as Array<{stat: string;direction: string}> : undefined;
+    writerChangeFixture(payload, step.args, proposal?.[0]?.stat);
+    if (proposal?.length && step.args.attributeChange) Object.assign(proposal[0], step.args.attributeChange);
+  }
   if (step && ["render_scene_prose", "render_decision_outcome"].includes(step.name)) { step.args.nextClock ??= "advance"; return step; }
   return step;
 }
@@ -626,7 +631,7 @@ test("身世只提供出生时的来处，不预写第一幕或主角往后的�
   const run = makeRun();
   run.storyPackSnapshot = pack;
   const prompt = narrativeOriginPrompt(run);
-  assert.match(narrativeTaskContract("origin").systemInstruction, /出生环境与家庭/);
+  assert.match(narrativeTaskContract("origin").systemInstruction, /以主角为中心/);
   assert.equal(prompt.includes(pack.acts[0].objective), false);
   assert.ok(prompt.includes(pack.entryLens));
   assert.equal(prompt.includes(pack.centralConflict), false);
@@ -1615,42 +1620,21 @@ test("五档展示在存档恢复后仍沿用独立的濒死及求生数值档�
   assert.equal(run.stats.physique, 9);
 });
 
-test("三幕属性门槛随责任提高，普通年积累恢复准入，年龄和计划区间不代替属性", async () => {
+test("普通三幕低属性照常进入，不靠刷日常恢复准入", async () => {
   for (const id of ["ancient", "modern", "fantasy"]) {
-    const definition = await loadNarrativeExperienceForTest(id);
-    const run = makeRun();
-    run.age = 20;
+    const definition = await loadNarrativeExperienceForTest(id), run = makeRun();
     run.narrative.enabled = true;
-    for (const [index, act] of definition.mainlineActs!.entries()) {
+    for (const act of definition.mainlineActs!) {
       run.narrative.activeMainlineActId = act.id;
-      run.narrative.actRuntime = { actId: act.id, beat: "setup", enteredAge: run.age, lastAdvancedAge: run.age, selectedRouteIds: [], decisionCount: 0 };
-      const targets = act.entryRequirements!;
-      for (const [stat, target] of Object.entries(targets)) run.stats[stat as keyof typeof run.stats] = target - 1;
-      assert.equal(isNarrativeMainlineActEntryReady(run, definition), false);
-      run.age = 75;
-      assert.equal(isNarrativeMainlineActEntryReady(run, definition), false, "变老本身不授予能力");
-      run.age = 20;
-      for (const stat of Object.keys(run.stats) as Array<keyof typeof run.stats>) {
-        const changes = approveNarrativeAttributeOutcome(run, world, {
-          effects: [{ stat, direction: "up", band: "medium" }]
-        }, "background", dynamicBackgroundAttributePolicy(run));
-        assert.equal(changes?.[stat], 1);
-        run.stats[stat] += changes![stat]!;
-      }
+      run.narrative.actRuntime = { actId: act.id, beat: "setup", enteredAge: 0, lastAdvancedAge: 0, selectedRouteIds: [], decisionCount: 0 };
+      for (const key of Object.keys(run.stats) as Array<keyof typeof run.stats>) run.stats[key] = 1;
       assert.equal(isNarrativeMainlineActEntryReady(run, definition), true);
-      assert.equal(isNarrativeStageReady(run, definition, "climax"), true, "准入后不再逐节拍重新阻断");
-      for (const stat of Object.keys(run.stats) as Array<keyof typeof run.stats>) run.stats[stat] = 0;
-      assert.equal(isNarrativeStageReady(run, definition, "climax"), true);
-      if (index < definition.mainlineActs!.length - 1) {
-        run.narrative.actRuntime!.beat = "payoff";
-        run.narrative = advanceNarrativeAct(run.narrative, definition, run.age).state;
-        assert.equal(isNarrativeMainlineActEntryReady(run, definition), false, "上一幕的成熟基础尚不足以承担下一幕责任");
-      }
+      assert.deepEqual(Object.values(run.stats), [1,1,1,1,1]);
     }
   }
 });
 
-test("场景使用已有能力不自动涨属性，实际成长及风险收益使用同一审批与结算规则", () => {
+test("非抉择场景结算一项实际变化，抉择风险收益仍使用原结算规则", () => {
   const run = makeRun();
   run.age = 20;
   run.narrative.enabled = true;
@@ -1663,7 +1647,7 @@ test("场景使用已有能力不自动涨属性，实际成长及风险收益�
        narrative: "你凭已有骑术完成传令，之后继续练习。", participants: [],
       createsDecision, attributeOutcome: { effects }, attributePolicy: policy
     });
-  assert.equal(scene([]).chunk.length, 1);
+  assert.throws(() => scene([]), /dynamic_scene_outcome_required/);
   assert.deepEqual(run.stats, before);
   scene([{ stat: "intelligence", direction: "up", band: "medium" }]);
   assert.equal(run.stats.intelligence, before.intelligence + 1);
@@ -1869,11 +1853,11 @@ test("实际请求只提供一份人物材料，固定经历先于最新年龄�
       `${task}按职责供应当前行动状态；幕初组织整幕，结局使用人设、实际历史和确认结果`);
     assert.ok(text.indexOf(run.personaPrompt) < text.indexOf(summary));
     if (!usesCurrentState) {
-      assert.ok(!text.includes("体魄：身健耐劳"));
+      assert.ok(!text.includes(`体魄：${run.stats.physique}（身健耐劳）`));
     } else {
       assert.ok(text.indexOf(summary) < text.indexOf("你目前16岁"));
       assert.ok(text.includes("你目前16岁，处在人生的青年阶段"));
-      assert.ok(text.includes("体魄：身健耐劳"));
+      assert.ok(text.includes(`体魄：${run.stats.physique}（身健耐劳）`));
     }
     assert.ok(!text.includes("出生于北境军户。"), "被摘要覆盖的身世不重复拼入");
     assert.equal(text.split(run.personaPrompt).length - 1, 1, "人设与当前角色档案只提供一次");
@@ -1884,7 +1868,7 @@ test("实际请求只提供一份人物材料，固定经历先于最新年龄�
   const plan = buildNarrativePromptPlan(run, definition, null, "rendering");
   const request = composeNarrativeContext({ plan, task: "rendering", taskPrompt: "处理眼前困难" });
   assert.ok(request.renderedContext.includes("你目前36岁，处在人生的壮年阶段"));
-  assert.ok(request.renderedContext.includes("体魄：精力充沛"));
+  assert.ok(request.renderedContext.includes("体魄：35（精力充沛）"));
   assert.equal(request.renderedContext.split(summary).length - 1, 1);
   assert.equal(run.narrative.memoryDigests[0].revision, 1, "状态更新不依赖重做经历摘要");
 });
@@ -2060,9 +2044,9 @@ test("普通生活工具保留完整属性目录，搭配效果与引擎结算�
   assert.deepEqual(schema.items.properties.stat.enum, Object.keys(run.stats));
   assert.equal(Object.hasOwn(policy, "minPreferredEffects"), false);
   assert.equal(Object.hasOwn(policy, "preferredStats"), false);
-  assert.equal(validateNarrativeEffects(effects, policy).ok, true);
+  assert.equal(validateNarrativeEffects(effects, policy).ok, false);
   const before = structuredClone(run);
-  assert.ok(approveNarrativeAttributeOutcome(run, world, { effects }, "background", policy));
+  assert.ok(!approveNarrativeAttributeOutcome(run, world, { effects }, "background", policy));
   assert.deepEqual(run, before);
   assert.ok(validateNarrativeEffects([effects[1]], policy).ok);
   assert.ok(approveNarrativeAttributeOutcome(run, world, { effects: [effects[1]] }, "background", policy));
@@ -2073,8 +2057,8 @@ test("属性畸形、重复和方向限制给出具体原因，场景限制也�
   const examples: Array<[unknown, string, string]> = [
     [null, "array_required", "effects"],
     [[null], "object_required", "effects[0]"],
-    [[{ stat: "family", direction: "up", band: "light" }, { stat: "family", direction: "down", band: "light" }], "duplicate_stat", "effects[1].stat"],
-    [[{ stat: "physique", direction: "down", band: "light" }], "negative_stat_forbidden", "effects[0]"]
+    [[{ stat: "family", direction: "up", band: "light" }, { stat: "family", direction: "down", band: "light" }], "effect_count", "effects"],
+    [[], "effect_count", "effects"]
   ];
   for (const [raw, rule, path] of examples) {
     const result = validateNarrativeEffects(raw, policy);
@@ -2089,9 +2073,8 @@ test("属性畸形、重复和方向限制给出具体原因，场景限制也�
     sceneAge: 12, backgroundAgeRange: { fromAge: 12, toAge: 13 }, socialForces: [], knownCharacters: [],
     attributePolicy: policy, backgroundAttributePolicy: policy
   });
-  assert.match(prompt, /physique只采用正向/);
-  assert.match(prompt, /effects 明确返回 \[\]/);
-  assert.equal(validateNarrativeEffects([], policy).ok, true);
+  assert.ok(validateNarrativeEffects([{ stat: "physique", direction: "down", band: "light" }], policy).ok);
+  assert.equal(validateNarrativeEffects([], policy).ok, false);
   assert.equal(validateNarrativeEffects([{ stat: "family", direction: "down", band: "light" }], policy).ok, true);
   assert.match(prompt, /每个属性只出现一次/);
 });
@@ -2828,6 +2811,8 @@ test("选定 IF 路线固定在本局前提中，正文不重复注入摘要而�
   const planning = buildNarrativePromptPlan(run, definition, null, "planning")!;
   assert.equal((planning.memoryDigests ?? []).some((entry) => entry.id === "route:obsolete"), false);
   const pack = (definition as import("@reroll/shared").ResolvedNarrativeExperience).storyPack;
+  assert.equal(pack.version, 2);
+  if (pack.version !== 2) throw new Error("legacy_fixture_required");
   assert.ok(planning.routeGuidance?.includes(pack.centralConflict));
   assert.ok(planning.routeGuidance?.includes(pack.acts[0].objective));
   assert.ok(!planning.routeGuidance?.includes(pack.acts[1].objective));
@@ -3109,7 +3094,7 @@ test("IF 路线全部适用素材进入候选，当前语义继续补充召回",
   run.worldId = "ancient";
   run.narrative.enabled = true;
   run.narrative = ensureNarrativeActRuntime(run.narrative, definition, run.age);
-  const act = (definition as ResolvedNarrativeExperience).storyPack.acts.find((entry) => entry.id === run.narrative.actRuntime?.actId);
+  const act = ((definition as ResolvedNarrativeExperience).storyPack as import("@reroll/shared").NarrativeStoryPackDefinition).acts.find((entry) => entry.id === run.narrative.actRuntime?.actId);
   assert.ok(act);
   const keyedCard = (definition.worldCards ?? []).find((card) =>
     act.worldCardRefs?.includes(card.id) &&
@@ -3272,13 +3257,15 @@ test("完整模型文本经登记、恢复和下轮请求保留能力边界与�
     ] } }] };
   });
   const ctx = { ...memoryTestContext(run), apiKey: "not-sent" };
+  const originalOriginFixture = scripts[0].args;
   const origin = await generateNarrativeOrigin(run, world, ctx);
   assert.equal(origin.narrative, narrative);
   assert.equal(Object.hasOwn(origin, "profile"), false);
   run.narrative.opening = { status: "ready" };
-  registerNarrativeParticipants(run, origin.participants!.map((entry) => ({ ...entry, role: "护送商旅的父亲", description, relationship: { stance: "friendly", summary: description } })), "origin:full");
+  assert.deepEqual(Object.keys(origin), ["narrative"]);
+  registerNarrativeParticipants(run, originalOriginFixture.participants.map((entry) => ({ ...entry, role: "护送商旅的父亲", description, relationship: { stance: "friendly", summary: description } })), "origin:full");
   assert.equal(run.narrative.dynamicCharacters.length, 1);
-  const updates = { ...origin.assetUpdates!, abilities: [
+  const updates = { ...originalOriginFixture.assetUpdates, abilities: [
     { ref: "new", name: "夜行辨踪", description, usage: "可在夜战中分辨友军信号，掩护同伴撤离；无法替代正面战斗。", source: "随队巡行", mastery: "熟练" }
   ] };
   const registered = applyNarrativeAssetUpdates(run.narrative.assets, updates, { age: 18 }, true);
@@ -3677,7 +3664,7 @@ test("规划请求只使用一次幕背景，正文和连续性保留各自的�
   assert.doesNotMatch(text, /已被摘要替代的过程|另一份历史摘要|原历史输入|最近的历史输入/);
   assert.equal(request.contextManifest.historyMessageCount, 0);
   assert.equal(request.contextManifest.fragments.filter((entry) => entry.section === "route").length, 1);
-  const act = (definition as ResolvedNarrativeExperience).storyPack.acts[0];
+  const act = ((definition as ResolvedNarrativeExperience).storyPack as import("@reroll/shared").NarrativeStoryPackDefinition).acts[0];
   assert.ok(text.includes(act.objective));
 });
 
@@ -3790,8 +3777,10 @@ test("身世人物登记与后续职位变化共用身份，状态更新不伪�
     };
     return { choices: [{ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: tool.name, type: "function", function: { name: tool.name, arguments: JSON.stringify(args) } }] } }] };
   });
-  const origin = await generateNarrativeOrigin(run, world, { ...memoryTestContext(run), apiKey: "not-sent" }, forces);
-  characterId = registerNarrativeParticipants(run, origin.participants, "origin")[0].character.id;
+  const origin = await generateNarrativeOrigin(run, world, { ...memoryTestContext(run), apiKey: "not-sent" });
+  assert.deepEqual(Object.keys(origin), ["narrative"]);
+  characterId = registerNarrativeParticipants(run, [{ characterRef: "new", name: "韩岐", factionId: forces[0].id,
+    role: "守门军士", description: "主角的父亲，驻守营镇", recurring: true }], "origin")[0].character.id;
   run.narrative.dynamicCharacters[0].relationship = { stance: "friendly", summary: "父女相亲", relatedFactIds: [], lastChangedAge: 0 };
   const originalRelationship = structuredClone(run.narrative.dynamicCharacters[0].relationship);
   run.age = 20;
@@ -3810,10 +3799,9 @@ test("身世人物登记与后续职位变化共用身份，状态更新不伪�
   assert.deepEqual(run.narrative.dynamicCharacters[0].relationship, originalRelationship);
   appendPublicTurnRecord(run, { entryId: "promotion", kind: "scene", narrative: "韩岐统领营镇防务。", age: 20, ageStage: { label: "青年" }, statChanges: {} });
   assert.equal(run.turnRecords.at(-1)!.narrativeCharactersSnapshot![0].role, "镇边主将");
-  assert.ok(Object.hasOwn(calls[0].properties, "participants"));
+  assert.deepEqual(Object.keys(calls[0].properties), ["narrative"]);
   assert.equal(Object.hasOwn(calls[1].properties, "participants"), false);
   assert.ok(Object.hasOwn(calls[1].properties, "relationshipUpdates"));
-  assert.match(JSON.stringify(calls[0].properties.participants), /主角.*不作为 participants/);
   assert.doesNotMatch(calls[0].text, /participants 登记，主角保存在对局中/);
   assert.match(calls[1].text, /主角身份：/);
   assert.ok(calls[1].text.includes(characterId));
@@ -4142,7 +4130,7 @@ test("正文登记同轮身份，观察器只判断节拍，失败不发布候�
     const name = payload.tools[0].function.name;
     const text = payload.messages.map((entry) => entry.content).join("\n");
     const args = name === "recall_scene_assets" ? planningReplyForTest({ conflictRefs: [], abilityRefs: [], forceIds: [], locationDirective: { mode: "stay" }, clockRequest: "hold" })
-      : name === "render_scene_prose" ? { nextClock: "hold", narrative: rejectObservation ? "" : "你将来使平安护送入山口营地，与他商量驻守。", participants: [{ characterRef: "new", name: "来使" }],
+      : name === "render_scene_prose" ? { attributeChange: { stat: "intelligence", direction: "up" }, nextClock: "hold", narrative: rejectObservation ? "" : "你将来使平安护送入山口营地，与他商量驻守。", participants: [{ characterRef: "new", name: "来使" }],
         assetUpdates: { locations: [{ ref: "new", name: "山口营地", current: true }], abilities: [] }, assetActivity: { locationIds: [], abilityIds: [] } }
       : name === "resolve_scene_outcome" ? { effects: [{ stat: "intelligence", direction: "up", band: "light" }] }
       : observationReplyForTest(rejectObservation ? "unknown" : "hold");
@@ -4262,7 +4250,7 @@ test("边将规划目录原样引用贯通素材、移动和新资产登记，�
         forceIds: ["ancient.military", "ancient.markets"], assetNeeds,
         actWorldCard: actWorldCardForTest({ goal: "确认敌方骑兵动向", completionMeaning: "已用实地证据判断掠骑规模与去向" }) };
     } else if (name === "render_scene_prose") {
-      args = { nextClock: "advance", narrative: "你骑马随父亲抵达黑石滩哨铺。哨长教你辨认蹄印深浅和马蹄铁式样，你沿驼道核验，确认数十骑刚向北撤去，并把判断当面报给父亲。",
+      args = { attributeChange: { stat: "intelligence", direction: "up" }, nextClock: "advance", narrative: "你骑马随父亲抵达黑石滩哨铺。哨长教你辨认蹄印深浅和马蹄铁式样，你沿驼道核验，确认数十骑刚向北撤去，并把判断当面报给父亲。",
         storyDelta: "抵达黑石滩哨铺，习得验迹并确认掠骑北撤", continuityRefs: { factIds: [], characterIds: [], locationIds: [], abilityIds: [] },
         assetActivity: { locationIds: [], abilityIds: [abilityId] }, continuityRequired: true,
         participants: [{ characterRef: fatherId }, { characterRef: "new", name: "黑石滩哨长", role: "哨长", description: "传授验迹并核实军情的守军", recurring: true }],
@@ -4493,8 +4481,8 @@ test("身世空人物与抉择空间指令在原生工具、解析器中使用�
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: { tools: Array<{ function: { name: string; parameters: any } }> }) => {
     const tool = payload.tools.find((entry) => entry.function.name === "render_origin" || entry.function.name === "render_choice_prose")!.function;
     if (tool.name === "render_origin") {
-      assert.ok(tool.parameters.required.includes("participants"));
-      assert.deepEqual(Object.keys(tool.parameters.properties.participants.items.properties), ["characterRef", "name"]);
+      assert.deepEqual(tool.parameters.required, ["narrative"]);
+      assert.deepEqual(Object.keys(tool.parameters.properties), ["narrative"]);
     } else {
       assert.equal(tool.parameters.properties.continuityRefs, undefined);
       assert.equal(tool.parameters.properties.optionOverrides.items.properties.locationDirective, undefined);
@@ -4510,7 +4498,7 @@ test("身世空人物与抉择空间指令在原生工具、解析器中使用�
     return { choices: [{ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: tool.name, type: "function", function: { name: tool.name, arguments: JSON.stringify(args) } }] } }] };
   });
   const ctx = { ...memoryTestContext(run), apiKey: "not-sent" };
-  assert.deepEqual((await generateNarrativeOrigin(run, world, ctx)).participants, []);
+  assert.deepEqual(Object.keys(await generateNarrativeOrigin(run, world, ctx)), ["narrative"]);
   const input: DynamicNarrativeSceneInput = {
     act: { id: "contract" },  presentation: "choice", allowedTurnKinds: ["scene"],
     sceneAge: 20, backgroundAgeRange: { fromAge: 21, toAge: 21 }, socialForces: [], knownCharacters: [],
@@ -5482,7 +5470,7 @@ test("本次原故障回放：新人物漏 characterRef 在分配身份前纠正
   };
   await saveRun(structuredClone(run), session.id);
   const before = structuredClone(run);
-  const bad = { nextClock: "advance",
+  const bad = { nextClock: "advance", attributeChange: { stat: "charisma", direction: "up" },
     narrative: "九岁那年秋，山下妇人抱来一个泻得脱了形的孩子。外祖开柜取药，叫你在旁一味一味指认、复述药性。你报得清楚，还说了句\"这味炮过才不伤脾胃\"。妇人怔住，问：这么小的娃也懂药？外祖只答：先记着。此后山下有人上山，总要多看你两眼。",
     storyDelta: "山下村民抱腹泻脱水的孩子来求治，外祖让主角在旁指认药包、复述药性；主角辨得分明，还指出某味须炮制才不伤脾胃。求治的妇人惊讶议论，主角的辨药第一次被外人看见，山下渐有口碑。",
     participants: [{ name: "陈阿嫂", role: "山下村民", description: "邻村妇人，抱泻得脱形的孩子上山求治，见九岁的主角能指认药包、说出炮制之理，惊讶之余把这事带下山去传。", recurring: true, factionId: "ancient.faith", relationship: { stance: "friendly", summary: "对这观里的小娃会辨药觉得稀奇，愿意信他几分。" } }],
@@ -5690,6 +5678,7 @@ test("本次原故障回放：郝敬人物 ID 抄错在具名目录内纠正，�
     };
     await saveRun(structuredClone(run), session.id);
     const before = structuredClone(run);
+    if (!scenario.isChoice) Object.assign(scenario.original, { attributeChange: { stat: "charisma", direction: "up" } });
     const corrected = structuredClone(scenario.original);
     corrected.participants[0].characterRef = correctId;
     let calls = 0;

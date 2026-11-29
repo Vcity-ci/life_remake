@@ -183,35 +183,39 @@ function normalizePromptPack(promptPack?: Record<string, string>): Record<string
   return resolvePromptPack(promptPack);
 }
 
-const legacyBuiltinCardDescriptions: Readonly<Record<string, string>> = {
-  c_street_sense: "你对他人情绪和局势变化有基础敏感度。",
-  c_hard_study: "长线投入学习时，你更容易稳步进步。",
-  c_family_trade: "家中有稳定技能或营生渠道。",
-  r_public_speaker: "你在公共表达和说服方面具备优势。",
-  r_lucky_break: "关键时刻更容易遇到转机。",
-  r_patron_network: "你更容易接触到高质量资源和人脉。",
-  e_strategist: "你能跨周期规划关键选择，降低长期失误率。",
-  e_noble_lineage: "出身背景显著提升起步资源。",
-  l_destiny_weaver: "你在高风险节点更容易转化危机为机遇。",
-  l_crown_aura: "你的存在本身会影响他人的判断和追随。"
+const legacyBuiltinCardDescriptions: Readonly<Record<string, readonly string[]>> = {
+  c_street_sense: ["你对他人情绪和局势变化有基础敏感度。", "巷陌里一句未尽的话、席间一瞬停顿，总能让你先察觉风向。"],
+  c_hard_study: ["长线投入学习时，你更容易稳步进步。", "灯火熄了仍肯回到案前，慢功夫终会在岁月里留下痕迹。"],
+  c_family_trade: ["家中有稳定技能或营生渠道。", "家中总有一门能安身的营生，平常日子里也留着退路。"],
+  c_tough_bones: ["风雨和劳作没有轻易压垮你，身体总比旁人多一分耐受。"],
+  r_public_speaker: ["你在公共表达和说服方面具备优势。", "你能把纷乱的心思说成众人听得懂的话，也敢在关键处开口。"],
+  r_lucky_break: ["关键时刻更容易遇到转机。", "险路走到尽头时，常会有一扇原本看不见的门为你留着。"],
+  r_patron_network: ["你更容易接触到高质量资源和人脉。", "总有人愿意替你递一句话、留一扇门，但人情从来需要偿还。"],
+  r_warm_heart: ["你记得他人的难处，也总有人因这份记得在危急时站到你身边。"],
+  r_medic_memory: ["你对病容、药性与伤后的变化格外敏锐，知道何时该停下来。"],
+  r_oathbound: ["一旦把话说出口，你会比旁人更久地记住它，也更难轻易回头。"],
+  e_strategist: ["你能跨周期规划关键选择，降低长期失误率。", "你能在零散迹象里看见趋势，也明白每一步布局都有代价。"],
+  e_noble_lineage: ["出身背景显著提升起步资源。", "门第带来资源、名望与被注视的目光，你很难只为自己而活。"],
+  e_unbroken_will: ["跌倒后仍能重新站稳，最坏的年月也难以磨灭你的行动意志。"],
+  e_burden_bearer: ["越是众人退让的难处，你越容易被推去承担，也越能撑住局面。"],
+  l_destiny_weaver: ["你在高风险节点更容易转化危机为机遇。", "你总能在最险处看见一线可供翻转的因果，却仍要亲手承担选择。"],
+  l_crown_aura: ["你的存在本身会影响他人的判断和追随。", "你一出现，旁人的判断与追随便会随之偏转，权力也更容易向你靠近。"]
 };
 
-function mergeBuiltinCardCatalog(cards: BackgroundCard[], seedCards: BackgroundCard[]): BackgroundCard[] {
-  if (seedCards.length === 0) return cards;
+export function mergeBuiltinCardCatalog(cards: BackgroundCard[], seedCards: BackgroundCard[]): BackgroundCard[] {
+  const withoutNarrative = (card: BackgroundCard): BackgroundCard => {
+    const { narrative: _legacy, ...rest } = card as BackgroundCard & { narrative?: unknown };
+    return rest;
+  };
   const existingById = new Map(cards.map((card) => [card.id, card]));
   const builtinIds = new Set(seedCards.map((card) => card.id));
   const builtins = seedCards.map((seed) => {
     const existing = existingById.get(seed.id);
-    if (!existing) return seed;
-    const isLegacyBuiltin = !existing.narrative && legacyBuiltinCardDescriptions[seed.id] === existing.description;
-    if (isLegacyBuiltin) {
-      return { ...seed };
-    }
-    // Preserve administrator-authored card mechanics and prose, while making
-    // the new narrator metadata available to older built-in card snapshots.
-    return { ...existing, narrative: existing.narrative ?? seed.narrative };
+    if (!existing) return withoutNarrative(seed);
+    const card = withoutNarrative(existing);
+    return legacyBuiltinCardDescriptions[seed.id]?.includes(card.description) ? { ...card, description: seed.description } : card;
   });
-  return [...builtins, ...cards.filter((card) => !builtinIds.has(card.id))];
+  return [...builtins, ...cards.filter((card) => !builtinIds.has(card.id)).map(withoutNarrative)];
 }
 
 function normalizeContentBundle(parsed: ContentBundle, seedCards: BackgroundCard[] = []): ContentBundle {
@@ -437,9 +441,10 @@ function mergeNarrativeComponentCatalog(
  * become an unreachable closure condition only after a long-running game.
  */
 export function validateNarrativeWorldFactContract(
-  definition: NarrativeWorldDefinition
+  definition: NarrativeWorldDefinition,
+  options: { lifeRestart?: boolean } = {}
 ): NarrativeWorldDefinition {
-  if (definition.version >= 10 || definition.progression) {
+  if (!options.lifeRestart && (definition.version >= 10 || definition.progression)) {
     const stats = ["intelligence", "charisma", "family", "fortune", "physique"] as const;
     const actions = definition.progression?.lifeGrowthActions;
     if (!actions || Object.keys(actions).length !== stats.length || stats.some(stat =>
@@ -447,7 +452,7 @@ export function validateNarrativeWorldFactContract(
       throw new Error(`${definition.worldId}_life_growth_actions_invalid`);
     }
   }
-  if (definition.version >= 8 && !(definition.worldCards?.length)) {
+  if (!options.lifeRestart && definition.version >= 8 && !(definition.worldCards?.length)) {
     throw new Error(`${definition.worldId}_world_cards_required`);
   }
   const factIds = new Set<string>();
@@ -480,11 +485,11 @@ export function validateNarrativeWorldFactContract(
     ...(definition.socialForces ?? []).map((force) => force.id),
     ...(definition.narrativeFactions ?? []).map((faction) => faction.id)
   ]);
-  if (definition.version >= 9) {
+  if (!options.lifeRestart && definition.version >= 9) {
     const core = definition.worldCore;
     if (!core?.identity?.trim() || !core.powerStructure?.trim() || !core.everydayLife?.trim() ||
         (core.laws !== undefined && (!Array.isArray(core.laws) || core.laws.some((law) => typeof law !== "string" || !law.trim()))) ||
-        !(definition.socialForces?.length) ||
+        (!options.lifeRestart && !(definition.socialForces?.length)) ||
         (definition.version === 9 && !(definition.storyPatterns?.length))) {
       throw new Error(`${definition.worldId}_narrative_world_core_invalid`);
     }
@@ -541,21 +546,23 @@ export function validateNarrativeWorldFactContract(
   return definition;
 }
 
-export async function loadNarrativeWorldDefinition(worldId: string): Promise<NarrativeWorldDefinition | null> {
-  if (narrativeWorldCache.has(worldId)) {
-    return narrativeWorldCache.get(worldId) ?? null;
+export async function loadNarrativeWorldDefinition(worldId: string, options: { lifeRestart?: boolean } = {}): Promise<NarrativeWorldDefinition | null> {
+  const cacheKey = options.lifeRestart ? `${worldId}:life-restart` : worldId;
+  if (narrativeWorldCache.has(cacheKey)) {
+    return narrativeWorldCache.get(cacheKey) ?? null;
   }
-  const pending = narrativeWorldLoadPromises.get(worldId);
+  const pending = narrativeWorldLoadPromises.get(cacheKey);
   if (pending) return pending;
 
   const load = Promise.all([
     readJsonFile<NarrativeWorldDefinition>(path.resolve(narrativeWorldDir, `${worldId}.story.json`)),
-    readJsonFile<NarrativeComponentCatalog>(path.resolve(narrativeWorldDir, `${worldId}.components.json`)).catch(() => null),
-    loadNarrativeWorldCardCatalog(worldId)
+    options.lifeRestart ? Promise.resolve(null) : readJsonFile<NarrativeComponentCatalog>(path.resolve(narrativeWorldDir, `${worldId}.components.json`)).catch(() => null),
+    options.lifeRestart ? Promise.resolve([]) : loadNarrativeWorldCardCatalog(worldId)
   ])
     .then(([definition, catalog, authoredWorldCards]) => {
       const legacy = definition as NarrativeWorldDefinition & { endingGuide?: unknown };
       delete legacy.endingGuide;
+      if (options.lifeRestart) definition.worldCards = [];
       if (definition.worldCore) delete (definition.worldCore as unknown as Record<string, unknown>).tone;
       if (definition.version >= 10 && (definition.worldCards?.length ?? 0) > 0) {
         throw new Error(`${worldId}_inline_world_cards_not_supported`);
@@ -566,8 +573,8 @@ export async function loadNarrativeWorldDefinition(worldId: string): Promise<Nar
       const merged = (definitionWithCards.version === 1 || definitionWithCards.version === 2 || definitionWithCards.version === 3 || definitionWithCards.version === 4 || definitionWithCards.version === 5 || definitionWithCards.version === 6 || definitionWithCards.version === 7 || definitionWithCards.version === 8 || definitionWithCards.version === 9 || definitionWithCards.version === 10) && definitionWithCards.worldId === worldId
         ? mergeNarrativeComponentCatalog(definitionWithCards, definitionWithCards.version >= 8 ? null : catalog, worldId)
         : null;
-      const valid = merged ? validateNarrativeWorldFactContract(merged) : null;
-      narrativeWorldCache.set(worldId, valid);
+      const valid = merged ? validateNarrativeWorldFactContract(merged, options) : null;
+      narrativeWorldCache.set(cacheKey, valid);
       return valid;
     })
     .catch((error) => {
@@ -576,13 +583,13 @@ export async function loadNarrativeWorldDefinition(worldId: string): Promise<Nar
       if ((error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") {
         console.error(`[narrative-world:load:${worldId}]`, error);
       }
-      narrativeWorldCache.set(worldId, null);
+      narrativeWorldCache.set(cacheKey, null);
       return null;
     })
     .finally(() => {
-      narrativeWorldLoadPromises.delete(worldId);
+      narrativeWorldLoadPromises.delete(cacheKey);
     });
-  narrativeWorldLoadPromises.set(worldId, load);
+  narrativeWorldLoadPromises.set(cacheKey, load);
   return load;
 }
 

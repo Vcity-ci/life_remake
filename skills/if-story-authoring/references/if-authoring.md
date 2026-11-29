@@ -1,5 +1,7 @@
 # IF文件合同
 
+当前人生重开入口使用[版本5人生IF模板](../assets/templates/life-story-pack.example.json)，字段与供应见[当前合同](../../../docs/LIFE_RESTART.md)。根级可选 `style` 是正文及抉择结果共用的文风说明；不配置时删除空字段。以下版本2事件组合同作为冻结资料保留。
+
 交付`data/narratives/story-packs/<worldId>/<route>.json`。使用[IF空白模板](../assets/templates/story-pack.example.json)，故事文字留空，ID统一替换；填写后才进行加载校验。世界、资料卡和事件文件可以使用已有依赖，不必在本次全部重做。
 
 ## 顶层字段
@@ -24,7 +26,7 @@
 | id / label | 必填非空；id唯一且以`<IF.id>.`开头 | 引擎按ID组织幕与事件引用；label是幕名 |
 | objective | 必填非空 | 幕初组织背景及正文的发展方向；写这一阶段围绕当前矛盾发生的事业变化，不列必做事件或成功次数 |
 | payoffMeaning | 必填非空，原样映射为closureMeaning | 观察器对照当前组完整实际正文判断阶段结果。对应收尾组能交付的变化，不引入只有前组才有的额外证明条件；不同成败、职权可以形成阶段结果 |
-| entryRequirements | 必填非空对象，仅五属性有限正数 | 引擎判断属性准备；模板空对象须填至少一项，与作者确认阈值，不写成正文资格证明 |
+| entryRequirements | 旧 IF 可选的五属性正数映射 | 普通幕按故事进度进入，新创作可省略。特殊资格在对应选项或事件组声明。 |
 | worldCardRefs | 可选合法资料卡ID数组 | 当前幕背景与规则的明确来源，不为其他幕提前供应 |
 | endingDirections | 可选对象，最后一幕必填 | 仅允许结束人生的幕填写对应等级标准，见下文 |
 

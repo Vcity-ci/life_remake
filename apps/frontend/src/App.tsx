@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { statNames, statMeanings } from "@reroll/shared";
 import type { CurrentGameRunResponse, ProviderConfig, ProviderLimits, PublicBackgroundCard, PublicRunState, PublicStoryPackOption, RunPhase, SaveSlotSummary, StartAllocationConfig, StatKey, Stats, StepAction, SurvivalChoice, TurnRecord } from "@reroll/shared";
 import { AdminPanel } from "./components/AdminPanel";
 import { FateArchiveContent, TalentArchive, type DecisionHistoryGroup } from "./components/FateArchive";
@@ -44,13 +45,7 @@ type StartOverrides = {
   selectedCardIds?: string[];
 };
 
-const statLabels: Record<StatKey, string> = {
-  intelligence: "智力",
-  charisma: "魅力",
-  family: "家境",
-  fortune: "气运",
-  physique: "体魄"
-};
+const statLabels = statNames;
 
 const statIcons: Record<StatKey, string> = {
   intelligence: "🧠",
@@ -497,6 +492,7 @@ export default function App(): React.JSX.Element {
 
   function canAdvance(runState: PublicRunState | null): boolean {
     if (!runState || !envReady) return false;
+    if (runState.goalCompletion && !runState.goalCompletion.continued) return false;
     if (runState.pendingChoice) return true;
     if (runState.opening?.status === "pending") return false;
     if (!runState.nextMilestoneChoice && !runState.survivalCrisis && runState.actPlanning &&
@@ -568,7 +564,8 @@ export default function App(): React.JSX.Element {
     decision?: string,
     decisionAgeOverride?: number,
     survivalChoice?: SurvivalChoice,
-    survivalCrisisId?: string
+    survivalCrisisId?: string,
+    lifeAction?: "continue_life" | "finish_life"
   ): Promise<void> {
     const currentRun = runRef.current;
     if (!currentRun) return;
@@ -609,10 +606,10 @@ export default function App(): React.JSX.Element {
             }
           : {
               runId: currentRun.runId,
-              action: "consume",
+              action: lifeAction ?? "consume",
               requestId: makeStepRequestId(
                 currentRun.runId,
-                "consume",
+                lifeAction ?? "consume",
                 ++requestNonceRef.current
               )
             },
@@ -1219,6 +1216,7 @@ export default function App(): React.JSX.Element {
               {(Object.keys(statLabels) as StatKey[]).map((key) => (
                 <div className="stat-box pixel-stat" key={key}>
                   <strong>{statIcons[key]} {statLabels[key]}</strong>
+                  <small>{statMeanings[key]}</small>
                   <div className="row">
                     <button onClick={() => changeStat(key, -1)}>-</button>
                     <span>{stats[key]}</span>
@@ -1275,7 +1273,7 @@ export default function App(): React.JSX.Element {
               <dl className="stat-list">
                 {statKeys.map((key) => {
                   const tier = run.statTiers?.[key] ?? "steady";
-                  return <div key={key}><dt>{statIcons[key]} {statLabels[key]}</dt><dd><span>{run.stats[key]}</span><small className={`stat-tier stat-tier-${tier}`}>{run.statTierLabels?.[key] ?? statTierLabels[tier]}</small></dd></div>;
+                  return <div key={key}><dt title={statMeanings[key]}>{statIcons[key]} {statLabels[key]}</dt><dd><span>{run.stats[key]}</span><small className={`stat-tier stat-tier-${tier}`}>{run.statTierLabels?.[key] ?? statTierLabels[tier]}</small></dd></div>;
                 })}
               </dl>
               <div className="rail-meta"><span>名望 {run.fame}</span><span>{run.outcome === "ongoing" ? "命途未定" : outcomeLabel(run.outcome)}</span></div>
@@ -1395,7 +1393,19 @@ export default function App(): React.JSX.Element {
                 </section>
               ) : null}
 
-              {!run.ended && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
+              {run.goalCompletion && !run.ended ? (
+                <section className="ending" aria-label="通关结局">
+                  <div className="ending-head"><h3>人生目标已达成</h3><span className="ending-pill is-completed">{run.goalCompletion.age}岁通关</span></div>
+                  <blockquote className="ending-quote">{run.goalCompletion.summary}</blockquote>
+                  <div className="advance-bar">
+                    {!run.goalCompletion.continued ? <button disabled={isStreaming || isGenerating}
+                      onClick={() => void runStepGeneration(undefined, undefined, undefined, undefined, "continue_life")}>继续这段人生</button> : null}
+                    <button disabled={isStreaming || isGenerating}
+                      onClick={() => void runStepGeneration(undefined, undefined, undefined, undefined, "finish_life")}>结束本局</button>
+                  </div>
+                </section>
+              ) : null}
+              {!run.ended && (!run.goalCompletion || run.goalCompletion.continued) && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
                 <div className="advance-bar">
                   {run.actPlanning?.status === "failed" ? (
                     <button disabled={!envReady || isStreaming || isGenerating} onClick={() => void prepareCurrentAct()}>重试</button>
@@ -1412,7 +1422,10 @@ export default function App(): React.JSX.Element {
                 <div className="ending">
                   <div className="ending-head"><h3>此生结局</h3><span className={`ending-pill ${run.outcome === "dead" ? "is-dead" : run.outcome === "ascended" ? "is-ascended" : "is-completed"}`}>{endingBadgeText(run)}</span></div>
                   <p className="ending-meta">名望 {run.fame} · {fameTitle(run.fame)}</p>
+                  {run.goalCompletion ? <p>{run.goalCompletion.age}岁已达成人生目标。</p> : null}
                   <blockquote className="ending-quote">{run.endingSummary ?? "命运已暂告一段落。"}</blockquote>
+                  {!run.endingSummary ? <button disabled={isStreaming || isGenerating}
+                    onClick={() => void runStepGeneration()}>重试结局正文</button> : null}
                 </div>
               ) : null}
               <p className="status">{status}</p>

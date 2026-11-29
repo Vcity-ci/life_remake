@@ -22,7 +22,7 @@ import {
 import { applyNarrativeFactUpdates, applyNarrativeRelationshipUpdates, resolveAgeStageByWorld, resolveNarrativeStatLabels, type InternalRunState } from "../engine.js";
 import { buildNarrativePromptPlan, narrativeCurrentProtagonist, narrativeDefaultAssetFocusIds, type NarrativePromptPlan } from "../narrative.js";
 import { resolveNarrativeTurnTime, type NarrativeTurnTime, type NarrativeTurnEnvelope, type NarrativeTurnPlan } from "./turn.js";
-import { narrativeProtagonistAnchor } from "../narrative-characters.js";
+import { narrativeProtagonistAnchor, registerNarrativeParticipants } from "../narrative-characters.js";
 import type { NarrativeRoundHandoff } from "./handoff.js";
 import { narrativeActFacts, narrativeContinuityFacts, prepareNarrativeFactUpdates } from "../narrative-continuity.js";
 import { applyNarrativeIdentityMerges, canonicalizeNarrativeReferences } from "../narrative-identities.js";
@@ -33,6 +33,7 @@ import { committedNarrativeSequence } from "./history.js";
 import { currentEventFlowStep, eventFlowRenderInput, eventFlowResult, bindEventFlowText, eventWritingRoleIds, referencedEventRoles } from "./event-flow.js";
 import { usesPresetEventAssets, applyEventAssetChanges } from "./event-assets.js";
 import { resolveNarrativeLifeGrowthStat, resolveNarrativeLifeGrowthAction } from "./life.js";
+import { isLifeRestart, isContinuousLife } from "./life-restart.js";
 
 export interface NarrativeAgentTurnInput {
   run: InternalRunState;
@@ -42,6 +43,7 @@ export interface NarrativeAgentTurnInput {
   envelope: NarrativeTurnEnvelope;
   buildRenderInput: (plan: NarrativeTurnPlan, promptPlan: NarrativePromptPlan) => Omit<DynamicNarrativeSceneInput, "plan" | "sceneAge" | "backgroundAgeRange">;
   onProgress?: (stage: "settling" | "rendering" | "syncing") => Promise<void> | void;
+  checkpoint?: () => Promise<void>;
 }
 
 export interface NarrativeAgentTurnResult {
@@ -120,8 +122,8 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
   if (context.narrativePlan) context.narrativePlan.protagonist = narrativeCurrentProtagonist(atSceneAge, narrativeWorld);
   const choiceCheck = flowStep
     ? flowStep.event.kind === "choice" ? prepareChoiceCheck(atSceneAge, narrativeWorld, flowStep.event.check) : undefined
-    : envelope.capabilities.includes("scene") ? prepareChoiceCheck(atSceneAge, narrativeWorld) : undefined;
-  const plan = await generateNarrativeTurnPlan(run, world, { ...envelope, sceneAge: time.sceneAge }, context);
+    : !isContinuousLife(run) && envelope.capabilities.includes("scene") ? prepareChoiceCheck(atSceneAge, narrativeWorld) : undefined;
+  let plan = await generateNarrativeTurnPlan(run, world, { ...envelope, sceneAge: time.sceneAge }, context);
   appendAttempt(run, {
     callId: envelope.callId,
     attemptId,
@@ -155,17 +157,27 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
   const brief = createNarrativeTurnBrief(attemptId, plan, promptPlan, sourceEventId, run);
   context.narrativePlan = brief.promptPlan;
   await input.onProgress?.("rendering");
-  const daily = plan.turnKind === "background" &&
-    !(envelope.preparation?.mode === "life_interval" && envelope.preparation.lifePurpose === "aftermath");
-  const lifeGrowthStat = daily ? resolveNarrativeLifeGrowthStat(run, time.backgroundAgeRange, envelope.preparation?.deficits) : undefined;
+  const daily = !isContinuousLife(run) && (isLifeRestart(run) || plan.turnKind === "background" &&
+    !(envelope.preparation?.mode === "life_interval" && envelope.preparation.lifePurpose === "aftermath"));
+  const lifeGrowthStat = daily ? resolveNarrativeLifeGrowthStat(run, time.backgroundAgeRange) : undefined;
   const lifeGrowthAction = lifeGrowthStat ? resolveNarrativeLifeGrowthAction(run, time.backgroundAgeRange, lifeGrowthStat,
     narrativeWorld.progression?.lifeGrowthActions) : undefined;
-  const renderInput = { ...input.buildRenderInput(brief.plan, brief.promptPlan), ...time, choiceCheck,
+  const renderInput = { ...input.buildRenderInput(brief.plan, brief.promptPlan), ...time, choiceCheck, lifeRestart: isLifeRestart(run),
+    continuousLife: isContinuousLife(run), checkDifficulties: narrativeWorld.progression?.choiceDifficulties, goalCompletion: run.goalCompletion,
     lifeGrowthStat, lifeGrowthAction,
     preparation: aftermath && focus ? { ...preparation!, aftermathFocus: { ...focus, text: aftermath.text } } : preparation,
     flowEvent: flowStep ? eventFlowRenderInput(run, flowStep) : undefined,
     handoff: brief.handoff, protagonistAnchor: narrativeProtagonistAnchor(run), plan: brief.plan };
-  let scene = await generateDynamicNarrativeScene(run, world, renderInput, context);
+  const cached = isLifeRestart(run) ? run.pendingLifeTurn : undefined;
+  if (cached && (cached.actId !== envelope.act.id || cached.age !== run.age)) throw new Error("pending_life_turn_source_invalid");
+  let scene = cached ? structuredClone(cached.scene) : await generateDynamicNarrativeScene(run, world, renderInput, context);
+  if (isLifeRestart(run)) {
+    plan = { ...plan, turnKind: scene.turnKind, presentation: scene.turnKind === "background" ? "summary" : "scene" };
+    if (scene.turnKind === "background") scene.handoff!.sourceEventId =
+      `background:${time.backgroundAgeRange.fromAge}:${time.backgroundAgeRange.toAge}:${run.history.length + time.backgroundAgeRange.toAge - time.backgroundAgeRange.fromAge + 1}`;
+    run.pendingLifeTurn = { actId: envelope.act.id, age: run.age, scene: structuredClone(scene) };
+    await input.checkpoint?.();
+  }
   if (flowStep) scene.flowSource = { flowId: flowStep.flow.id, eventIndex: flowStep.eventIndex,
     nodeId: flowStep.event.id, outcome: flowStep.event.kind === "choice" || flowStep.event.kind === "decision" ? "pending"
       : flowStep.event.kind === "settlement" ? "settlement:" + scene.resolutionId : "experience" };
@@ -187,7 +199,11 @@ export async function runNarrativeAgentTurn(input: NarrativeAgentTurnInput): Pro
 
   if (!scene.createsDecision) {
     await input.onProgress?.("settling");
-    scene = await settleDynamicNarrativeScene(run, world, renderInput, scene, context);
+    if (!scene.attributeEffects && !scene.backgroundAttributeEffects) scene = await settleDynamicNarrativeScene(run, world, renderInput, scene, context);
+    if (isLifeRestart(run)) {
+      run.pendingLifeTurn!.scene = structuredClone(scene);
+      await input.checkpoint?.();
+    }
   }
   // Annual survival may shorten a background interval before its assets can be registered.
   if (scene.turnKind === "background") return { attemptId, plan, scene, time, worldCardIds: brief.worldCardIds, eventWorldCards: promptPlan.eventWorldCards ?? [],
@@ -313,6 +329,18 @@ export function applyNarrativeAssetBatch(
   const last = batch.rounds.at(-1)!;
   canonical.factUpdates = prepareNarrativeFactUpdates(run.runId, last.sourceEventId, canonical.factUpdates);
   const when = { age: last.age };
+  if (isLifeRestart(run)) {
+    registerNarrativeParticipants(draft, changes.participants, last.sourceEventId);
+    commitNarrativeAssets(draft.narrative, applyNarrativeAssetUpdates(draft.narrative.assets, changes.assetUpdates, when), when);
+    applyNarrativeRelationshipUpdates(draft, changes.relationshipUpdates, [], when);
+    retireNarrativeAssets(draft, changes.retirements);
+    acknowledgeNarrativeAssetBatch(draft.narrative, batch.rounds.map(entry => entry.sourceEventId));
+    for (const key of ["assets", "dynamicCharacters", "activeCharacterIds", "assetBuffer"] as const) {
+      Object.assign(run.narrative, { [key]: draft.narrative[key] });
+    }
+    return changes.participants?.length || changes.assetUpdates?.locations.length || changes.assetUpdates?.abilities.length ||
+      changes.relationshipUpdates?.length || changes.retirements?.length ? "requested_changed" : "requested_empty";
+  }
   commitNarrativeAssets(draft.narrative, applyNarrativeAssetUpdates(draft.narrative.assets, canonical.assetUpdates, when), when);
   const factIds = applyNarrativeFactUpdates(draft, canonical.factUpdates, { sourceEventId: last.sourceEventId, actId: last.actId ?? draft.narrative.actRuntime?.actId });
   applyNarrativeRelationshipUpdates(draft, canonical.relationshipUpdates, [], when);
@@ -459,7 +487,7 @@ export async function finishNarrativeAgentDecision(input: {
   onAssetsSynced?: () => Promise<void> | void;
 }): Promise<void> {
   const { run, outcome } = input;
-  const runtime = input.run.narrative.actRuntime;
+  const runtime = input.run.narrative.actRuntime ?? (isContinuousLife(input.run) ? { actId: input.run.storyPackSnapshot!.id } : undefined);
   if (!runtime) throw new Error("decision_act_runtime_missing");
   if (!run.choiceExecution?.assetsSynced) {
     // A pending choice is never a separately completed experience in this batch.

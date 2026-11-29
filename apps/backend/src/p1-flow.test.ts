@@ -105,7 +105,7 @@ test("最终请求固定前缀不受年龄、结果或求生权限改变，旧�
  run.age = 32; run.stats.charisma = 71;
  const b = prepareNarrativeOutcomeRequest(run, dirtyWorld, { ...ctx, narrativePlan: buildNarrativePromptPlan(run, dirtyDefinition, null, "rendering") }, tool, "年龄32", { task: "rendering" });
  assert.equal(a.conversation.headCore, b.conversation.headCore); assert.deepEqual(a.tools, b.tools);
- assert.equal(a.conversation.headCore.includes("人生叙事游戏"), true);
+ assert.equal(a.conversation.headCore.includes("把这项变化作为组织故事的依据"), true);
  const full = JSON.stringify(a);
  assert.doesNotMatch(full, /STYLE_SENTINEL|RULE_SENTINEL|IMMERSION_SENTINEL|成败.*收益|成功可以有代价|失败也可以有收获/);
 });

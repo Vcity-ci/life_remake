@@ -52,7 +52,7 @@ export const startRunSchema = z.object({
 
 export const stepRunSchema = z.object({
   runId: z.string().min(1),
-  action: z.enum(["consume", "decide", "generate_opening", "resolve_survival", "prepare_act"]).optional(),
+  action: z.enum(["consume", "decide", "generate_opening", "resolve_survival", "prepare_act", "continue_life", "finish_life"]).optional(),
   decision: z.string().min(8).max(128).optional(),
   decisionAge: z.number().int().min(0).max(160).optional(),
   sceneId: z.string().min(8).max(128).optional(),
@@ -126,11 +126,6 @@ const cardSchema = z.object({
     physique: z.number().int().min(-5).max(5).optional()
   }),
   tags: z.array(z.string().min(1)),
-  narrative: z.object({
-    bias: z.string().min(1).max(240),
-    affinities: z.array(z.string().min(1).max(80)).max(6).optional(),
-    riskTone: z.string().min(1).max(120).optional()
-  }).optional(),
   effects: z.array(z.object({
     type: z.enum(["candidate_weight", "negative_reduce", "death_risk_reduce", "reward_bonus", "unlock_event"]),
     stat: z.enum(["intelligence", "charisma", "family", "fortune", "physique"]).optional(),

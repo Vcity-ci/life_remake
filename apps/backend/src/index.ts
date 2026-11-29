@@ -7,7 +7,7 @@ import seedrandom from "seedrandom";
 import { once } from "node:events";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { prepareEventFlowEntry, prepareEventFlowLifeInterval, eventFlowRuntimeVersion, canAdvanceEventFlowVersion } from "./narrative/event-flow.js";
+import { prepareEventFlowLifeInterval, eventFlowRuntimeVersion, canAdvanceEventFlowVersion } from "./narrative/event-flow.js";
 import type {
   AgeThreshold,
   AdminConfigPayload,
@@ -56,7 +56,7 @@ import { commitNarrativeEpisode, runNarrativeTurnTransaction } from "./narrative
 import { narrativeTurnCapabilities, narrativeTurnKindsForReadiness, type NarrativeTurnEnvelope } from "./narrative/turn.js";
 import { commitNarrativeAgentTurn, runNarrativeAgentDecision, finishNarrativeAgentDecision, runNarrativeAgentEnding, runNarrativeAgentTurn, synchronizeNarrativeAgentScene, synchronizeNarrativeAssetBatch } from "./narrative/runtime.js";
 import { ensureCurrentEventFlow, finishPendingNarrativeActEvent } from "./narrative/finalization.js";
-import { prepareChoiceCheck, rollChoice, selectDirectChoice } from "./choice-check.js";
+import { prepareChoiceCheck, rollChoice } from "./choice-check.js";
 import { approveStoryClosure, approveStoryIntent } from "./tool-gateway.js";
 import { providerLimits } from "./constants.js";
 import { getCloudApiKey, getDeployMode, readRuntimeConfig, writeRuntimeConfig, upgradeProviderOutputBudget } from "./config.js";
@@ -70,10 +70,12 @@ import {
   readContentBundle,
   writeContentBundle
 } from "./content.js";
-import { buildNarrativePromptPlan, narrativeRouteBeatGuidance, ensureNarrativeActRuntime, isNarrativeEarlyLife, refreshNarrativeActAdmission, narrativeActDeficits } from "./narrative.js";
+import { buildNarrativePromptPlan, narrativeRouteBeatGuidance, ensureNarrativeActRuntime, isNarrativeEarlyLife, refreshNarrativeActAdmission } from "./narrative.js";
 import { ActPreparationJobs, actPreparationMode, prepareActRequest, recordActTransition } from "./narrative/act-preparation.js";
-import { protagonistIntroduction, statNames } from "./narrative/protagonist.js";
+import { protagonistIntroduction } from "./narrative/protagonist.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
+import { LIFE_RESTART_VERSION, isLifeRestart, isContinuousLife, continuousLifeFrame } from "./narrative/life-restart.js";
+import { finishContinuousLife, renderContinuousLifeEnding, endContinuousLife } from "./narrative/continuous-life.js";
 import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld, toPublicStoryPackOption } from "./story-packs.js";
 import {
   attachTimelineChunk,
@@ -84,7 +86,6 @@ import {
   advanceWithDynamicNarrativeScene,
   autoAdvanceToCheckpoint,
   applyMilestoneDecisionAndAdvance,
-  applyDirectNarrativeDecision,
   completeMilestoneDecision,
   openChoiceSurvivalCrisis,
   appendPublicTurnRecord,
@@ -116,7 +117,7 @@ import {
   resolveTurnRecordChoice,
   settleChoiceResultRecord,
   refreshLatestNarrativeAssetSnapshot,
-  settleNarrativeBackgroundOutcomes,
+  settleNarrativeInterval,
   selectDirectedCandidateForIntent,
   ensureVisibleTurnRecords,
   type InternalRunState
@@ -594,17 +595,6 @@ function flattenMilestoneEventPool(events: Array<{ events: Array<string | { titl
     .filter((x) => x.length > 0);
 }
 
-function summarizeTalentHooks(cards: BackgroundCard[]): string {
-  return cards
-    .map((card) => {
-      const narrative = card.narrative;
-      const affinity = narrative?.affinities?.length ? `；倾向=${narrative.affinities.join("/")}` : "";
-      const riskTone = narrative?.riskTone ? `；取舍=${narrative.riskTone}` : "";
-      return `${card.name}：${narrative?.bias ?? card.description}${affinity}${riskTone}`;
-    })
-    .join(" | ");
-}
-
 interface GameResources {
   content: ContentBundle;
   runtime: Awaited<ReturnType<typeof readRuntimeConfig>>;
@@ -623,9 +613,9 @@ async function loadGameResources(worldId: string): Promise<GameResources> {
     loadWorldlineSetting(worldId),
     loadFactions(),
     loadFactionEvents(worldId),
-    loadEventDefinitions(worldId),
+    Promise.resolve([] as Awaited<ReturnType<typeof loadEventDefinitions>>),
     loadItemDefinitions(),
-    loadNarrativeWorldDefinition(worldId)
+    loadNarrativeWorldDefinition(worldId, { lifeRestart: true })
   ]);
   return {
     content,
@@ -793,7 +783,6 @@ interface RunYearFlowOptions {
   worldlineSummary: string;
   factionSummary: string;
   eventPoolSummary: string;
-  talentHookSummary: string;
   narrativeWorld?: NarrativeWorldDefinition | null;
   skipEndingNarrative?: boolean;
 }
@@ -811,7 +800,6 @@ async function runYearFlow(options: RunYearFlowOptions): Promise<{ updatedRun: I
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativeWorld,
     skipEndingNarrative
   } = options;
@@ -824,7 +812,6 @@ async function runYearFlow(options: RunYearFlowOptions): Promise<{ updatedRun: I
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativePlan: buildNarrativePromptPlan(currentRun, narrativeWorld ?? null),
     conversation: currentRun.aiConversation?.year
   };
@@ -871,7 +858,6 @@ async function runYearFlow(options: RunYearFlowOptions): Promise<{ updatedRun: I
         worldlineSummary,
         factionSummary,
         eventPoolSummary,
-        talentHookSummary,
         narrativePlan: buildNarrativePromptPlan(currentRun, narrativeWorld ?? null),
         conversation: currentRun.aiConversation?.milestone
       };
@@ -1078,7 +1064,6 @@ interface DirectedSegmentOptions {
   worldlineSummary: string;
   factionSummary: string;
   eventPoolSummary: string;
-  talentHookSummary: string;
   narrativeWorld?: NarrativeWorldDefinition | null;
   onProgress?: (stage: StepProgressStage) => Promise<void> | void;
 }
@@ -1095,7 +1080,6 @@ interface OpeningGenerationOptions {
   worldlineSummary: string;
   factionSummary: string;
   eventPoolSummary: string;
-  talentHookSummary: string;
 }
 
 async function generateOpeningForRun(options: OpeningGenerationOptions): Promise<TurnRecord | undefined> {
@@ -1110,7 +1094,6 @@ async function generateOpeningForRun(options: OpeningGenerationOptions): Promise
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary
   } = options;
   if (!narrativeWorld || !run.narrative.enabled || run.narrative.opening?.status === "ready") return undefined;
   const callId = `turn:${run.runId}:${randomUUID()}`;
@@ -1124,14 +1107,13 @@ async function generateOpeningForRun(options: OpeningGenerationOptions): Promise
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativePlan: buildNarrativePromptPlan(run, narrativeWorld, null, "origin"),
     requestId: options.requestId,
     conversation: run.aiConversation?.year
   };
   let opening: Awaited<ReturnType<typeof generateNarrativeOrigin>>;
   try {
-    opening = await generateNarrativeOrigin(run, world, narrativeCtx, narrativeWorld.socialForces ?? []);
+    opening = await generateNarrativeOrigin(run, world, narrativeCtx);
   } catch (error) {
     logNarrativeOutcomeFailure(options, error, "render_origin");
     throw error;
@@ -1140,10 +1122,8 @@ async function generateOpeningForRun(options: OpeningGenerationOptions): Promise
     ...run.narrative,
     opening: { status: "ready" }
   };
-  if (opening.originBindings) run.narrative.eventFlow = { actId: run.narrative.actRuntime!.actId,
-    eventIndex: 0, bindings: opening.originBindings, completed: [], completedFlows: [] };
   const originAssets = stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0,
-    subject: "身世", narrative: opening.narrative }, opening, { age: 0 });
+    subject: "身世", narrative: opening.narrative }, {}, { age: 0 });
   const originCharacters = run.narrative.assetBuffer?.characters.map((character) => character.id) ?? [];
   commitNarrativeMemory(run.narrative, { id: "memory:origin", age: 0, factionIds: [], characterIds: originCharacters, factIds: [],
     locationIds: originAssets?.locations.map((entry) => entry.ref), abilityIds: originAssets?.abilities.map((entry) => entry.ref), text: opening.narrative });
@@ -1189,7 +1169,6 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativeWorld
   } = options;
   if (!narrativeWorld) throw new Error("narrative_world_required");
@@ -1205,12 +1184,11 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativePlan: buildNarrativePromptPlan(run, narrativeWorld, null, "planning"),
     requestId: options.requestId,
     conversation: run.aiConversation?.year
   };
-  const closureRequestEligible = canRequestDirectedClosure(run, narrativeWorld);
+  const closureRequestEligible = !isContinuousLife(run) && canRequestDirectedClosure(run, narrativeWorld);
   if (closureRequestEligible && ["open", "guiding"].includes(run.story.closureState)) {
     const closure = approveStoryClosure(run, "guide", narrativeWorld);
     if (closure !== "guiding") throw new Error("story_closure_request_required");
@@ -1224,8 +1202,8 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
   }
 
   const runtime = run.narrative.actRuntime;
-  const act = runtime ? narrativeWorld.mainlineActs?.find((item) => item.id === runtime.actId) : undefined;
-  if (!runtime || !act) throw new Error("dynamic_world_act_unavailable");
+  const act = isContinuousLife(run) ? continuousLifeFrame(run) : runtime ? narrativeWorld.mainlineActs?.find((item) => item.id === runtime.actId) : undefined;
+  if ((!runtime && !isContinuousLife(run)) || !act) throw new Error("dynamic_world_act_unavailable");
   const actPrompt = act.prompt;
   const factId = act.factId ?? act.introduceFactIds?.[0];
   const narrativeSource = {
@@ -1242,21 +1220,20 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     story: run.story,
     narrative: run.narrative
   };
-  const earlyLife = isNarrativeEarlyLife(narrativeWorld, run.age);
-  const currentActReady = Boolean(runtime.outline) && refreshNarrativeActAdmission(narrativeSource, narrativeWorld);
+  const earlyLife = !isContinuousLife(run) && isNarrativeEarlyLife(narrativeWorld, run.age);
+  const currentActReady = isLifeRestart(run) || Boolean(runtime?.outline) && refreshNarrativeActAdmission(narrativeSource, narrativeWorld);
   if (currentActReady) {
     await ensureCurrentEventFlow(run, world, run.storyPackSnapshot?.eventFlow, narrativeCtx,
       () => saveRun(structuredClone(run), sessionId));
   }
   const previousLifeInterval = run.narrative.eventFlow?.lifeInterval;
-  const groupPreparation = currentActReady ? prepareEventFlowEntry(run) : undefined;
   const backgroundPacing = narrativeWorld.progression?.backgroundPacing ?? { minYears: 1, maxYears: 1 };
   const lifeInterval = currentActReady ? prepareEventFlowLifeInterval(run,
-    Math.max(1, Math.trunc(backgroundPacing.minYears), Math.trunc(backgroundPacing.maxYears)), Boolean(groupPreparation)) : undefined;
+    Math.max(1, Math.trunc(backgroundPacing.minYears), Math.trunc(backgroundPacing.maxYears))) : undefined;
   if (run.narrative.eventFlow?.lifeInterval !== previousLifeInterval) await saveRun(structuredClone(run), sessionId);
   const backgroundMinYears = Math.max(1, Math.trunc(backgroundPacing.minYears));
   // Waiting for hosting material is not a multi-year training interval.
-  const configuredBackgroundMaxYears = run.narrative.version >= 20 && !runtime.outline
+  const configuredBackgroundMaxYears = run.narrative.version >= 20 && !runtime?.outline && !isLifeRestart(run)
     ? 1 : Math.max(backgroundMinYears, Math.trunc(backgroundPacing.maxYears));
   const earlyLifeMaxAge = narrativeWorld.opening?.earlyLife?.maxAge;
   const ageLimitedBackgroundMaxYears = earlyLife && Number.isInteger(earlyLifeMaxAge)
@@ -1270,7 +1247,8 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     min: focusedYears ?? Math.min(backgroundMinYears, backgroundMaxYears),
     max: backgroundMaxYears
   });
-  const allowedTurnKinds = narrativeTurnKindsForReadiness(earlyLife, currentActReady && !groupPreparation && !lifeInterval);
+  const allowedTurnKinds: Array<"background" | "scene"> = isLifeRestart(run) && !earlyLife ? ["background", "scene"]
+    : narrativeTurnKindsForReadiness(earlyLife, currentActReady && !lifeInterval);
   const capabilities = narrativeTurnCapabilities(earlyLife, allowedTurnKinds);
   const backgroundOnly = allowedTurnKinds.length === 1 && allowedTurnKinds[0] === "background";
   narrativeCtx.narrativePlan = buildNarrativePromptPlan(run, narrativeWorld, null, "planning", {
@@ -1290,13 +1268,9 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     currentAge: run.age,
     backgroundAgeRange: turnAges.backgroundAgeRange,
     act: { id: act.id, label: act.label, prompt: actPrompt, objective: act.objective, closureMeaning: act.closureMeaning },
-    actOutline: runtime.outline,
+    actOutline: runtime?.outline,
     capabilities,
-    preparation: !runtime.outline ? { mode: "transition", deficits: [] } : runtime.admittedAtAge === undefined
-      ? { mode: "prepare", deficits: narrativeActDeficits(narrativeSource, narrativeWorld).map((entry) => ({ ...entry, label: statNames[entry.stat] })) }
-      : groupPreparation ? { mode: "flow_prepare",
-        deficits: groupPreparation.deficits.map((entry) => ({ ...entry, label: statNames[entry.stat] })) }
-      : lifeInterval ? { mode: "life_interval", lifePurpose: lifeInterval.purpose,
+    preparation: !runtime?.outline && !isLifeRestart(run) ? { mode: "transition", deficits: [] } : lifeInterval ? { mode: "life_interval", lifePurpose: lifeInterval.purpose,
         aftermathFocus: lifeInterval.focus,
         lifeRange: (run.storyPackSnapshot?.eventFlow?.protocolVersion ?? 0) >= 2
           ? { fromAge: lifeInterval.fromAge, throughAge: lifeInterval.throughAge } : undefined, deficits: [] } : undefined,
@@ -1308,14 +1282,15 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     narrativeWorld,
     context: narrativeCtx,
     envelope,
+    checkpoint: () => saveRun(structuredClone(run), sessionId),
     onProgress: options.onProgress,
     buildRenderInput: (turnPlan, promptPlan) => ({
       act: { id: act.id },
       presentation: turnPlan.presentation,
-      allowedTurnKinds: [turnPlan.turnKind],
+      allowedTurnKinds: isLifeRestart(run) ? [...allowedTurnKinds] : [turnPlan.turnKind],
       socialForces,
       knownCharacters: narrativeCharacterDirectory(run.narrative),
-      attributePolicy: turnPlan.turnKind === "scene" ? dynamicSceneAttributePolicy() : undefined,
+      attributePolicy: turnPlan.turnKind === "scene" ? { ...dynamicSceneAttributePolicy(), ...(isContinuousLife(run) ? { minEffects: 0 } : {}) } : undefined,
       backgroundAttributePolicy,
       preparation: envelope.preparation,
     })
@@ -1324,6 +1299,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
   let scene = agentTurn.scene;
   const committedAges = agentTurn.time;
   if (scene.turnKind === "background") {
+    if (isLifeRestart(run)) run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: "advance", sameAgeTurnCount: 0 };
     if (!scene.backgroundAttributeEffects) throw new Error("dynamic_background_outcome_missing");
     const backgroundYears = committedAges.backgroundAgeRange.toAge - run.age;
     const advanced = autoAdvanceToCheckpoint(run, world, difficulty, {
@@ -1333,12 +1309,9 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
       deferNarrativeAttributeEffects: true,
       narrativeWorld
     });
-    const outcomes = advanced.chunk.map((event) => ({
-      age: event.age,
-      effects: scene.backgroundAttributeEffects!
-    }));
-    const policiesByAge = new Map(advanced.chunk.map((event) => [event.age, backgroundAttributePolicy]));
-    if (!settleNarrativeBackgroundOutcomes(run, world, outcomes, advanced.chunk.map((event) => event.age), policiesByAge, narrativeWorld)) {
+    if (!settleNarrativeInterval(run, world, advanced.chunk.map(event => event.age),
+      scene.backgroundAttributeEffects, envelope.preparation?.lifePurpose ?? "daily", narrativeWorld,
+      committedAges.backgroundAgeRange.toAge)) {
       throw new Error("dynamic_background_outcome_rejected");
     }
     if (run.survivalCrisis) {
@@ -1416,6 +1389,8 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
       abilityIds: Array.from(new Set([...background.assetActivity.abilityIds, ...committedBackgroundAssets.abilityIds])),
     });
     commitNarrativeAgentTurn(run, agentTurn.attemptId, episode.id);
+    if (isContinuousLife(run)) run.pendingLifeFinalization = { sourceEventId: sourceId, nextClock: "advance" };
+    delete run.pendingLifeTurn;
     const timelineChunk = publishTimelineChunk(advanced.updated, world, advanced.chunk);
     return {
       run: advanced.updated,
@@ -1438,7 +1413,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     narrative: scene.narrative,
     participants: scene.participants,
     attributeOutcome: scene.attributeEffects ? { effects: scene.attributeEffects } : undefined,
-    attributePolicy: !scene.createsDecision ? dynamicSceneAttributePolicy() : undefined,
+    attributePolicy: !scene.createsDecision ? { ...dynamicSceneAttributePolicy(), ...(isContinuousLife(run) ? { minEffects: 0 } : {}) } : undefined,
     nextClock: scene.nextClock,
     sceneAge: committedAges.sceneAge,
     createsDecision: scene.createsDecision,
@@ -1489,6 +1464,7 @@ async function generateDirectedSegmentForRunUnsafe(options: DirectedSegmentOptio
     abilityIds: sceneAbilityIds,
   });
   commitNarrativeAgentTurn(run, agentTurn.attemptId, episode.id);
+  delete run.pendingLifeTurn;
   const timelineChunk = publishTimelineChunk(advanced.updated, world, advanced.chunk);
   return {
     run: advanced.updated,
@@ -1511,7 +1487,6 @@ async function generateSegmentForRun(
   worldlineSummary: string,
   factionSummary: string,
   eventPoolSummary: string,
-  talentHookSummary: string,
   milestoneEventPool: string[],
   narrativeWorld?: NarrativeWorldDefinition | null,
   onProgress?: (stage: StepProgressStage) => Promise<void> | void,
@@ -1573,7 +1548,6 @@ async function generateSegmentForRun(
         worldlineSummary,
         factionSummary,
         eventPoolSummary,
-        talentHookSummary,
         narrativeWorld,
         onProgress
       });
@@ -1592,7 +1566,6 @@ async function generateSegmentForRun(
       worldlineSummary,
       factionSummary,
       eventPoolSummary,
-      talentHookSummary,
       narrativeWorld,
       onProgress
     });
@@ -1616,7 +1589,6 @@ async function generateSegmentForRun(
     worldlineSummary,
     factionSummary,
     eventPoolSummary,
-    talentHookSummary,
     narrativeWorld
   });
 
@@ -1666,9 +1638,9 @@ async function runStartFlowUnlocked(
   const difficulty = resolveDifficulty(content.difficulties, body.difficultyId);
   const milestoneEventPool = flattenMilestoneEventPool(factionEvents);
   if (!baseNarrativeWorld || !body.storyPackId) throw new Error("story_pack_required");
-  const storyPack = await loadNarrativeStoryPack(baseNarrativeWorld, body.storyPackId);
+  const storyPack = await loadNarrativeStoryPack(baseNarrativeWorld, body.storyPackId, { lifeRestart: true });
   if (!storyPack) throw new Error("story_pack_not_found");
-  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, storyPack);
+  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, storyPack, { lifeRestart: true });
 
   await clearSessionRuns(sessionId);
   const run = createRun(
@@ -1682,7 +1654,7 @@ async function runStartFlowUnlocked(
     },
     body
   );
-  run.narrative.version = eventFlowRuntimeVersion(storyPack.eventFlow);
+  run.narrative.version = LIFE_RESTART_VERSION;
   const providerConfig = resolveProviderConfig(env, runtime.cloud);
   const apiKey = resolveApiKey(env);
   if (debugModel) {
@@ -1699,7 +1671,6 @@ async function runStartFlowUnlocked(
   const worldlineSummary = summarizeWorldline(worldline);
   const factionSummary = summarizeFactions(factions);
   const eventPoolSummary = summarizeFactionEvents(factionEvents);
-  const talentHookSummary = summarizeTalentHooks(run.cards);
 
   if (narrativeWorld) {
     run.narrative = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
@@ -1726,7 +1697,6 @@ async function runStartFlowUnlocked(
       worldlineSummary,
       factionSummary,
       eventPoolSummary,
-      talentHookSummary
     });
     if (openingRecord && hooks?.onTurn) {
       await saveRun(run, sessionId);
@@ -1795,11 +1765,10 @@ async function runStepFlowUnlocked(
     throw new Error("run_not_found");
   }
   if (run.narrative.enabled) {
-    const publishedWorld = await loadNarrativeWorldDefinition(run.worldId);
+    const publishedWorld = await loadNarrativeWorldDefinition(run.worldId, { lifeRestart: true });
     const publishedPack = publishedWorld && run.storyPackSnapshot
-      ? await loadNarrativeStoryPack(publishedWorld, run.storyPackSnapshot.id) : undefined;
-    if (!publishedPack || run.storyPackSnapshot?.version !== 2 || !canAdvanceEventFlowVersion(run.narrative.version, publishedPack.eventFlow) ||
-        eventFlowRuntimeVersion(run.storyPackSnapshot?.eventFlow) !== run.narrative.version) throw new Error("run_version_read_only");
+      ? await loadNarrativeStoryPack(publishedWorld, run.storyPackSnapshot.id, { lifeRestart: true }) : undefined;
+    if (!publishedPack || run.storyPackSnapshot?.version !== 5 || run.narrative.version !== LIFE_RESTART_VERSION) throw new Error("run_version_read_only");
   }
   const env = await getGameEnv(sessionId);
   if (!env) {
@@ -1810,7 +1779,7 @@ async function runStepFlowUnlocked(
   }
 
   const requestedAction: StepAction = body.action ?? (body.decision ? "decide" : "consume");
-  const action: StepAction = requestedAction === "consume" && run.choiceExecution ? "decide" : requestedAction;
+  let action: StepAction = requestedAction === "consume" && run.choiceExecution ? "decide" : requestedAction;
   if (hasPendingRequestId(run, body.requestId)) {
     const tuning = resolveGameplayTuning((await loadGameResources(run.worldId)).content);
     return {
@@ -1826,11 +1795,54 @@ async function runStepFlowUnlocked(
   const resources = await loadGameResources(run.worldId);
   const { content, runtime, worldline, factions, factionEvents, narrativeWorld: baseNarrativeWorld } = resources;
   if (!baseNarrativeWorld || !run.storyPackSnapshot) throw new Error("story_pack_snapshot_required");
-  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, run.storyPackSnapshot);
+  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, run.storyPackSnapshot, { lifeRestart: true });
   const tuning = resolveGameplayTuning(content);
   const allocation = toStartAllocationConfig(tuning);
   const world = resolveWorld(content.worlds, run.worldId);
+  const lifeContext: NarrativeCallContext = {
+    providerConfig: resolveProviderConfig(env, runtime.cloud), apiKey: resolveApiKey(env), promptPack: content.promptPack,
+    usageScope: { sessionId, runId: run.runId, worldId: run.worldId }
+  };
+  if (isContinuousLife(run) && run.pendingLifeFinalization && run.ended) {
+    await finishContinuousLife(run, world, narrativeWorld, lifeContext, () => saveRun(structuredClone(run), sessionId));
+    await saveRun(run, sessionId);
+  }
+  if (isContinuousLife(run) && (action === "continue_life" || action === "finish_life")) {
+    if (!run.goalCompletion?.summary) throw new Error("life_goal_not_completed");
+    if (run.ended) {
+      if (action === "continue_life") throw new Error("life_already_ended");
+      if (!run.endingSummary) await renderContinuousLifeEnding(run, world, narrativeWorld, lifeContext);
+      rememberRequestId(run, body.requestId);
+      await saveRun(run, sessionId);
+      return { updatedRun: run, timelineChunk: [], rawChunkCount: 0, fromAge: run.age, toAge: run.age, tuning: allocation, action };
+    }
+    if (action === "finish_life" && run.choiceExecution) {
+      run.lifeFinishRequested = true;
+      action = "decide";
+    } else {
+      if (action === "continue_life") {
+        if (run.goalCompletion.continued) throw new Error("life_already_continued");
+        run.goalCompletion.continued = true;
+      } else {
+        endContinuousLife(run);
+        await saveRun(structuredClone(run), sessionId);
+        if (run.goalCompletion.sourceEventId === run.narrative.episodes.at(-1)?.sourceEventId) run.endingSummary = run.goalCompletion.summary;
+        else await renderContinuousLifeEnding(run, world, narrativeWorld, lifeContext);
+      }
+      syncRunPhase(run);
+      rememberRequestId(run, body.requestId);
+      await saveRun(run, sessionId);
+      return { updatedRun: run, timelineChunk: [], rawChunkCount: 0, fromAge: run.age, toAge: run.age, tuning: allocation, action };
+    }
+  }
+  if (isContinuousLife(run) && run.goalCompletion?.summary && !run.goalCompletion.continued && !run.ended) {
+    throw new Error("life_completion_choice_required");
+  }
   if (run.ended && run.narrativeReservoir.queued.length === 0) {
+    if (isContinuousLife(run) && !run.endingSummary) {
+      await renderContinuousLifeEnding(run, world, narrativeWorld, lifeContext);
+      await saveRun(run, sessionId);
+    }
     if (run.narrative.confirmedEnding) {
       await generateApprovedDirectedEnding(run, world, { providerConfig: resolveProviderConfig(env, runtime.cloud), apiKey: resolveApiKey(env), promptPack: content.promptPack,
         usageScope: { sessionId, runId: run.runId, worldId: run.worldId } }, narrativeWorld);
@@ -1859,7 +1871,6 @@ async function runStepFlowUnlocked(
   const worldlineSummary = summarizeWorldline(worldline);
   const factionSummary = summarizeFactions(factions);
   const eventPoolSummary = summarizeFactionEvents(factionEvents);
-  const talentHookSummary = summarizeTalentHooks(run.cards);
 
   if (action === "prepare_act") {
     await scheduleActPreparationForRun(run, world, narrativeWorld, sessionId, providerConfig, apiKey, content.promptPack, true);
@@ -1886,7 +1897,6 @@ async function runStepFlowUnlocked(
         worldlineSummary,
         factionSummary,
         eventPoolSummary,
-        talentHookSummary
       }));
       openingRecord = openingTransaction.result;
     } catch (error) {
@@ -1921,7 +1931,9 @@ async function runStepFlowUnlocked(
   let settledChoiceRecord: TurnRecord | undefined;
   let resultChoiceRecord: TurnRecord | undefined;
 
-  if (run.pendingActFinalization && !run.survivalCrisis) {
+  if (isContinuousLife(run) && run.pendingLifeFinalization && !run.survivalCrisis) {
+    await finishContinuousLife(run, world, narrativeWorld, lifeContext, () => saveRun(structuredClone(run), sessionId));
+  } else if (run.pendingActFinalization && !run.survivalCrisis) {
     // Resume the committed event below; do not create another year or choice.
   } else if (action === "resolve_survival") {
     if (!body.survivalChoice) throw new Error("survival_choice_required");
@@ -1946,7 +1958,6 @@ async function runStepFlowUnlocked(
           worldlineSummary,
           factionSummary,
           eventPoolSummary,
-          talentHookSummary,
           narrativePlan: buildNarrativePromptPlan(run, narrativeWorld),
           conversation: run.aiConversation?.ending
         };
@@ -2035,10 +2046,8 @@ async function runStepFlowUnlocked(
     const selectedOption = decisionChoice.options.find((option) => option.id === resolvedDecision);
     const selectedPublicOption = publicChoice?.options.find((option) => option.id === optionId);
     if (!run.choiceExecution) await createDecisionCheckpoint(sessionId, run);
-    const directChoice = decisionChoice.mode === "direct";
-    if (!directChoice) decisionChoice.check ??= prepareChoiceCheck(run, narrativeWorld);
-    if (directChoice) selectDirectChoice(run, resolvedDecision);
-    const roll = directChoice ? undefined : rollChoice(run, resolvedDecision as import("@reroll/shared").DecisionType);
+    decisionChoice.check ??= prepareChoiceCheck(run, narrativeWorld);
+    const roll = rollChoice(run, resolvedDecision as import("@reroll/shared").DecisionType);
     settledChoiceRecord = resolveTurnRecordChoice(run, publicChoice, selectedPublicOption);
     await saveRun(structuredClone(run), sessionId);
     const emitChoiceTurn = async (record: TurnRecord | undefined) => {
@@ -2071,7 +2080,6 @@ async function runStepFlowUnlocked(
         worldlineSummary,
         factionSummary,
         eventPoolSummary,
-        talentHookSummary,
         narrativePlan: buildNarrativePromptPlan(run, narrativeWorld, null, "decision", {
           focusIds: [...selectedAbilityRefs, ...(selectedLocationRef ? [selectedLocationRef] : [])],
           semanticQuery: [selectedOption?.label, selectedOption?.description, selectedOption?.locationDirective?.purpose].filter(Boolean).join("；")
@@ -2107,7 +2115,7 @@ async function runStepFlowUnlocked(
               entryId: `${execution.choiceId}:result`, kind: "choice_outcome", age: run.age,
               ageStage: { label: run.ageStage.label }, narrative: rendered.narrative, statChanges: {}
             });
-            resultChoiceRecord.decisionResult = { sceneId: publicChoice!.sceneId, revision: publicChoice!.revision, mode: directChoice ? "direct" : "check", roll, status: "rendered" };
+            resultChoiceRecord.decisionResult = { sceneId: publicChoice!.sceneId, revision: publicChoice!.revision, mode: "check", roll, status: "rendered" };
             execution.resultTurnId = resultChoiceRecord.turnId;
           }
           if (settledChoiceRecord?.choiceOutcome) settledChoiceRecord.choiceOutcome.status = "rendered";
@@ -2127,11 +2135,7 @@ async function runStepFlowUnlocked(
       assetActivity = outcome.assetActivity;
     }
     await reportProgress("committing");
-    const commitOptions = {
-      milestoneEventPool, narrativeOutcome, narrativeFactUpdates, narrative: directedDecisionNarrative,
-      relationshipUpdates, narrativeWorld, deferCompletion: wasDirectedMilestone && usesStoryDirectionDecision
-    };
-    const stepped = directChoice ? applyDirectNarrativeDecision(run, world, resolvedDecision, commitOptions) : applyMilestoneDecisionAndAdvance(
+    const stepped = applyMilestoneDecisionAndAdvance(
       run,
       world,
       difficulty,
@@ -2222,7 +2226,6 @@ async function runStepFlowUnlocked(
         worldlineSummary,
         factionSummary,
         eventPoolSummary,
-        talentHookSummary,
         narrativeWorld,
         skipEndingNarrative: providerConfig.directorMode !== "legacy"
       });
@@ -2244,7 +2247,6 @@ async function runStepFlowUnlocked(
       worldlineSummary,
       factionSummary,
       eventPoolSummary,
-      talentHookSummary,
       milestoneEventPool,
       narrativeWorld,
       reportProgress,
@@ -2263,7 +2265,17 @@ async function runStepFlowUnlocked(
   // Every submitted source and settlement is recoverable before display maintenance.
   await saveRun(structuredClone(run), sessionId);
   await synchronizeNarrativeAssetBatch(run, world, maintenanceContext, `committed:${body.requestId}`,
-    narrativeWorld.socialForces, action === "decide" || run.ended);
+    narrativeWorld.socialForces, (!isLifeRestart(run) && action === "decide") || run.ended);
+  if (isContinuousLife(run) && run.pendingLifeFinalization) {
+    await finishContinuousLife(run, world, narrativeWorld, maintenanceContext,
+      () => saveRun(structuredClone(run), sessionId));
+  }
+  if (isContinuousLife(run) && run.lifeFinishRequested && !run.choiceExecution && !run.survivalCrisis) {
+    endContinuousLife(run);
+    await saveRun(structuredClone(run), sessionId);
+    await renderContinuousLifeEnding(run, world, narrativeWorld, maintenanceContext);
+    delete run.lifeFinishRequested;
+  }
   if (run.pendingActFinalization) {
     await saveRun(structuredClone(run), sessionId);
     await finishPendingNarrativeActEvent(run, world, narrativeWorld, maintenanceContext,
@@ -2319,8 +2331,8 @@ app.get("/api/meta/bootstrap", async (_req, res) => {
   const [content, runtime] = await Promise.all([readContentBundle(), readRuntimeConfig()]);
   const { worlds, cards, difficulties } = content;
   const storyPackCatalog = await Promise.all(worlds.map(async (world) => {
-    const definition = await loadNarrativeWorldDefinition(world.id);
-    const packs = definition ? await loadNarrativeStoryPacksForWorld(definition) : [];
+    const definition = await loadNarrativeWorldDefinition(world.id, { lifeRestart: true });
+    const packs = definition ? await loadNarrativeStoryPacksForWorld(definition, { lifeRestart: true }) : [];
     return { worldId: world.id, packs };
   }));
   const publicStoryPacks = storyPackCatalog.flatMap((entry) => entry.packs.map(toPublicStoryPackOption));

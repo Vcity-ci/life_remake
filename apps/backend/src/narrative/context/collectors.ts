@@ -49,7 +49,7 @@ const stableProvider: NarrativeContextProvider = {
       ...(plan.talents ?? []).flatMap((talent) => fragment({ id: narrativeContentId("talent", talent), layer: "stable", section: "talents", sourceType: "talent", priority: 90, content: talent })),
       ...(plan.worldCoreContext ? fragment({ id: "stable:world-core", layer: "stable", section: "world", sourceType: "world-core", priority: 98, content: plan.worldCoreContext, required: true }) : []),
       ...(plan.storyBible ? fragment({ id: "stable:world-snapshot", layer: "stable", section: "worldSituation", sourceType: "world-snapshot", priority: 96, content: plan.storyBible, required: true }) : []),
-      ...(plan.actBackground ? fragment({ id: "stable:act-world", layer: "stable", section: "actWorld", sourceType: "act-world", priority: 100, content: plan.actBackground, required: true }) : [])
+      ...(!plan.lifeStage && plan.actBackground ? fragment({ id: "stable:act-world", layer: "stable", section: "actWorld", sourceType: "act-world", priority: 100, content: plan.actBackground, required: true }) : [])
     ];
   }
 };
@@ -157,7 +157,7 @@ const storyHistoryProvider: NarrativeContextProvider = {
       ...(projected.summary ? fragment({
         id: `runtime:story-summary:${projected.summary.id}`, layer: "runtime", section: "storyHistory", sourceType: "story-summary",
         sourceIds: projected.summary.coveredEpisodeIds, priority: 92,
-        content: `人物重要经历（已压缩背景）：${projected.summary.text}`, required: true
+        content: plan.continuousLife ? projected.summary.text : `人物重要经历（已压缩背景）：${projected.summary.text}`, required: true
       }) : []),
       ...projected.changes.flatMap((episode) => fragment({
         id: `runtime:story-change:${episode.id}`, layer: "runtime", section: "storyHistory", sourceType: "story-change",
@@ -165,7 +165,7 @@ const storyHistoryProvider: NarrativeContextProvider = {
         content: formatNarrativeExperience(episode, formatNarrativeDialogue({ ...episode, narrative: episode.narrative ?? "" })),
         required: true
       })),
-      ...(plan.task !== "ending" && projected.changes.some((episode) => episode.id === plan.storyHistory!.latestSituationId) ? fragment({
+      ...(!plan.lifeStage && plan.task !== "ending" && projected.changes.some((episode) => episode.id === plan.storyHistory!.latestSituationId) ? fragment({
         id: "runtime:latest-situation", layer: "runtime", section: "storyHistory", sourceType: "latest-situation",
         priority: 92, content: "【最新已提交处境】见以上最后一段。", required: true
       }) : [])
@@ -258,7 +258,19 @@ const endingProvider: NarrativeContextProvider = {
 
 const taskProvider: NarrativeContextProvider = {
   id: "current-task",
-  collect: ({ taskPrompt }) => fragment({ id: "task:current", layer: "task", section: "task", sourceType: "task", sourceIds: ["task:current"], priority: 100, content: taskPrompt, required: true, expiresAfterTurn: true })
+  collect: ({ plan, taskPrompt }) => {
+    const stage = plan?.lifeStage;
+    const materials = stage ? [
+      ...(!stage.completed ? [
+        { field: "development", text: `发展过程：${stage.development}` },
+        { field: "goal", text: `当前目标：${stage.goal}` }
+      ] : []),
+      { field: "setting", text: `可能遇到的事物：\n${stage.setting}\n` }
+    ].flatMap(value => fragment({ id: `task:life:${value.field}`, layer: "task", section: "task",
+      sourceType: "life-stage", sourceIds: [`${stage.sourceId}#${value.field}`], priority: 100,
+      content: value.text, required: true, expiresAfterTurn: true })) : [];
+    return [...materials, ...fragment({ id: "task:current", layer: "task", section: "task", sourceType: "task", sourceIds: ["task:current"], priority: 100, content: taskPrompt, required: true, expiresAfterTurn: true })];
+  }
 };
 
 /** Explicit provider order mirrors a prompt manager while keeping world packs data-only. */

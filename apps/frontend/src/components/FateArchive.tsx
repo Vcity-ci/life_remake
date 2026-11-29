@@ -1,4 +1,5 @@
 import type { PublicBackgroundCard, PublicNarrativeAssets, PublicNarrativeCharacter, StatKey } from "@reroll/shared";
+import { statNames } from "@reroll/shared";
 import { NarrativeAssetsArchive } from "./NarrativeAssets";
 
 export interface DecisionHistoryEntry {
@@ -26,13 +27,7 @@ const rarityLabels: Record<PublicBackgroundCard["rarity"], string> = {
   legendary: "传说"
 };
 
-const talentStatLabels: Record<StatKey, string> = {
-  intelligence: "智力",
-  charisma: "魅力",
-  family: "家境",
-  fortune: "气运",
-  physique: "体魄"
-};
+const talentStatLabels = statNames;
 
 export function TalentArchive({ cards }: { cards: PublicBackgroundCard[] }) {
   return <details className="talent-archive">

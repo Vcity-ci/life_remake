@@ -130,7 +130,7 @@ if (process.argv.includes('--server')) {
     await call('/api/game/env', { clientId: 'narrative-verification', localApiKey: key,
       localProviderConfig: { provider: 'openai-compatible', baseUrl: 'https://api.deepseek.com', model: 'deepseek-v4-flash',
         apiPath: '/chat/completions', temperature: 0.9, maxTokens: 18240, timeoutMs: 60000, reasoningEffort: 'minimal', directorMode: 'auto' } });
-    const total = bootstrap.talentPointTotal;
+    const total = Number(process.env.NARRATIVE_CHECK_POINT_TOTAL ?? bootstrap.talentPointTotal);
     const configuredStats = process.env.NARRATIVE_CHECK_STATS ? JSON.parse(process.env.NARRATIVE_CHECK_STATS) : undefined;
     const stats = { intelligence: 0, charisma: 0, family: 0, fortune: 0, physique: 0 };
     const order = ['physique', 'intelligence', 'charisma', 'family', 'fortune'];
@@ -168,9 +168,12 @@ if (process.argv.includes('--server')) {
       'last-defense': 'safe', 'postwar-choice': 'retire' };
     const worldId = process.env.NARRATIVE_CHECK_WORLD ?? 'ancient';
     const persona = process.env.NARRATIVE_CHECK_PERSONA ?? (sovereign ? '你出身西洲乡里小户，性情直率，珍惜家人与同伴，有改变乱世的志向。' : '你是边地军户的孩子，性情直率，珍惜家人与同伴。');
-    let payload = process.env.NARRATIVE_CHECK_RESUME ? await call('/api/game/current') : await call('/api/game/start', { clientId: 'narrative-verification', worldId,
-      storyPackId: pack, difficultyId: bootstrap.difficulties[0].id,
-      personaPrompt: persona, talentPointTotal: total, stats, selectedCardIds: cardIds });
+    const start = { clientId: 'narrative-verification', worldId, storyPackId: pack,
+      difficultyId: process.env.NARRATIVE_CHECK_DIFFICULTY ?? bootstrap.difficulties[0].id,
+      personaPrompt: persona, talentPointTotal: total, stats, selectedCardIds: cardIds };
+    if (!process.env.NARRATIVE_CHECK_RESUME) await fs.writeFile(path.join(output, 'start-settings.json'),
+      JSON.stringify({ start, choiceStrategy: { ...(sovereign ? sovereignOptions : frontierOptions), ...pathChoices } }, null, 2));
+    let payload = process.env.NARRATIVE_CHECK_RESUME ? await call('/api/game/current') : await call('/api/game/start', start);
     verifiedRunId = payload.run.runId;
     const preparationRetries = new Map();
     const stepBudget = Number(process.env.NARRATIVE_CHECK_STEPS ?? 100);

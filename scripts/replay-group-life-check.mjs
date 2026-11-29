@@ -6,8 +6,8 @@ import { readContentBundle, loadNarrativeWorldDefinition, loadPromptPack } from 
 import { resolveNarrativeExperience } from '../apps/backend/src/narrative-experience.ts';
 import { loadNarrativeStoryPack } from '../apps/backend/src/story-packs.ts';
 import { buildNarrativePromptPlan } from '../apps/backend/src/narrative.ts';
-import { autoAdvanceToCheckpoint, dynamicBackgroundAttributePolicy, resolveNarrativeStatTiers, settleNarrativeBackgroundOutcomes } from '../apps/backend/src/engine.ts';
-import { resolveNarrativeLifeGrowthStat } from '../apps/backend/src/narrative/life.ts';
+import { autoAdvanceToCheckpoint, dynamicBackgroundAttributePolicy, resolveNarrativeStatTiers, settleNarrativeInterval } from '../apps/backend/src/engine.ts';
+import { resolveNarrativeLifeGrowthStat, resolveNarrativeLifeGrowthAction } from '../apps/backend/src/narrative/life.ts';
 import { finishPendingNarrativeActEvent } from '../apps/backend/src/narrative/finalization.ts';
 import { narrativeEventGroupProse } from '../apps/backend/src/narrative/observation.ts';
 
@@ -93,7 +93,8 @@ for (const lifePurpose of ['daily', 'aftermath']) {
   const range = { fromAge: sample.age + 1, toAge: sample.age + 2 };
   const beforeStats = structuredClone(sample.stats);
   const lifeGrowthStat = lifePurpose === 'daily' ? resolveNarrativeLifeGrowthStat(sample, range) : undefined;
-  const input = { act, presentation: 'summary', allowedTurnKinds: ['background'], lifeGrowthStat,
+  const lifeGrowthAction = lifeGrowthStat && resolveNarrativeLifeGrowthAction(sample, range, lifeGrowthStat, definition.progression.lifeGrowthActions);
+  const input = { act, presentation: 'summary', allowedTurnKinds: ['background'], lifeGrowthStat, lifeGrowthAction,
     sceneAge: range.toAge, backgroundAgeRange: range, socialForces: [], storyPatterns: [], knownCharacters: [],
     statTiers: resolveNarrativeStatTiers(sample.stats), backgroundAttributePolicy: dynamicBackgroundAttributePolicy(sample),
     preparation: { mode: 'life_interval', lifePurpose, lifeRange: { fromAge: sample.age, throughAge: range.toAge }, deficits: [] }
@@ -105,11 +106,9 @@ for (const lifePurpose of ['daily', 'aftermath']) {
   const difficulty = (await readContentBundle()).difficulties.find(entry => entry.id === sample.difficultyId);
   const advanced = autoAdvanceToCheckpoint(sample, world, difficulty, { targetYears: years, maxTargetYears: years,
     allowRandomMilestone: false, deferNarrativeAttributeEffects: true, narrativeWorld: definition });
-  const outcomes = advanced.chunk.map(entry => ({ age: entry.age, effects: settled.backgroundAttributeEffects }));
-  const policies = new Map(advanced.chunk.map(entry => [entry.age, input.backgroundAttributePolicy]));
-  if (!settleNarrativeBackgroundOutcomes(sample, world, outcomes, advanced.chunk.map(entry => entry.age), policies, definition))
+  if (!settleNarrativeInterval(sample, world, advanced.chunk.map(entry => entry.age), settled.backgroundAttributeEffects, lifePurpose, definition, range.toAge))
     throw new Error('life_sample_settlement_rejected');
-  life[lifePurpose] = { narrative: result.narrative, lifeGrowthStat, effects: settled.backgroundAttributeEffects,
+  life[lifePurpose] = { narrative: result.narrative, attributeChange: result.attributeChange, lifeGrowthStat, effects: settled.backgroundAttributeEffects,
     actualChanges: Object.fromEntries(Object.keys(beforeStats).map(stat => [stat, sample.stats[stat] - beforeStats[stat]])) };
   await fs.writeFile(path.join(output, `life-${lifePurpose}.json`), JSON.stringify({ ...life[lifePurpose], beforeStats, afterStats: sample.stats }, null, 2));
 }

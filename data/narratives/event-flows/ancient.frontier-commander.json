@@ -1,6 +1,6 @@
 {
   "id": "ancient.frontier-commander",
-  "revision": "4.1.1",
+  "revision": "4.1.3",
   "originRoles": [
     "home",
     "mentor",
@@ -471,10 +471,6 @@
         "bow",
         "armor"
       ],
-      "entryRequirements": {
-        "physique": 20,
-        "intelligence": 14
-      },
       "entry": "主角已从山中遇险归来，尚未入伍。",
       "events": [
         {
@@ -550,10 +546,6 @@
         "armor",
         "command"
       ],
-      "entryRequirements": {
-        "physique": 24,
-        "intelligence": 20
-      },
       "entry": "主角已入伍服役。",
       "events": [
         {
@@ -915,11 +907,6 @@
         },
         {
           "id": "rebuild-training",
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 2,
-            "purpose": "aftermath"
-          },
           "kind": "life",
           "entry": "主角与留下的骨干着手重整小队。",
           "situation": "",
@@ -958,10 +945,6 @@
         "armor",
         "banner"
       ],
-      "entryRequirements": {
-        "physique": 28,
-        "intelligence": 25
-      },
       "entry": "主角已带队经历救援，仍在军中。",
       "events": [
         {
@@ -991,7 +974,9 @@
             "minYears": 1,
             "maxYears": 2,
             "purpose": "aftermath",
-            "aftermathFocuses": ["一次轮休，你和{{companion}}看见合编前分属两队的同伍主动到邻户帮忙修屋，便一道搭手。写你怎样在营外与他们相处。"]
+            "aftermathFocuses": [
+              "一次轮休，你和{{companion}}看见合编前分属两队的同伍主动到邻户帮忙修屋，便一道搭手。写你怎样在营外与他们相处。"
+            ]
           },
           "kind": "choice",
           "entry": "数队部伍已经完成合编操练。",
@@ -1674,11 +1659,6 @@
           "kind": "life",
           "entry": "主角已经受封并接下新任。",
           "situation": "",
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          },
           "actions": "主角在新身份下与亲友、旧同伍往来，同家人商量俸给和赏赐的用途，参加晚辈的婚事、探望渐老的旧人；年岁渐长时，向朝廷请求去职，回到家人身边。",
           "outcome": {
             "result": "荣誉与俸给改变了家人的生活，后来者接管公职，主角去职退居，在亲友往来中安度晚年。",
@@ -1747,11 +1727,6 @@
           "kind": "life",
           "entry": "主角已经降职调往后方军镇。",
           "situation": "",
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          },
           "actions": "主角在上官调遣下往返护送军需，从过往军人处听取边地旧同伍的消息；伤病与年岁使奔走渐难，主角请求去职，归乡后同亲友相处，参与家中劳作与往来。",
           "outcome": {
             "result": "主角结束调任后的服役，获准告老回乡，家事与生计渐由晚辈主持；失地和降调留在这一生的经历里，主角在乡居晚年有了归宿。",
@@ -1786,11 +1761,6 @@
           "id": "retired-settling",
           "kind": "life",
           "entry": "主角已经交还军务、离开军中。",
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 2,
-            "purpose": "aftermath"
-          },
           "situation": "",
           "outcome": {
             "result": "主角在乡里有了住处和持续的生计，与亲友建立起离军后的日常分工。",

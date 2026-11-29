@@ -1,4 +1,5 @@
 import { representedConversationMemoryIds, summarizedConversationMemoryIds, type AiConversationState } from "./conversation.js";
+import { formatStatMeanings } from "@reroll/shared";
 import type {
   BackgroundCard,
   EndingPolarity,
@@ -47,13 +48,15 @@ import { formatNarrativeAssets, normalizeNarrativeAssets, selectNarrativeAssets,
 import { normalizeNarrativeActOutline } from "./narrative/act-outline.js";
 import { committedNarrativeSequence, retainNarrativeHistory } from "./narrative/history.js";
 import { normalizeLastDailyLifeAction } from "./narrative/life.js";
+import { isLifeRestart, lifeRestartPromptPlan } from "./narrative/life-restart.js";
 import { buildNarrativeStoryHistory, type NarrativeStoryHistory } from "./narrative/story-history.js";
 import { formatNarrativeActOutline, formatNarrativeActStableOutline } from "./narrative/act-outline.js";
 import { presetAssetStateProjection } from "./narrative/event-assets.js";
 import { normalizeNarrativeStatTierConfig } from "./narrative-stats.js";
-import { protagonistParts } from "./narrative/protagonist.js";
+import { protagonistParts, talentQualities } from "./narrative/protagonist.js";
 
 export interface NarrativePromptSource {
+  goalCompletion?: { continued: boolean };
   aiConversation?: AiConversationState;
   worldId: string;
   age: number;
@@ -64,7 +67,7 @@ export interface NarrativePromptSource {
   history?: YearEvent[];
   turnRecords?: TurnRecord[];
   tuning?: GameplayTuning;
-  cards: Array<Pick<BackgroundCard, "name" | "tags"> & Partial<Pick<BackgroundCard, "description" | "narrative">>>;
+  cards: Array<Pick<BackgroundCard, "name" | "tags"> & Partial<Pick<BackgroundCard, "description">>>;
   items: Array<{ name: string; tags?: string[] }>;
   story: StoryDirectorState;
   narrative: NarrativeRunState;
@@ -78,6 +81,12 @@ export interface ClosureReadiness {
 }
 
 export interface NarrativePromptPlan {
+  continuousLife?: boolean;
+  /** IF-owned style; consumed once by the writing system, never as user material. */
+  proseStyle?: string;
+  /** Current author materials, rendered once in the task; IDs are diagnostic only. */
+  lifeStage?: { sourceId: string; setting: string; development: string; goal: string; completed: boolean };
+  lifeRestart?: boolean;
   task?: NarrativeTask;
   /** Fixed task variant; its changing event data stays in the dynamic request. */
   eventFlowMode?: boolean;
@@ -500,7 +509,7 @@ export function ensureNarrativeRunState(
   const defaults = createNarrativeRunState(enabled);
   if (!state) return defaults;
   // Historical snapshots remain read-only, including versions created by reverted work.
-  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22 && state.version !== 23 && state.version !== 24) return structuredClone(state);
+  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22 && state.version !== 23 && state.version !== 24 && state.version !== 25 && state.version !== 26 && state.version !== 27 && state.version !== 28) return structuredClone(state);
   const normalizeAge = (value: unknown): number => {
     const age = Number(value);
     if (!Number.isFinite(age)) return 0;
@@ -693,7 +702,7 @@ export function ensureNarrativeRunState(
       coveredEpisodeIds: Array.from(new Set(entry.coveredEpisodeIds ?? [])),
       throughAge: Number.isInteger(entry.throughAge) && entry.throughAge! >= 0 ? entry.throughAge : undefined,
       fromAge: Number.isInteger(entry.fromAge) && entry.fromAge! >= 0 ? entry.fromAge : undefined,
-      originCovered: entry.scope === "run" && entry.originCovered === true ? true : undefined,
+      originCovered: (entry.scope === "run" || entry.scope === "act") && entry.originCovered === true ? true : undefined,
       summary: entry.summary.trim(),
       activeFactIds: uniqueRecent(entry.activeFactIds ?? [], 16),
       historicalFactIds: uniqueRecent(entry.historicalFactIds ?? [], 16),
@@ -894,6 +903,13 @@ export function ensureNarrativeActRuntime(
   if (!next.statTierConfig && world?.progression?.statTiers) next.statTierConfig = structuredClone(world.progression.statTiers);
   if (!next.statTierPresentation && world?.progression?.statTierPresentation) {
     next.statTierPresentation = structuredClone(world.progression.statTierPresentation);
+  }
+  if (next.version === 27 || next.version === 28) {
+    const pack = (world as import("@reroll/shared").ResolvedNarrativeExperience | undefined)?.storyPack;
+    if (pack?.version !== 4 && pack?.version !== 5) throw new Error("life_story_pack_version_invalid");
+    next.lifeActId ??= pack.acts[0].id;
+    if (!pack.acts.some(act => act.id === next.lifeActId)) throw new Error("life_act_missing");
+    return next;
   }
   if (!next.enabled || !world?.mainlineActs?.length || next.actRuntime) return next;
   const act = world.mainlineActs[0];
@@ -1338,21 +1354,11 @@ export function isNarrativeMainlineActEntryReady(
   return isNarrativeWorldStageReady(source, world, world?.progression?.actGateThresholds?.[actIndex] ? "opening" : activeAct?.readinessStage ?? "opening");
 }
 
-export function narrativeActDeficits(source: Pick<NarrativePromptSource, "stats" | "narrative">, world: NarrativeWorldDefinition | null | undefined) {
-  const act = world?.mainlineActs?.find((entry) => entry.id === source.narrative.actRuntime?.actId);
-  return Object.entries(act?.entryRequirements ?? {}).flatMap(([stat, target]) => {
-    const key = stat as keyof Stats;
-    const value = source.stats?.[key] ?? 0;
-    return value < target! ? [{ stat: key, value, target: target! }] : [];
-  });
-}
-
-/** Admission is earned once; later loss affects actions, never removes participation. */
+/** Act admission follows story progress, independently of ordinary attributes. */
 export function refreshNarrativeActAdmission(source: Pick<NarrativePromptSource, "stats" | "narrative" | "age">, world: NarrativeWorldDefinition | null | undefined): boolean {
   const runtime = source.narrative.actRuntime;
   if (!runtime) return true;
   if (runtime.admittedAtAge !== undefined) return true;
-  if (narrativeActDeficits(source, world).length) return false;
   runtime.admittedAtAge = source.age;
   return true;
 }
@@ -1770,6 +1776,7 @@ function buildTaskNarrativePlan(
   routeId?: string | null,
   options?: NarrativePromptOptions
 ): NarrativePromptPlan {
+  if (isLifeRestart(source)) return lifeRestartPromptPlan(source, world, task);
   const act = world.mainlineActs?.find((entry) => entry.id === source.narrative.actRuntime?.actId);
   const activeOutline = source.narrative.actRuntime?.actId === act?.id ? source.narrative.actRuntime?.outline : undefined;
   const initialPlanning = task === "planning" && !activeOutline;
@@ -1858,7 +1865,7 @@ function buildTaskNarrativePlan(
   const selectedAbilityIds = recall.assetSources?.filter((entry) => entry.kind === "ability").map((entry) => entry.id) ?? [];
   const worldCardDiagnostics: Array<{ id: string; reason: string }> = [];
   const storyPack = (world as NarrativeWorldDefinition & { storyPack?: NarrativeStoryPackSnapshot }).storyPack;
-  const storyPackAct = storyPack?.acts.find((entry) => entry.id === act?.id);
+  const storyPackAct = storyPack?.version === 2 ? storyPack.acts.find((entry) => entry.id === act?.id) : undefined;
   const preferredWorldCardIds = Array.from(new Set([
     ...(storyPack?.worldCardRefs ?? []),
     ...(task === "origin" && storyPack?.eventFlow ? [] : storyPackAct?.worldCardRefs ?? [])
@@ -1944,11 +1951,12 @@ function buildTaskNarrativePlan(
   const routeGuidance = initialPlanning
       ? [
           storyPack ? `本局路线：${storyPack.name}` : "",
-          storyPack ? `全局背景与主要矛盾：${storyPack.centralConflict}` : "",
+          storyPack?.version === 2 ? `全局背景与主要矛盾：${storyPack.centralConflict}` : "",
           actDirection
         ].filter(Boolean).join("\n")
       : undefined;
-  const protagonist = ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task)
+  const protagonist = task === "origin" ? { identity: [source.personaPrompt ? `你是这样的人：${source.personaPrompt}` : "", formatStatMeanings()].filter(Boolean).join("\n"), currentState: "" }
+    : ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task)
     ? narrativeCurrentProtagonist(source, world) : undefined;
   const currentStateProse = Boolean(storyPack?.eventFlow) && source.narrative.version >= 20 &&
     ["background", "rendering", "dynamic", "decision"].includes(task);
@@ -1961,14 +1969,13 @@ function buildTaskNarrativePlan(
       : formatNarrativeActOutline(activeOutline, task === "observation"),
     currentAssetState: currentStateProse ? presetAssetStateProjection(source.narrative, storyPack!.eventFlow!,
       options?.characterRoleIds ?? (task === "background" ? [] : undefined)) : undefined,
-    storyHistory: ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task) ? buildNarrativeStoryHistory(source.narrative, source.turnRecords) : undefined,
+    // Event-act preparation reads authored scenes; actual history remains the
+    // source for continuation routing and all story/maintenance requests.
+    storyHistory: !(eventFlowMode && initialPlanning) && ["planning", "background", "rendering", "dynamic", "decision", "closure", "ending"].includes(task)
+      ? buildNarrativeStoryHistory(source.narrative, source.turnRecords) : undefined,
     protagonist: protagonist && initialPlanning ? { ...protagonist, currentState: "" } : protagonist,
     persona: source.personaPrompt,
-    talents: source.cards.map((card) => [
-      `${card.name}：${card.narrative?.bias ?? card.description ?? ""}`,
-      card.narrative?.affinities?.length ? `倾向：${card.narrative.affinities.join("、")}` : "",
-      card.narrative?.riskTone ? `取舍：${card.narrative.riskTone}` : ""
-    ].filter(Boolean).join("；")),
+    talents: talentQualities(source.cards),
     // Detailed, relevant facts are already projected through recall. Keeping a
     // second global directory here would defeat scene-level retrieval and grow
     // both prompt and tool schemas with the lifetime of the save.
@@ -1977,7 +1984,7 @@ function buildTaskNarrativePlan(
     worldCoreContext: initialWorld || transitionLife ? world.worldCore ? [
       world.worldCore.identity,
       world.worldCore.laws?.length ? `世界规律：${world.worldCore.laws.join("；")}` : "",
-      `力量结构：${world.worldCore.powerStructure}`,
+      task !== "origin" ? `力量结构：${world.worldCore.powerStructure}` : "",
       `日常生活：${world.worldCore.everydayLife}`,
 
     ].filter(Boolean).join("\n") : activeOutline && source.narrative.version >= 20 ? undefined : world.storyBible : undefined,
@@ -1999,7 +2006,7 @@ export function formatTaskNarrativeContext(plan: NarrativePromptPlan | undefined
   const recall = plan.recall;
   return [
     plan.persona ? `人物设定：${plan.persona}` : "",
-    plan.talents?.length ? `本局天赋：${plan.talents.join("；")}` : "",
+    plan.talents?.length ? `天赋资质：${plan.talents.join("；")}` : "",
 
 
     plan.mainlineSkeleton ? `故事发展脉络：${plan.mainlineSkeleton}` : "",
@@ -2023,6 +2030,7 @@ export function buildNarrativePromptPlan(
   options?: NarrativePromptOptions
 ): NarrativePromptPlan | undefined {
   if (!source.narrative.enabled || !world || world.worldId !== source.worldId) return undefined;
+  if (isLifeRestart(source)) return lifeRestartPromptPlan(source, world, task);
   if (world.mainlineActs?.length) return buildTaskNarrativePlan(source, world, task, selectedRouteId, options);
   // `undefined` preserves the caller's current-route view for ordinary and
   // ending narration; `null` deliberately means global-only planning context.

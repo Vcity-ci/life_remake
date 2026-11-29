@@ -1,86 +1,33 @@
 {
-  "version": 2,
+  "version": 5,
   "id": "ancient.sovereign-rise",
-  "revision": "6.3.1",
-  "eventFlowId": "ancient.sovereign-rise",
+  "revision": "9.1.1",
+  "style": "正向：晋江爽文风格，文笔凌厉畅快，节奏明快，气势豪迈。强调个人奇谋、兵阵和利器的硬性交锋；经历富有变化，行事方式不与前文雷同。\n反向：禁止重复描写粮册、点名、核账这类软写法；禁止反复使用单一的事情发展结构。",
   "worldId": "ancient",
   "name": "布衣逐鹿",
-  "tagline": "从西洲布衣起兵，夺县立足，争逐天下。",
-  "summary": "西洲家变后随军成长，带旧人立寨，在关道战争中与各路义军合兵。旧朝进讨，战火转向京畿；共同起兵的人又将面对天下归属，或将余生留在故土。",
-  "centralConflict": "大衍末世，朝廷苛征与地方兼并使西洲百姓失去生计、流离乡里。各路武装收纳流民，也争夺人马、土地与军令；地方强军不断吞并弱小驻地，旧朝则要收回征发与统兵之权。起兵者既要共同抵抗进讨，又各有部众与故土，天下归属使共同征战的人也成为对手。主角从流亡中起兵，争取自己与同行者的活路，并走向这场天下之争。",
-  "entryLens": "出生于西洲地方社会。按开局家境分三档：0—3为边地军户、流民或矿户，生计不稳、积蓄匮乏；4—6为乡里小户、商贩或县吏，有维持家计的生业和有限家产；7—10为地方豪强、军镇旁支或官宦旁支，拥有较多家产与亲缘依靠。具体居所、家庭生计和亲邻关系由身世形成。各类家庭都处于土地兼并、税役负担与地方失序的时代环境中。",
+  "tagline": "从末世布衣起兵，争逐天下，开国建业。",
+  "summary": "大衍末世，西洲百姓在兼并与苛征中失去活路。你从地方社会起步，随军成长，带领伙伴立足，在诸军与旧朝的战争中发展势力，走向统一九州的天下之争。",
   "acts": [
     {
       "id": "ancient.sovereign-rise.foundation",
-      "label": "起兵",
-      "objective": "西洲的征发与夺产迫使人们流亡，收留流民的武装又各有统属与争夺。主角随军求生、积累伙伴，在乱军与官署进逼中带出自己的队伍，取得能安顿同行者的驻地。",
-      "payoffMeaning": "主角已经带部众在旧渡寨共同安家，并保住这一驻地。",
-      "worldCardRefs": [
-        "ancient.snapshot.local_society",
-        "ancient.domain.sovereignty.mobilization",
-        "ancient.domain.sovereignty.stronghold_campaign",
-        "ancient.domain.sovereignty.absorb_forces"
-      ],
-      "entryRequirements": {
-        "charisma": 9,
-        "physique": 8
-      }
+      "label": "起兵立足",
+      "setting": "旧渡寨：坐落在西洲两河交汇处，背靠陡岸，寨前有容纳船队的深湾。寨墙、旧船坞和沿岸村落相连，往来的船户熟悉汛期水势与芦荡中的隐蔽水路。\n踏张弩：以脚踏开弦，劲力足以射穿皮甲，便于步卒隔水、据寨迎敌。",
+      "development": "从西洲出生，在乱世中经历流亡，结识伙伴，加入义军，带领部众寻找立足之地。",
+      "goal": "主角取得实际驻地。"
     },
     {
       "id": "ancient.sovereign-rise.contention",
-      "label": "经略",
-      "objective": "县军威胁独立驻地，关道上的强势首领又吞并沿线地方，截断各路义军的接应。主角从渡寨成军，在西洲诸军的战争与联合中发展力量，形成自己的事业位置。",
-      "payoffMeaning": "关道反攻后的整编与分驻已经落实，主角已经按战后确定的职权实际带领部众。",
-      "worldCardRefs": [
-        "ancient.snapshot.local_society",
-        "ancient.domain.sovereignty.stronghold_campaign",
-        "ancient.domain.sovereignty.absorb_forces",
-        "ancient.domain.military.ranks_and_merit",
-        "ancient.domain.commerce.succession_public",
-        "ancient.domain.court.audience_appointment"
-      ],
-      "entryRequirements": {
-        "charisma": 16,
-        "physique": 14
-      }
+      "label": "西洲成势",
+      "setting": "襄城：西洲东出的要冲，扼守通向京畿的关道，也是各县粮道汇聚之处。城外官道夹在峭壁与河谷之间，城墙临高地而建，易守难攻；北山出铁，城内聚集着冶铁、铸械与修甲的工匠。\n卫国侯梁骁：盘踞襄城与关道要隘，麾下重甲骑兵善于冲击，山地弓弩手扼守谷口与峭壁。凭北山铁矿自铸兵甲，控制西洲东出的粮道与关隘，能够封关断运，压制沿线义军。\n纪衡：昔日名动西洲的用兵奇才，如今隐姓埋名，隐居乡野。推演战局近乎神机妙算，通晓军阵，善设连环奇计，能将天气、水势、地形和敌军调动编入整场布局，尤擅在兵力悬殊时寻出破局之策。\n盘山栈道：绕过襄城正面的旧矿道，连接北山铁矿与关后山村。采矿者和运炭人熟悉沿途崖壁、山洞与泉水，栈道狭处仅容一人通过。",
+      "development": "依托驻地壮大自己的势力，夺取重要城池和粮道，尽可能扩大自己掌握的兵力、地盘与资源。",
+      "goal": "主角成为雄踞一方的义军势力。"
     },
     {
       "id": "ancient.sovereign-rise.order",
-      "label": "逐鹿",
-      "objective": "旧朝向西洲进兵，尚存军阀与旧朝主军掌握着通向京畿的要地。主角选择以会盟旗号东行，或先建立独立地方政权，与旧盟共同应对战争，继而面对最高军令与天下归属。天下争夺之后，带着已经形成的身份经历后半生。",
-      "payoffMeaning": "天下争夺已经形成实际结果，主角已带着这一结果经历后半生，一生有了归宿；实际死亡或被清算可按整局标准提前收束。",
-      "worldCardRefs": [
-        "ancient.snapshot.central_figures",
-        "ancient.snapshot.local_society",
-        "ancient.domain.sovereignty.legitimacy_enthronement",
-        "ancient.domain.sovereignty.postwar_order",
-        "ancient.domain.sovereignty.absorb_forces",
-        "ancient.domain.military.ranks_and_merit",
-        "ancient.domain.commerce.succession_public",
-        "ancient.domain.court.audience_appointment"
-      ],
-      "entryRequirements": {
-        "charisma": 24,
-        "physique": 21
-      },
-      "endingDirections": {
-        "closureBoundary": "存活者经历建朝与传承、功臣任职与归老，或争霸败后归乡的生计与晚年。争霸失去军队和政权后生还归乡，仍有完整的人生后续。实际死亡、被清算，或起兵初期独立转驻与重新聚众均失败、已经失去起兵基础，可以提前结束。单场失利、接受联军调度或成为部将属于人生发展中的处境。",
-        "good": [
-          "主角已解决主要军事对手，统合最高军令与辖地，新朝持续运行",
-          "主角经历执政、实际继位交接与退居晚年，留下持续运转的秩序与后来者的生活"
-        ],
-        "normal": [
-          "主角以自身功业参与共同建朝，完成新朝任职、军职交接与归老",
-          "争霸失败、失去军队与政权后生还归乡，恢复个人与乡邻生计，经历乡居晚年，一生已有归宿"
-        ],
-        "bad": [
-          "主角实际死亡或被清算，已经无法继续人生",
-          "起兵初期独立转驻与重新聚众均失败，原旧人死散或被他人拆编，已经没有自己能够带领的队伍"
-        ]
-      }
+      "label": "统一建朝",
+      "setting": "天阙城：大衍国都，宫城、官署与外城相套，东面的漕河通向诸洲，西面的军路连接京畿关隘。城内有禁军、王公私兵与各署官员，城外的粮仓、码头和桥梁维系着京城供给。\n盘龙关：扼守西洲进入京畿的山口，关墙横断峡谷，山脊上设有弩台；关后的军镇与天阙城互为声援。旧朝关军熟悉山势，西侧河滩则是商旅换舟、驮运军械的地方。\n红夷大炮：使用特制火药与弹丸，具备显著的远程打击能力，能够轰击城垣与密集军阵。运炮需要能够承重的车辆、船只与道路。\n大衍皇帝萧稷：据天阙城号令天下，掌中央禁军，以朝廷名义征调各地军镇和州郡勤王。京畿关隘、漕运与宫城构成其统治核心，是义军进京时面对的最高敌手。",
+      "development": "利用已经掌握的军队和势力，与盟友通过战争击败旧朝主力、夺取天阙城，然后统一九州，开国建业。",
+      "goal": "主角统一九州，成为新朝的开国之君。"
     }
-  ],
-  "worldCardRefs": [
-    "ancient.snapshot.nine_regions"
   ]
 }

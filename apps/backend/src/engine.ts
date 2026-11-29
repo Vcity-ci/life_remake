@@ -2,6 +2,8 @@ import { validateNarrativeEffects } from "./narrative-attributes.js";
 import { resolveNarrativeStatTiers, resolveNarrativeStatLabels, resolveNarrativeSurvivalTier, resolveNarrativeSurvivalTierBounds } from "./narrative-stats.js";
 export { resolveNarrativeStatTierBounds, resolveNarrativeStatTiers, resolveNarrativeStatLabels } from "./narrative-stats.js";
 import seedrandom from "seedrandom";
+import { isContinuousLife, continuousLifeFrame } from "./narrative/life-restart.js";
+import type { NarrativeMainlineActDefinition } from "@reroll/shared";
 import { commitNarrativeMemory } from "./narrative-memory.js";
 import { commitNarrativeActCanon } from "./narrative/commit.js";
 import { registerNarrativeParticipants, formatNarrativeRelationship } from "./narrative-characters.js";
@@ -194,6 +196,12 @@ const CORE_STAT_MIN = -30;
 const STAT_MAX = 100;
 
 export interface InternalRunState extends RunState {
+  goalCompletion?: import("@reroll/shared").NarrativeGoalCompletion;
+  pendingLifeFinalization?: { sourceEventId: string; nextClock: "hold" | "advance";
+    observation?: import("@reroll/shared").NarrativeLifeObservation };
+  lifeFinishRequested?: boolean;
+  /** Generated prose survives settlement/commit retries without replaying the writer. */
+  pendingLifeTurn?: { actId: string; age: number; scene: import("./ai.js").DynamicNarrativeSceneResult };
   seed: number;
   endAge: number;
   negativeStreaks: Record<CoreStatKey, number>;
@@ -700,20 +708,20 @@ function defaultCardEffects(card: BackgroundCard): PassiveEffect[] {
       type: "candidate_weight",
       tags: [stat],
       amount,
-      description: `${card.name}会让相关机遇更容易出现。`
+      description: `事件池中带“${stat}”标签的候选事件抽取权重增加${amount}。`
     },
     {
       type: "negative_reduce",
       stat,
       amount: 1,
-      description: `${card.name}能缓冲${stat}相关的负面变化。`
+      description: `${statNames[stat]}负向变化减少1点。`
     }
   ];
   if (card.rarity === "legendary") {
     effects.push({
       type: "death_risk_reduce",
       amount: 0.04,
-      description: `${card.name}会在危局中减轻命数反噬。`
+      description: "低体魄年度求生危机的触发概率降低4个百分点。"
     });
   }
   return effects;
@@ -1228,6 +1236,11 @@ function applyChanges(stats: Stats, changes: Partial<Record<StatKey, number>>): 
   return next;
 }
 
+function actualStatChanges(before: Stats, changes: Partial<Stats>): Partial<Stats> {
+  const after = applyChanges(before, changes);
+  return Object.fromEntries(Object.keys(changes).map(stat => [stat, after[stat as StatKey] - before[stat as StatKey]]));
+}
+
 function attributeBandMagnitude(band: NarrativeAttributeEffect["band"]): number {
   if (band === "heavy") return 3;
   if (band === "medium") return 2;
@@ -1269,7 +1282,18 @@ export function approveNarrativeAttributeOutcome(
   return resolveNarrativeAttributeChanges(run, world, outcome.effects, mode, policy);
 }
 
-/** Applies one model-proposed outcome per background year after its narration is valid. */
+/** Annual practice repeats its effect; one aftermath experience is settled once. */
+export function settleNarrativeInterval(
+  run: InternalRunState, world: WorldConfig, ages: number[], effects: NarrativeAttributeEffect[],
+  purpose: "daily" | "aftermath", narrativeWorld?: NarrativeWorldDefinition | null, throughAge = ages.at(-1)
+): boolean {
+  const base = purpose === "aftermath" ? { ...dynamicSceneAttributePolicy(), minEffects: 0 } : dynamicBackgroundAttributePolicy(run);
+  const policies = new Map(ages.map(age => [age, base]));
+  const outcomes = ages.map(age => ({ age, effects: purpose === "daily" || age === throughAge ? effects : [] }));
+  return settleNarrativeBackgroundOutcomes(run, world, outcomes, ages, policies, narrativeWorld);
+}
+
+/** Applies approved effects in chronological order, including annual survival. */
 export function settleNarrativeBackgroundOutcomes(
   run: InternalRunState,
   world: WorldConfig,
@@ -1295,8 +1319,8 @@ export function settleNarrativeBackgroundOutcomes(
       narrativeWorld,
       seedrandom(`${run.seed}:family-support:background:${event.age}:${event.title}`)
     );
-    event.statChanges = changes;
-    run.stats = applyChanges(run.stats, changes);
+    event.statChanges = actualStatChanges(run.stats, changes);
+    run.stats = applyChanges(run.stats, event.statChanges);
     resetRecoveredSurvivalStreak(run);
     run.ageStage = resolveAgeStage(run.age, world);
     refreshRunFame(run);
@@ -3537,8 +3561,8 @@ export function advanceWithDynamicNarrativeScene(
   const runtimeState = ensureNarrativeActRuntime(run.narrative, narrativeWorld, run.age);
   run.narrative = runtimeState;
   const runtime = run.narrative.actRuntime;
-  const act = runtime ? narrativeWorld.mainlineActs?.find((item) => item.id === runtime.actId) : undefined;
-  if (!runtime || !act) throw new Error("dynamic_scene_act_invalid");
+  const act = isContinuousLife(run) ? continuousLifeFrame(run) : runtime ? narrativeWorld.mainlineActs?.find((item) => item.id === runtime.actId) : undefined;
+  if ((!runtime && !isContinuousLife(run)) || !act) throw new Error("dynamic_scene_act_invalid");
   const knownForces = new Set((narrativeWorld.socialForces ?? []).map((force) => force.id));
   if (payload.forceIds.some((id) => !knownForces.has(id))) throw new Error("dynamic_scene_force_invalid");
   validateEventFlowSceneSource(run, payload.eventFlow, createsDecision);
@@ -3548,15 +3572,17 @@ export function advanceWithDynamicNarrativeScene(
   const sceneAge = payload.sceneAge ?? (shouldHoldSceneAge(run) ? run.age : run.age + 1);
   if (sceneAge !== run.age && sceneAge !== run.age + 1) throw new Error("dynamic_scene_age_invalid");
   const heldAge = sceneAge === run.age;
-  run.age = sceneAge;
-  const changes = rewards ? effectiveAttributeRewards(run.stats, rewards) : payload.attributeOutcome
-    ? approveNarrativeAttributeOutcome(run, world, payload.attributeOutcome, "background", payload.attributePolicy)
+  if (run.narrative.version >= 25) run.narrative.sceneClock.sameAgeTurnCount = heldAge
+    ? run.narrative.sceneClock.sameAgeTurnCount + 1 : 0;
+  const changes = createsDecision ? undefined : rewards ? effectiveAttributeRewards(run.stats, rewards) : payload.attributeOutcome
+    ? approveNarrativeAttributeOutcome({ ...run, age: sceneAge }, world, payload.attributeOutcome, "background", payload.attributePolicy)
     : undefined;
   if (!createsDecision && !changes) {
     throw new Error("dynamic_scene_outcome_required");
   }
+  run.age = sceneAge;
   const baseChanges = changes ?? {};
-  const settledChanges = heldAge || rewards
+  const adjusted = createsDecision || heldAge || rewards
     ? baseChanges
     : applyAnnualFamilyPhysiqueSupport(
       run,
@@ -3564,6 +3590,7 @@ export function advanceWithDynamicNarrativeScene(
       narrativeWorld,
       seedrandom(`${run.seed}:family-support:dynamic:${run.age}:${payload.patternIds.join(",")}`)
     );
+  const settledChanges = actualStatChanges(run.stats, adjusted);
   run.stats = applyChanges(run.stats, settledChanges);
   resetRecoveredSurvivalStreak(run);
   run.ageStage = resolveAgeStage(run.age, world);
@@ -3587,7 +3614,7 @@ export function advanceWithDynamicNarrativeScene(
   run.history.push(event);
   const story = ensureStoryDirectorState(run);
   for (const forceId of payload.forceIds) story.factionTension[forceId] = (story.factionTension[forceId] ?? 0) + 1;
-  introduceMainlineActFacts(story, act, narrativeWorld, run.age, sceneId);
+  if (!isContinuousLife(run)) introduceMainlineActFacts(story, act as NarrativeMainlineActDefinition, narrativeWorld, run.age, sceneId);
   const threadId = `arc:${act.id}`;
   const previousScene = run.narrative.activeScene?.mainlineActId === act.id ? run.narrative.activeScene : undefined;
   run.narrative.activeScene = {
@@ -3632,7 +3659,10 @@ export function advanceWithDynamicNarrativeScene(
     factionIds: payload.forceIds,
     characterIds: storedCharacterIds, factIds: relatedFactIds, text: payload.narrative.trim()
   });
-  if (!createsDecision) run.pendingActFinalization = { actId: act.id, sourceEventId: sceneId, nextClock: requireNarrativeNextClock(payload.nextClock), eventFlow: payload.eventFlow };
+  if (!createsDecision) {
+    if (isContinuousLife(run)) run.pendingLifeFinalization = { sourceEventId: sceneId, nextClock: requireNarrativeNextClock(payload.nextClock) };
+    else run.pendingActFinalization = { actId: act.id, sourceEventId: sceneId, nextClock: requireNarrativeNextClock(payload.nextClock), eventFlow: payload.eventFlow };
+  }
   const completedActId: string | undefined = undefined;
   refreshRunFame(run);
   if (!heldAge) {
@@ -3649,7 +3679,7 @@ export function advanceWithDynamicNarrativeScene(
       mode: "direct", age: run.age, background: payload.narrative,
       options: visibleEventDecisionOptions(run, currentEventFlowStep(run)!).map((option) => ({ id: option.id, label: option.label,
         description: option.action, ...(option.highlighted ? { highlighted: true } : {}), risk: 0, reward: 0 }))
-    } : generateMilestoneChoice(run.age, payload.narrative, tuning);
+    } : { ...generateMilestoneChoice(run.age, payload.narrative, tuning), mode: "check" };
     run.pendingDirectedDecisionPolicy = dynamicDecisionPolicies();
     run.pendingDynamicScene = {
       id: sceneId,
@@ -3678,17 +3708,16 @@ export function dynamicDecisionPolicies(): Record<DecisionType, PendingDirectedD
 }
 
 export function dynamicSceneAttributePolicy(): NarrativeAttributePolicy {
-  return { allowedStats: allStatKeys, allowedBands: ["light", "medium"], allowedDirections: ["up", "down"], minEffects: 0, maxEffects: 2, forbidNegativeStats: ["physique"], positiveMagnitudeByBand: { light: 1, medium: 1 } };
+  return { allowedStats: allStatKeys, allowedBands: ["light", "medium"], allowedDirections: ["up", "down"], minEffects: 1, maxEffects: 1, positiveMagnitudeByBand: { light: 1, medium: 1 } };
 }
 
 export function dynamicBackgroundAttributePolicy(run: InternalRunState): NarrativeAttributePolicy {
   return {
     allowedStats: allStatKeys,
     allowedBands: ["light", "medium"],
-    allowedDirections: ["up"],
-    minEffects: 1,
-    maxEffects: 2,
-    requirePositive: true,
+    allowedDirections: ["up", "down"],
+    minEffects: 0,
+    maxEffects: 1,
     positiveMagnitudeByBand: { light: 1, medium: run.narrative.version >= 20 ? 2 : 1 }
   };
 }
@@ -3824,9 +3853,10 @@ export function applyDirectNarrativeDecision(
   if (!options.narrativeOutcome || !options.narrative?.trim() || !run.pendingDynamicScene) throw new Error("decision_outcome_required");
   const source = run.pendingDynamicScene.eventFlow;
   const rewards = eventFlowAttributeRewards(run, source ? { ...source, outcome: "decision:" + optionId } : undefined);
-  const changes = rewards ? effectiveAttributeRewards(run.stats, rewards)
+  const approved = rewards ? effectiveAttributeRewards(run.stats, rewards)
     : approveNarrativeAttributeOutcome(run, world, options.narrativeOutcome, "decision", getPendingDirectedDecisionPolicy(run, optionId));
-  if (!changes) throw new Error("decision_outcome_required");
+  if (!approved) throw new Error("decision_outcome_required");
+  const changes = actualStatChanges(run.stats, approved);
   run.stats = applyChanges(run.stats, changes);
   resetRecoveredSurvivalStreak(run);
   updateNegativeStreaks(run);
@@ -3884,7 +3914,7 @@ export function applyMilestoneDecisionAndAdvance(
     : applyDecision(run.stats, decision, difficulty, rng, tuning, succeeded);
   const stageCap = resolveStageDeltaCap(run.ageStage.id, tuning);
   // Model changes have already been validated, capped and passively mitigated once.
-  const decisionChanges = modelChanges ?? reduceNegativeChanges(run, clampYearlyChangesByStage(decisionResult.statChanges, stageCap));
+  const decisionChanges = actualStatChanges(run.stats, modelChanges ?? reduceNegativeChanges(run, clampYearlyChangesByStage(decisionResult.statChanges, stageCap)));
   const tone = classifyEventTone(decisionChanges, stageCap, tuning);
   const deltaTags = buildDeltaBinTags(decisionChanges, stageCap, tuning);
   const worldGuides = worldNegativeGuideTags(world.id, tone, rng);
@@ -3976,8 +4006,8 @@ export function completeMilestoneDecision(
   if (pending && options?.narrativeWorld) {
     const runtime = run.narrative.actRuntime;
     const act = options.narrativeWorld.mainlineActs?.find((item) => item.id === pending.mainlineActId);
-    if (!act || runtime?.actId !== act.id ||
-        (run.nextMilestoneChoice?.check?.actId && run.nextMilestoneChoice.check.actId !== act.id)) {
+    if (!isContinuousLife(run) && (!act || runtime?.actId !== act.id ||
+        (run.nextMilestoneChoice?.check?.actId && run.nextMilestoneChoice.check.actId !== act.id))) {
       throw new Error("dynamic_decision_state_invalid");
     }
     run.narrative = recordNarrativeSceneDecision(run.narrative);
@@ -3986,7 +4016,9 @@ export function completeMilestoneDecision(
       characterIds: pending.characterIds ?? [], factIds: Array.from(new Set([...(pending.factIds ?? []), ...narrativeFactIds])),
       text: decisionEvent.summary
     });
-    run.pendingActFinalization = { actId: act.id, sourceEventId,
+    if (isContinuousLife(run)) run.pendingLifeFinalization = { sourceEventId,
+      nextClock: requireNarrativeNextClock(run.choiceExecution?.outcome?.nextClock) };
+    else run.pendingActFinalization = { actId: act!.id, sourceEventId,
       nextClock: requireNarrativeNextClock(run.choiceExecution?.outcome?.nextClock),
       ...(pending.eventFlow ? { eventFlow: { ...pending.eventFlow,
         outcome: run.choiceExecution!.mode === "direct" ? "decision:" + run.choiceExecution!.optionId
@@ -4047,7 +4079,7 @@ export function finalizeNarrativeActEvent(
   if (!act || !memory) throw new Error("act_finalization_source_missing");
   if (observation.decision === "act_closed" && narrativeWorld.mainlineActs?.at(-1)?.id === pending.actId) throw new Error("final_act_requires_run_ending");
   if (observation.decision === "run_ended" && (!observation.endingPolarity || !observation.evidence)) throw new Error("run_ending_evidence_required");
-  if (observation.decision === "run_ended" && !run.storyPackSnapshot?.acts.find(entry => entry.id === pending.actId)?.endingDirections?.[observation.endingPolarity!]?.length) throw new Error("act_ending_not_available");
+  if (observation.decision === "run_ended" && !(run.storyPackSnapshot?.version === 2 && run.storyPackSnapshot.acts.find(entry => entry.id === pending.actId)?.endingDirections?.[observation.endingPolarity!]?.length)) throw new Error("act_ending_not_available");
   if (run.narrative.version >= 19 && observation.decision === "run_ended" &&
       (!observation.lifeStatus || (observation.lifeStatus === "dead" && !observation.deathCause?.trim()))) throw new Error("run_ending_life_status_required");
   run.narrative.lastActObservation = observation;
@@ -4066,7 +4098,8 @@ export function finalizeNarrativeActEvent(
       ...(observation.lifeStatus === "dead" ? { deathCause: observation.deathCause } : {}) });
     closed = true;
   }
-  run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: pending.nextClock, sameAgeTurnCount: 0 };
+  run.narrative.sceneClock = { ...run.narrative.sceneClock, mode: pending.nextClock,
+    sameAgeTurnCount: run.narrative.version === 25 && !closed ? run.narrative.sceneClock.sameAgeTurnCount : 0 };
   run.pendingActFinalization = undefined;
   return closed;
 }
@@ -4101,6 +4134,7 @@ export function toClientRun(run: InternalRunState): PublicRunState {
   const runtime = run.narrative.actRuntime;
   return {
     runId: run.runId,
+    goalCompletion: run.narrativeReservoir.queued.length === 0 && run.goalCompletion?.summary ? run.goalCompletion : undefined,
     worldId: run.worldId,
     storyPack: run.storyPackSnapshot ? {
       id: run.storyPackSnapshot.id,
@@ -4121,7 +4155,7 @@ export function toClientRun(run: InternalRunState): PublicRunState {
       visibleTurn.narrativeAssetsSnapshot?.locations.find((entry) => entry.id === visibleTurn.narrativeAssetsSnapshot?.currentLocationId)?.name
         ? `你目前在${visibleTurn.narrativeAssetsSnapshot.locations.find((entry) => entry.id === visibleTurn.narrativeAssetsSnapshot?.currentLocationId)!.name}。` : ""
     ].filter(Boolean).join("\n") : protagonistIntroduction(run),
-    actPlanning: runtime ? { actId: runtime.actId, status: runtime.outline ? "ready" : runtime.preparation?.status ?? "pending",
+    actPlanning: run.narrative.version === 25 ? undefined : runtime ? { actId: runtime.actId, status: runtime.outline ? "ready" : runtime.preparation?.status ?? "pending",
       bufferedTurns: runtime.preparation?.bufferedTurns ?? 0, bufferLimit: ACT_TRANSITION_LIMIT } : undefined,
     opening: run.narrative.opening
       ? { status: run.narrative.opening.status }

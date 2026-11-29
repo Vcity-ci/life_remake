@@ -6,6 +6,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [轻量三幕人生版本27](LIFE_RESTART.md) | 三段发展与目标、幕间概述、连续回合、通关继续、结算及展示同步 |
 | [使用流程](USAGE_FLOW.md) | 开局、准备、选择、存档与结局 |
 | [配置指南](CONFIG_GUIDE.md) | 模型服务、世界配置、存档与生效范围 |
 | [架构与运行链路](ARCHITECTURE.md) | 身世、幕初、事件提交、收束、接组与历史供应 |
@@ -17,6 +18,9 @@
 
 ## 内容创作
 
+版本27以世界与版本4 IF 为最小交付；下列事件组合同和 skill 保留供旧素材查阅，暂不作为新局必填流程。
+
+- [属性含义与天赋资质](STAT_TALENT_ALIGNMENT.md)：统一解释、作者定稿描述、旧数值机制及实际请求对照。
 - [创作 skill](../skills/if-story-authoring/SKILL.md)：与作者确认内容，再按合同与模板产出文件。
 - [世界合同](../skills/if-story-authoring/references/world-authoring.md)、[IF 合同](../skills/if-story-authoring/references/if-authoring.md)、[事件合同](../skills/if-story-authoring/references/event-authoring.md)。
 - [空白模板](../skills/if-story-authoring/assets/templates)与[单元片段](../skills/if-story-authoring/assets/templates/units)：按合同填入已确认内容，合并为完整文件后校验；逐鹿字段实例见三份合同。

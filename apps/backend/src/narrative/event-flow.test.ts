@@ -20,14 +20,14 @@ import { currentEventFlowStep, eventFlowRoles, eventFlowRenderInput, eventFlowRe
   availableNextEventFlows, availableNextEventUnits, validateEventFlowBindings, validateNarrativeEventFlow,
   visibleEventDecisionOptions, eventFlowAttributeRewards, eventFlowEnding, effectiveAttributeRewards } from "./event-flow.js";
 import { eventFlowRuntimeVersion, canAdvanceEventFlowVersion } from "./event-flow.js";
-import { eventWritingRoleIds, prepareEventFlowEntry, prepareEventFlowLifeInterval } from "./event-flow.js";
+import { eventWritingRoleIds, prepareEventFlowLifeInterval } from "./event-flow.js";
 import { eventAssetCandidates, eventAssetLocationReferences, applyEventAssetChanges, presetAssetStateProjection } from "./event-assets.js";
 import { stageNarrativeAssetRound, preparePresetGroupAssetBatch } from "./asset-buffer.js";
 import { runNarrativeAgentTurn, runNarrativeAgentDecision, synchronizeNarrativeAssetBatch } from "./runtime.js";
 import { commitNarrativeActOutline, parseNarrativeActWorldCard, parseEventActPreparation } from "./act-outline.js";
 import { applyActPreparationResult, eventActPreparationScope } from "./act-preparation.js";
 import { ensureCurrentEventFlow, finishPendingNarrativeActEvent } from "./finalization.js";
-import { hostingFixture, eventHostingFixture } from "./hosting-fixture.js";
+import { hostingFixture, eventHostingFixture, writerChangeFixture } from "./hosting-fixture.js";
 import { dynamicSceneAttributePolicy } from "../engine.js";
 import { commitNarrativeEpisode, runNarrativeTurnTransaction } from "./commit.js";
 import { narrativeEventGroupProse } from "./observation.js";
@@ -90,6 +90,7 @@ test("第三幕复用已初始化人物，两种 provider 收到空初始化范�
       assert.ok(!task.includes("人物初值可引用地点："));
       assert.ok(!task.includes("库存"));
       const args = { ...eventHostingFixture(), flowBindings: scope.namingRoleIds.map(roleId => ({roleId,name:"新名"+roleId})) };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? {output:[{type:"function_call",name:"plan_act_world_card",arguments:JSON.stringify(args),call_id:"third"}]}
         : reply("plan_act_world_card", args);
     };
@@ -158,6 +159,7 @@ test("当前事件资料贯通真实正文请求，不进入稳定前缀或下�
       const args = tool.name === "render_scene_prose" ? { narrative: "你护送居民通过险路，前后队接应撤回。", nextClock: "hold" }
         : { effects: [{ stat: "physique", direction: "up", band: "light" }] };
       if (tool.name === "render_scene_prose") requests.push(structuredClone(payload));
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "material" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -178,7 +180,7 @@ test("当前事件资料贯通真实正文请求，不进入稳定前缀或下�
     assert.equal(first.split("CURRENT_UNIT_PROCESS").length - 1, 1);
     assert.ok(first.includes("本段行动："));
     assert.ok(!first.includes("本段新增条件："));
-    assert.ok(first.includes("已给定的本段结果由这次正文落实"));
+    assert.ok(first.includes("本单元给定的剧情事实与结果继续有效"));
     assert.ok(!first.includes("写主角一段富有变化的日常生活经历"));
     const plan = buildNarrativePromptPlan(run, definition, null, "rendering", { eventWorldCardRefs: selected })!;
     const composition = composeNarrativeContext({ plan, task: "rendering", taskPrompt: "当前事件" });
@@ -227,6 +229,7 @@ test("抉择恢复与结果重试沿用已冻结资料，不重新查卡或掷�
       const tool = payload.tools[0].function ?? payload.tools[0];
       assert.equal(tool.name, "render_decision_outcome");
       const args = { narrative: "你完成了攻城，本次战果与损失已经确定。", nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "frozen" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -271,7 +274,6 @@ test("后日谈主事依次覆盖已保存区间，截断恢复仍承接本段",
   const { run, definition, pack } = await fixture(1, "company-training", "ancient.frontier-commander", true);
   const event = currentEventFlowStep(run)!.event;
   event.lifeBefore = { minYears: 5, maxYears: 5, purpose: "aftermath", aftermathFocuses: ["与{{companion}}修屋", "开始与乡邻换工"] };
-  assert.equal(prepareEventFlowLifeInterval(run, 3, true), undefined);
   assert.equal(run.narrative.eventFlow!.lifeInterval, undefined);
   const first = prepareEventFlowLifeInterval(run)!;
   assert.deepEqual(first.focus, { text: "与{{companion}}修屋", throughAge: 23, continuing: false });
@@ -318,6 +320,7 @@ test("后日谈渲染只发送本段主事和相关人物，截断后沿用同�
     currentEventFlowStep(run);
     run.narrative.eventFlow!.bindings.token = "旧日护符";
     stageNarrativeAssetRound(run, { sourceEventId: "test-origin", source: "origin", age: 0, subject: "身世", narrative: "你与父母同住。" }, {}, { age: 0 });
+    registerOriginFixture(run);
     applyEventAssetChanges(run, run.narrative.assetBuffer!, { introductions: [], updates: [
       { roleId: "mother", goal: "FIRST_FOCUS_PERSON" }, { roleId: "father", goal: "SECOND_FOCUS_PERSON" }
     ] });
@@ -331,6 +334,7 @@ test("后日谈渲染只发送本段主事和相关人物，截断后沿用同�
       list.push(JSON.stringify(payload)); captures.set(name, list);
       const args = name === "resolve_background_outcome" ? { effects: [{ stat: "physique", direction: "up", band: "light" }] }
         : { narrative: "你在村里帮邻人修屋。" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "focus" }] } : reply(name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -372,10 +376,8 @@ test("后日谈渲染只发送本段主事和相关人物，截断后沿用同�
 test("组前准备所经历的年份计入同一生活间隔，达标不跳过剩余生活", async () => {
   const { run } = await fixture(1, "company-training"); run.narrative.version = 20;
   const life = prepareEventFlowLifeInterval(run)!;
-  assert.ok(prepareEventFlowEntry(run));
   run.age += 1;
   run.stats.physique = 30; run.stats.intelligence = 30;
-  assert.equal(prepareEventFlowEntry(run), undefined);
   assert.equal(prepareEventFlowLifeInterval(run)!.remainingYears, life.remainingYears - 1);
   run.age = life.throughAge;
   assert.equal(prepareEventFlowLifeInterval(run), undefined);
@@ -420,11 +422,12 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
     const respond = async (payload: any) => {
       const tool = payload.tools[0].function ?? payload.tools[0]; calls.push(tool.name);
       const args = tool.name === "render_background_prose"
-        ? { narrative: "你照常轮值，与家人往来，日子平静。" }
-        : { effects: [{ stat: "physique", direction: "up", band: "light" }] };
+        ? { attributeChange: null, narrative: "你照常轮值，与家人往来，日子平静。" }
+        : { effects: [] };
       assert.ok(["render_background_prose", "resolve_background_outcome"].includes(tool.name));
       assert.ok(!JSON.stringify(payload).includes("UNSTARTED_EVENT_RESULT"));
       captures.push(payload);
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "life" }] }
         : reply(tool.name, args);
     };
@@ -445,7 +448,7 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
           backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) }) });
       assert.equal(result.scene.turnKind, "background");
       assert.equal(result.scene.flowSource, undefined);
-      assert.equal(result.lifeGrowth!.stat, "physique");
+      assert.ok(definition.progression!.lifeGrowthActions[result.lifeGrowth!.stat].includes(result.lifeGrowth!.action));
       assert.notEqual(result.lifeGrowth!.action, run.narrative.lastDailyLifeAction!.action);
       assert.ok(captures.every(payload => !JSON.stringify(payload).includes("PRIVATE_DAILY_SOURCE")), "去重记录不进入模型材料");
       commitNarrativeEpisode(run, { callId: envelope.callId, sourceEventId: "daily:" + age, turnKind: "background",
@@ -457,7 +460,7 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
     const system = (payload: any) => payload.instructions ?? payload.messages.filter((message: any) => message.role === "system");
     assert.deepEqual(system(captures[0]), system(captures[2]));
     assert.deepEqual(captures[0].tools, captures[2].tools);
-    assert.match(JSON.stringify(captures[0]), /用一两句话简述主角在当前处境下进行的本段生活行动。/);
+    assert.match(JSON.stringify(captures[0]), /按给定行动，用一两句短句交代本段生活。/);
     assert.doesNotMatch(JSON.stringify(captures[0]), /照常轮值，与家人生活。/);
     const task = (payload: any): string => (payload.input ?? payload.messages).find((message: any) => message.content?.startsWith("【当前任务】")).content;
     for (const index of [0, 2]) {
@@ -470,19 +473,15 @@ test("普通生活只写生活并结算，不执行待开始事件；两种传�
   });
 });
 
-test("组前准备分别检查属性，入组后属性下降不打断，下一组重新准备", async () => {
-  const { run } = await fixture(1, "company-training"); run.narrative.version = 20;
-  const first = prepareEventFlowEntry(run)!;
-  assert.equal(first.flowId, "company-training");
-  assert.ok(first.deficits.some((entry) => entry.stat === "physique"));
-  const requirements = run.storyPackSnapshot!.eventFlow!.groups.find(group => group.id === "company-training")!.entryRequirements!;
-  run.stats.physique = requirements.physique!; run.stats.intelligence = requirements.intelligence!;
-  assert.equal(prepareEventFlowEntry(run), undefined);
-  run.stats.physique = 1;
-  assert.equal(prepareEventFlowEntry(run), undefined);
-  run.narrative.eventFlow!.flowId = "border-campaign";
-  assert.equal(prepareEventFlowEntry(run)!.flowId, "border-campaign");
-  assert.deepEqual(JSON.parse(JSON.stringify(run)).narrative.eventFlow.admittedFlows, ["company-training"]);
+test("普通事件不要求刷属性，宗师评授保留特殊资格", async () => {
+  const { run } = await fixture(1, "company-training"); run.stats.physique = 1;
+  assert.ok(currentEventFlowStep(run));
+  const qualified = (await fixture(2, "grandmaster-appraisal", "ancient.jianghu-master", true)).run;
+  qualified.narrative.eventFlow!.flowId = undefined;
+  qualified.stats.physique = 47;
+  assert.ok(!availableNextEventFlows(qualified).some(group => group.id === "grandmaster-appraisal"));
+  qualified.stats.physique = 48;
+  assert.ok(availableNextEventFlows(qualified).some(group => group.id === "grandmaster-appraisal"));
 });
 
 test("普通年份中度成长按实际年度结算，场景和旧运行版收益不随之放大", async () => {
@@ -500,15 +499,14 @@ test("普通年份中度成长按实际年度结算，场景和旧运行版收�
   assert.equal(approveNarrativeAttributeOutcome(run, world, { effects }, "background", dynamicBackgroundAttributePolicy(run))!.intelligence, 1);
 });
 
-test("身世只登记预设身份，首次即以零岁登记；角色卡不接收经历或使用指导", async () => {
+test("身世只保存实际正文，不按出生候选自动登记；角色卡不接收经历或使用指导", async () => {
   const { run } = await fixture(); run.narrative.version = 20;
   run.narrative.eventFlow = { actId: run.narrative.actRuntime!.actId, eventIndex: 0,
     bindings: Object.fromEntries(run.storyPackSnapshot!.eventFlow!.originRoles!.map((id) => [id, "身世" + id])), completed: [], completedFlows: [] };
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0, subject: "身世", narrative: "你生于边地军户。" }, {}, { age: 0 });
-  assert.equal(run.narrative.dynamicCharacters.length, 3);
-  assert.ok(run.narrative.dynamicCharacters.every((entry) => entry.introducedAge === 0 && entry.condition === undefined));
-  assert.equal(run.narrative.assets!.abilities[0].usage, undefined);
-  assert.equal(run.narrative.assets!.abilities[0].source, undefined);
+  assert.equal(run.narrative.dynamicCharacters.length, 0);
+  assert.equal(run.narrative.assets?.abilities.length ?? 0, 0);
+  assert.equal(run.narrative.assetBuffer!.rounds[0].narrative, "你生于边地军户。");
   assert.throws(() => applyEventAssetChanges(run, run.narrative.assetBuffer!, {
     introductions: [{ roleId: "father", condition: "曾在城头守夜" }], updates: []
   }));
@@ -548,6 +546,7 @@ test("同步可写候选与位置端点分开：已有地点可引用，新地�
   const { run, act, pack } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0,
     subject: "出生", narrative: "你出生在家乡。" }, {}, { age: 0 });
+  registerOriginFixture(run);
   const batch = run.narrative.assetBuffer!;
   const candidates = new Set(eventAssetCandidates(run, batch).map(candidate => candidate.id));
   const outside = pack.eventFlow!.roles.find(role => role.kind === "location" && !candidates.has(role.id))!;
@@ -586,6 +585,7 @@ test("搬迁和生计变化替换旧状态，null清除、同值无变化、错�
   const { run, act } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
   currentEventFlowStep(run);
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0, subject: "出生", narrative: "父母在原乡生活。" }, {}, { age: 0 });
+  registerOriginFixture(run);
   const batch = run.narrative.assetBuffer!;
   applyEventAssetChanges(run, batch, { introductions: [{ roleId: "base" }], updates: [
     { roleId: "mother", role: "旧乡管账", goal: "守旧账", livelihood: "替邻人记账", locationRoleId: "home", temporaryCondition: "旧乡清丈" },
@@ -625,6 +625,7 @@ test("幕卡、名称与私有初值分开提交；初登场可命名但未启�
   assert.equal(flow.characterProfiles!.follower.enabled, false);
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0, actId: act.id,
     subject: "出生", narrative: "你出生时父母与长辈都在身边。" }, {}, { age: 0 });
+  registerOriginFixture(run);
   assert.equal(flow.characterProfiles!.follower.enabled, false);
   for (const id of ["father", "mother", "elder"]) {
     assert.equal(run.narrative.eventFlow!.characterProfiles![id].enabled, true);
@@ -655,6 +656,7 @@ test("初值只应用一次，空值不会复活；跨幕与晚返回保留启�
   const { run, pack, act } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0,
     subject: "出生", narrative: "家人在场。" }, {}, { age: 0 });
+  registerOriginFixture(run);
   const batch = run.narrative.assetBuffer!;
   applyEventAssetChanges(run, batch, { introductions: [{ roleId: "follower" }], updates: [
     { roleId: "mother", goal: null, forces: "邻里互助", relationships: null }, { roleId: "follower", condition: "死亡" }
@@ -702,6 +704,7 @@ test("组末人物启用刷新本次普通正文档案，旧回合快照及未�
   const { run, act } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
   stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0,
     subject: "出生", narrative: "父母与长辈在场。" }, {}, { age: 0 });
+  registerOriginFixture(run);
   const record = () => appendTurnRecords(run, [{ age: run.age, ageStage: run.ageStage, title: "登场", narrative: "船工来渡寨帮忙。", statChanges: {}, tags: [] }])[0];
   const old = record(), latest = record();
   const episode = commitNarrativeEpisode(run, { callId: "debut", sourceEventId: "debut", turnKind: "scene", age: run.age,
@@ -723,6 +726,7 @@ test("四类正文实际请求只读稳定幕卡和相关现状；状态与年�
     const { run, definition, act } = await fixture(0, "base-established", "ancient.sovereign-rise", true);
     currentEventFlowStep(run);
     stageNarrativeAssetRound(run, { sourceEventId: "origin", source: "origin", age: 0, subject: "出生", narrative: "原始身世。" }, {}, { age: 0 });
+    registerOriginFixture(run);
     applyEventAssetChanges(run, run.narrative.assetBuffer!, { introductions: [{ roleId: "base" }], updates: [
       { roleId: "mother", livelihood: "CURRENT_LIVELIHOOD", locationRoleId: "base", goal: "CURRENT_GOAL" }, { roleId: "base", current: true }
     ] });
@@ -749,6 +753,7 @@ test("四类正文实际请求只读稳定幕卡和相关现状；状态与年�
       captured.push(payload);
       const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
       const args = { narrative: "你和邻里共同劳作，家人已在渡寨安顿。", nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "state" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => respond(payload));
@@ -863,6 +868,7 @@ test("新版正文不被追加登记工具，组末同步仅供应预设身份�
         ? { introductions: [{ roleId: "spear" }], updates: [] }
         : { introductions: [], updates: [{ roleId: "spear", mastery: "熟练" }] }
         : { narrative: "你挥动长枪，带同伍练习接敌。", nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "preset" }] }
         : reply(tool.name, args);
     };
@@ -899,6 +905,13 @@ test("新版正文不被追加登记工具，组末同步仅供应预设身份�
     assert.ok(!JSON.stringify(syncRequests[0].tools).includes("event-asset:spear"));
   });
 });
+
+// State-maintenance tests begin after first-card registration; seed it explicitly.
+function registerOriginFixture(run: Parameters<typeof applyEventAssetChanges>[0]) {
+  applyEventAssetChanges(run, run.narrative.assetBuffer!, {
+    introductions: (run.storyPackSnapshot!.eventFlow!.originRoles ?? []).map(roleId => ({ roleId })), updates: []
+  });
+}
 
 async function fixture(actIndex = 0, flowId?: string, packId = "ancient.frontier-commander", currentProtocol = false) {
   const base = (await loadNarrativeWorldDefinition("ancient"))!, pack = (await loadNarrativeStoryPack(base, packId))!;
@@ -1051,7 +1064,7 @@ test("当前组来源跨过240条窗口和保存恢复仍可观察，收尾后�
 test("逐鹿三幕观察只供应原收束标准与实际正文，不供应objective，世界卡和旧快照保留原值", async t => {
   for (const apiPath of ["/chat/completions", "/responses"] as const) await t.test(apiPath, async t => {
     const { run, definition } = await fixture(1, "regional-lord", "ancient.sovereign-rise", true);
-    const expected = ["主角已经带部众在旧渡寨共同安家，并保住这一驻地。",
+    const expected = ["主角与部众已在旧渡寨落脚，并开始经营渡口的生活。",
       "关道反攻后的整编与分驻已经落实，主角已经按战后确定的职权实际带领部众。",
       "天下争夺已经形成实际结果，主角已带着这一结果经历后半生，一生有了归宿；实际死亡或被清算可按整局标准提前收束。"];
     const saved = JSON.parse(JSON.stringify(run.storyPackSnapshot));
@@ -1083,7 +1096,7 @@ test("逐鹿三幕观察只供应原收束标准与实际正文，不供应objec
       const text = JSON.stringify(apiPath === "/responses" ? captures[index].input : captures[index].messages);
       assert.equal(text.split(expected[index]).length - 1, index === 2 ? 0 : 1);
       assert.equal(text.split("本组已经提交的实际正文。").length - 1, 1);
-      assert.equal(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), index === 2);
+      assert.equal(text.includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[2].endingDirections!.closureBoundary!), index === 2);
       if (index !== 2) assert.doesNotMatch(JSON.stringify(captures[index]), /run_ended|endingPolarity|lifeStatus|deathCause|整局|结局|本幕序位/);
       assert.ok(!JSON.stringify(captures[index]).includes(act.objective!));
       assert.ok(!JSON.stringify(captures[index]).includes("本幕目的"));
@@ -1213,6 +1226,7 @@ test("两种外部生活职责贯通两种provider，准备优先日常且工具
     const respond = async (payload: any) => {
       captures.push(payload);
       const args = { narrative: "你与亲友度过一段不同于往年的生活。" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "render_background_prose", arguments: JSON.stringify(args), call_id: "life" }] }
         : reply("render_background_prose", args);
     };
@@ -1236,8 +1250,8 @@ test("两种外部生活职责贯通两种provider，准备优先日常且工具
     const system = (p: any) => apiPath === "/responses" ? p.instructions : p.messages[0].content;
     const messages = (p: any) => apiPath === "/responses" ? p.input : p.messages;
     for (const [i, capture] of captures.entries()) {
-      const duty = i === 2 || i === 3 ? "写出本段新变化怎样进入主角的生活。"
-        : "用一两句话简述主角在当前处境下进行的本段生活行动。";
+      const duty = i === 2 || i === 3 ? "把这项变化作为组织故事的依据"
+        : "按给定行动，用一两句短句交代本段生活。";
       assert.equal(system(capture).split(duty).length - 1, 1);
       assert.ok(system(capture).startsWith("只完成下述写作任务。"));
       if (i === 2 || i === 3) {
@@ -1253,8 +1267,8 @@ test("两种外部生活职责贯通两种provider，准备优先日常且工具
       assert.ok(!JSON.stringify(capture).includes("RETIRED_GROWTH_STYLE"));
       assert.ok(!JSON.stringify(capture).includes("你的学习与行动方式"));
       const tool = apiPath === "/responses" ? capture.tools[0] : capture.tools[0].function;
-      assert.equal(tool.parameters.properties.narrative.description, "本段生活正文。");
-      assert.deepEqual(capture.tools, captures[0].tools);
+      assert.equal(tool.parameters.properties.narrative.description, i === 2 || i === 3 ? "本段生活正文。" : "一两句短句交代本段生活。");
+      assert.deepEqual(capture.tools, captures[i === 2 || i === 3 ? 2 : 0].tools);
       assert.deepEqual(messages(capture).find((m: any) => m.content?.startsWith("【长期设定】")), messages(captures[0]).find((m: any) => m.content?.startsWith("【长期设定】")));
     }
     assert.equal(system(captures[0]), system(captures[1]));
@@ -1274,6 +1288,7 @@ test("日常正文与结算收到同一成长方向，结算仍提取实际变�
       const name = apiPath === "/responses" ? payload.tools[0].name : payload.tools[0].function.name;
       const args = name === "render_background_prose" ? { narrative: "你在余暇爬山练力，体能有了长进。" }
         : { effects: [{ stat: "physique", direction: "up", band: "medium" }] };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -1318,9 +1333,12 @@ test("生活用途读取素材且缺省日常，选择用途不重抽年数", as
   assert.equal(after.fromAge, daily.fromAge);
   assert.equal(after.throughAge, daily.throughAge);
   assert.deepEqual(prepareEventFlowLifeInterval(JSON.parse(JSON.stringify(run))), after);
-  validateNarrativeEventFlow(run.storyPackSnapshot!.eventFlow!, run.storyPackSnapshot!);
+  assert.equal(run.storyPackSnapshot!.version, 2);
+  if (run.storyPackSnapshot!.version !== 2) throw new Error("legacy_fixture_required");
+  const legacyPack = run.storyPackSnapshot!;
+  validateNarrativeEventFlow(legacyPack.eventFlow!, legacyPack);
   interval.purpose = "unknown" as any;
-  assert.throws(() => validateNarrativeEventFlow(run.storyPackSnapshot!.eventFlow!, run.storyPackSnapshot!));
+  assert.throws(() => validateNarrativeEventFlow(legacyPack.eventFlow!, legacyPack));
 });
 
 test("事件组统一使用24版，素材协议仍决定能力，旧局只读", async () => {
@@ -1422,16 +1440,12 @@ test("战后战果明确接通封赏或降调，第二幕离军仍有完整归�
   assert.deepEqual(retired.actIds, [pack.acts[1].id]);
   assert.deepEqual(retired.events.map(event => event.id), ["retired-settling", "retired-years", "retired-later-life"]);
   assert.deepEqual(retired.events.map(event => event.lifeBefore), [
-    { minYears: 1, maxYears: 2, purpose: "aftermath" },
+    undefined,
     { minYears: 6, maxYears: 10, purpose: "daily" }, { minYears: 2, maxYears: 4, purpose: "daily" }
   ]);
   for (const id of ["victory-honors", "defeat-transfer"]) {
     const group = pack.eventFlow!.groups.find(group => group.id === id)!;
-    for (const event of group.events.filter(event => event.lifeBefore)) {
-      assert.equal(event.lifeBefore!.minYears, 2);
-      assert.equal(event.lifeBefore!.maxYears, 4);
-      assert.equal(event.lifeBefore!.purpose, "aftermath");
-    }
+    assert.ok(group.events.every(event => event.lifeBefore === undefined));
     assert.ok(group.events.every(event => event.kind !== "life" ||
       event.outcome.endsFlow && event.outcome.observationScope === "run"));
   }
@@ -1446,14 +1460,14 @@ test("生活请求同时标出保存的整个间隔与本次覆盖，动态区�
   const captures: any[] = [];
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
     captures.push(payload);
-    return reply("render_background_prose", { narrative: "你照常服役，与亲友相处。" });
+    return reply("render_background_prose", { attributeChange: null, narrative: "你照常服役，与亲友相处。" });
   });
   for (const range of [{ fromAge: 21, toAge: 23 }, { fromAge: 24, toAge: 25 }]) {
     const input: any = { act, presentation: "summary", sceneAge: range.toAge, backgroundAgeRange: range,
       lifeGrowthStat: "physique", lifeGrowthAction: "跑步",
       socialForces: [], storyPatterns: [],
       preparation: { mode: "life_interval", context: "以实际军职服役，与同伍和亲友生活。", lifeRange: { fromAge: 20, throughAge: 25 }, deficits: [] },
-      statTiers: {}, backgroundAttributePolicy: {}, allowedTurnKinds: ["background"] };
+      statTiers: {}, backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run), allowedTurnKinds: ["background"] };
     await generateDynamicNarrativeScene(run, world, input, { ...context,
       narrativePlan: buildNarrativePromptPlan(run, definition, null, "background") });
   }
@@ -1467,7 +1481,7 @@ test("生活请求同时标出保存的整个间隔与本次覆盖，动态区�
     assert.ok(!text.includes("以实际军职服役"));
     assert.ok(!text.includes("这一阶段的普通生活"));
     assert.ok(!text.includes("后续事件另行展开"));
-    assert.ok(capture.messages[0].content.includes("用一两句话简述主角在当前处境下进行的本段生活行动。"));
+    assert.ok(capture.messages[0].content.includes("按给定行动，用一两句短句交代本段生活。"));
   }
   assert.equal(captures.length, 2);
   assert.deepEqual(captures[0].messages.filter((message: any) => message.role === "system"), captures[1].messages.filter((message: any) => message.role === "system"));
@@ -1505,7 +1519,7 @@ test("组内生活按有无actions选择事件或旧生活职责，保留结果�
     const flowEvent = eventFlowRenderInput(run, step);
     if (!authored) delete flowEvent.actions;
     assert.equal(flowEvent.kind, "life");
-    const narrativeDescription = authored ? "本轮实际行动及形成的新处境。" : "给定年龄或区间的日常生活正文。";
+    const narrativeDescription = "本轮实际行动及形成的新处境。";
     const captures: any[] = [];
     const respond = (payload: any) => {
       captures.push(structuredClone(payload));
@@ -1514,6 +1528,7 @@ test("组内生活按有无actions选择事件或旧生活职责，保留结果�
       assert.ok(tool.parameters.required.includes("nextClock"));
       assert.equal(tool.parameters.properties.narrative.description, narrativeDescription);
       const args = { narrative: "你在家乡安顿下来，有了住处和生计，与亲友恢复往来。", nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { id: "life", output: [{ type: "function_call", call_id: "life", name: tool.name, arguments: JSON.stringify(args) }] }
         : reply(tool.name, args);
     };
@@ -1530,13 +1545,7 @@ test("组内生活按有无actions选择事件或旧生活职责，保留结果�
       assert.equal(result.nextClock, "hold");
     }
     const fixed = (payload: any) => apiPath === "/responses" ? payload.instructions : payload.messages[0].content;
-    if (authored) {
-      assert.ok(!fixed(captures[0]).includes("在当前处境下，写主角一段富有变化的日常生活经历。"));
-      assert.ok(flowEvent.actions, "新稿保留自己的事件过程");
-    } else {
-      assert.ok(fixed(captures[0]).includes("在当前处境下，写主角一段富有变化的日常生活经历。"));
-      assert.doesNotMatch(fixed(captures[0]), /主持人|讲述本段事件|已给定的本段结果/);
-    }
+    assert.match(fixed(captures[0]), /把这项变化作为组织故事的依据/);
     assert.ok(!fixed(captures[0]).includes("场景、事件、意象"), "组内 life 单元不继承外部生活的新职责");
     assert.ok(!JSON.stringify(captures).includes("本段成长方向："));
     const lifeTool = apiPath === "/responses" ? captures[0].tools[0] : captures[0].tools[0].function;
@@ -1549,7 +1558,7 @@ test("组内生活按有无actions选择事件或旧生活职责，保留结果�
     assert.ok(task.includes(flowEvent.situation), "生活类事件仍取得本单元的实际情境");
     assert.doesNotMatch(task, /当前完整事件组|叙事地位|由本次正文呈现/);
     advanceWithDynamicNarrativeScene(run, world, definition, { patternIds: [], forceIds: [], participants: [],
-      narrative: result!.narrative, nextClock: result!.nextClock, attributeOutcome: { effects: [] },
+      narrative: result!.narrative, nextClock: result!.nextClock, attributeOutcome: { effects: [{ stat: "physique", direction: "up", band: "light" }] },
       eventFlow: { flowId: step.flow.id, eventIndex: step.eventIndex, nodeId: step.event.id, outcome: "experience" } });
     await finishPendingNarrativeActEvent(run, world, definition, ctx, async () => {});
     assert.equal(currentEventFlowStep(run)!.event.id, "retired-years");
@@ -1789,6 +1798,7 @@ test("布衣结算校验进入现有单次纠错，不放宽属性、不重写�
     const respond = async (payload: any) => {
       captures.push(payload);
       const args = { effects: [{ stat: captures.length === 1 ? "physique" : "family", direction: captures.length === 1 ? "down" : "up", band: "light" }] };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "resolve_background_outcome", arguments: JSON.stringify(args), call_id: "settlement" }] }
         : reply("resolve_background_outcome", args);
     };
@@ -1797,7 +1807,7 @@ test("布衣结算校验进入现有单次纠错，不放宽属性、不重写�
     const input = { act, presentation: "summary", allowedTurnKinds: ["background"], backgroundAgeRange: { fromAge: 51, toAge: 52 },
       lifeGrowthStat: "family", lifeGrowthAction: "种植作物，靠生产劳动改善生活",
       socialForces: [], storyPatterns: [], knownCharacters: [], knownFactIds: [], backgroundAttributePolicy: dynamicBackgroundAttributePolicy(run) } as any;
-    const scene = { turnKind: "background", createsDecision: false, narrative: "你与家人生活，偶有小病，休息后继续相处。" } as any;
+    const scene = { turnKind: "background", createsDecision: false, attributeChange: { stat: "family", direction: "up" }, narrative: "你与家人生活，偶有小病，休息后继续相处。" } as any;
     const before = structuredClone({ age: run.age, stats: run.stats, history: run.history });
     const ctx = { ...context, providerConfig: { ...context.providerConfig, apiPath } };
     const result = await settleDynamicNarrativeScene(run, world, input, scene, ctx);
@@ -1805,7 +1815,7 @@ test("布衣结算校验进入现有单次纠错，不放宽属性、不重写�
     assert.deepEqual(result.backgroundAttributeEffects, [{ stat: "family", direction: "up", band: "light" }]);
     assert.equal(captures.length, 2);
     const text = (request: any) => JSON.stringify(apiPath === "/responses" ? request.input : request.messages);
-    assert.ok(text(captures[1]).includes("direction_not_allowed"));
+    assert.ok(text(captures[1]).includes("stat_not_allowed"));
     await settleDynamicNarrativeScene(run, world, input, scene, ctx);
     assert.equal(captures.length, 3);
     assert.ok(!text(captures[2]).includes("originalToolArguments"));
@@ -1821,6 +1831,7 @@ test("两种传输的直接结果只接收已选道路，不补成功率、掷�
       const tool = payload.tools[0].function ?? payload.tools[0];
       if (tool.name === "render_decision_outcome") captures.push(payload);
       const args = tool.name === "render_decision_outcome" ? { narrative: "你向旧部说明自己选定的道路。", nextClock: "hold" } : { effects: [] };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "direct" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -1911,12 +1922,15 @@ test("换幕供应当前角色身份但只请求新名称，既有绑定由引�
       const task = messages.map((message: any) => message.content).join("\n");
       const roleLine = task.split("\n").find((line: string) => line.includes(marker))!;
       assert.deepEqual(JSON.parse(roleLine.slice(roleLine.indexOf(marker) + marker.length)), roles.map(({id,kind,identity}) => ({id,kind,identity})));
-      assert.equal(task.split(run.storyPackSnapshot!.centralConflict).length - 1, 1);
+      const legacyPack = run.storyPackSnapshot!;
+      assert.equal(legacyPack.version, 2);
+      assert.equal(task.split(legacyPack.centralConflict).length - 1, 1);
       assert.equal(task.split(act.objective!).length - 1, 1);
-      assert.ok(!task.includes(run.storyPackSnapshot!.acts[0].objective));
+      assert.ok(!task.includes(legacyPack.acts[0].objective));
       assert.ok(!task.includes("后续幕间方向"));
       assert.ok(content.includes("已有名称复用"));
       const args = { ...eventHostingFixture(roles), flowBindings: [{ roleId: fresh.id, name: "新名字" }] };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "plan_act_world_card", arguments: JSON.stringify(args), call_id: "plan" }] }
         : reply("plan_act_world_card", args);
     };
@@ -2063,6 +2077,7 @@ test("独立接组两种 provider 使用相同固定协议，变化只进入动�
       assert.ok(text.includes("当前人物状态"));
       assert.ok(!text.includes("本幕收束含义"));
       const args = { nextFlowId: "wolves-rescue" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "plan_next_event_flow", arguments: JSON.stringify(args), call_id: "next" }] }
         : reply("plan_next_event_flow", args);
     };
@@ -2118,6 +2133,7 @@ test("两种 provider 的已编写选项只传行动，动态事件变化不改�
       assert.equal(tool.name, "render_choice_prose");
       assert.ok(!Object.hasOwn(tool.parameters.properties, "optionOverrides"));
       const args = { narrative: "你与伙伴躲在山沟里，敌人正在搜山，守军尚未得到消息。", participants: [], assetActivity: { locationIds: [], abilityIds: [] }, assetUpdates: { locations: [], abilities: [] } };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "render" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => respond(payload));
@@ -2179,6 +2195,7 @@ test("单元路由只选 ID，两种传输不因实际胜败改变固定职责�
       assert.equal(tool.name, "route_event_unit");
       assert.deepEqual(tool.parameters.required, ["nextEventId"]);
       const args = { nextEventId: "campaign-aftermath" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "route" }] }
         : reply(tool.name, args);
     };
@@ -2213,6 +2230,7 @@ test("统一军议按实际功过适用处置规则；未授将不发将旗，�
       assert.ok(tool.parameters.required.includes("resolutionId"));
       assert.equal(tool.parameters.properties.resolutionId.enum, undefined);
       const args = { narrative: resolutionId === "retain-command" ? "你受命留任校尉，本阶段军议结束，没有获授将旗。" : "镇将授你偏将，交付将旗与一翼防区。", resolutionId, nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "settlement" }] } : reply(tool.name, args);
     };
     if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => respond(payload));
@@ -2255,6 +2273,7 @@ test("单元行动与处置新增条件到达两种传输，空情境不补写�
       requests.push(payload);
       const tool = payload.tools[0].function ?? payload.tools[0];
       const args = { narrative: "诸军共同部署，主角率本部执行一翼任务。", resolutionId: "allied-wing", nextClock: "hold" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "rules" }] }
         : reply(tool.name, args);
     };
@@ -2293,6 +2312,7 @@ test("封赏或降调与短尾声共同提交，完整战后组才判断人生�
         observations.push(payload);
         const args = observations.length === 1 ? { decision: "ongoing", evidence: "" }
           : { decision: "run_ended", evidence: "朝命及此后的晚年已有实际结果。", endingPolarity: scenario.polarity, lifeStatus: "alive" };
+        writerChangeFixture(payload, args, "physique");
         return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
       };
       if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -2581,6 +2601,7 @@ test("直接和检定结果的固定奖励跳过提取，已保存结果与提�
         assert.ok(JSON.stringify(payload).includes("本次规则所据的实际属性"));
         renders++;
         const args = { narrative: "你已完成本次事件，并取得这次明确的收益。", nextClock: "hold" };
+        writerChangeFixture(payload, args, "physique");
         return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "reward" }] } : reply(tool.name, args);
       };
       if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -2588,7 +2609,7 @@ test("直接和检定结果的固定奖励跳过提取，已保存结果与提�
       const option = run.nextMilestoneChoice!.options.find(option => option.id === selected)!;
       const execute = (state: typeof run) => runNarrativeAgentDecision({ run: state, world, narrativeWorld: definition,
         context: { ...context, providerConfig: { ...context.providerConfig, apiPath } }, callId: "reward",
-        decision: { decision: selected, label: option.label, description: option.description, attributePolicy: dynamicSceneAttributePolicy() } });
+        decision: { decision: selected, label: option.label, description: option.description, attributePolicy: { ...dynamicSceneAttributePolicy(), minEffects: 0, maxEffects: 2 } } });
       const generated = await execute(run);
       const restored = JSON.parse(JSON.stringify(run)) as typeof run;
       const reused = await execute(restored);
@@ -2616,6 +2637,7 @@ test("条件可见列表与处置实际属性进入动态材料，两个provider
         assert.equal(tool.name, kind === "decision" ? "render_choice_prose" : "render_event_settlement");
         const args = kind === "decision" ? { narrative: "顾门后人与你谈起这次各自的去处。", participants: [], assetActivity: { locationIds: [], abilityIds: [] }, assetUpdates: { locations: [], abilities: [] } }
           : { narrative: "武林会依当前武艺完成评授。", resolutionId: "master", nextClock: "hold" };
+        writerChangeFixture(payload, args, "physique");
         return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "projection" }] } : reply(tool.name, args);
       };
       if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -2866,7 +2888,7 @@ test("边境与逐鹿使用同一观察职责和工具，动态标准不改变�
             assert.ok(text.includes(act.closureMeaning!));
             if (captures.length === 1) assert.doesNotMatch(JSON.stringify(payload), /endingPolarity|lifeStatus|deathCause|IF 结局标准/);
           } else {
-            assert.ok(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.normal![0]));
+            assert.ok(text.includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[2].endingDirections!.normal![0]));
             assert.ok(!text.includes(act.closureMeaning!));
             assert.doesNotMatch(JSON.stringify(tool), /act_closed/);
           }
@@ -2875,6 +2897,7 @@ test("边境与逐鹿使用同一观察职责和工具，动态标准不改变�
               : { decision: "act_closed", evidence: "越权阶段判断" }
             : { decision: scope === "act" ? "act_closed" : "run_ended", evidence: "实际结果已经成立。",
               ...(scope === "run" ? { endingPolarity: "normal", lifeStatus: "alive" } : {}) };
+          writerChangeFixture(payload, args, "physique");
           return apiPath === "/responses" ? { output: [{ type: "function_call", name: tool.name, arguments: JSON.stringify(args), call_id: "scope" }] } : reply(tool.name, args);
         };
         if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (payload: any) => respond(payload));
@@ -2961,14 +2984,15 @@ test("按幕结局合同拒绝旧根字段、空等级及缺失末幕标准，�
 test("边境第二幕的退役结局仅接受本幕等级，两种provider不混入第三幕战争标准", async t => {
   for (const apiPath of ["/chat/completions", "/responses"] as const) await t.test(apiPath, async t => {
     const { run, definition, act } = await fixture(1, "retired-life", "ancient.frontier-commander", true);
-    const standard = run.storyPackSnapshot!.acts[1].endingDirections!;
+    const standard = (run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[1].endingDirections!;
     let requests = 0;
     const respond = (payload: any) => {
       requests++;
       const text = JSON.stringify(payload);
       assert.ok(text.includes(standard.normal![0]));
-      assert.ok(!text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.good![0]));
+      assert.ok(!text.includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[2].endingDirections!.good![0]));
       const args = { decision: "run_ended", evidence: "你按制度离军，归乡后授徒谋生并经历晚年。", endingPolarity: requests === 1 ? "good" : "normal", lifeStatus: "alive" };
+      writerChangeFixture(payload, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "observe_act_closure", arguments: JSON.stringify(args), call_id: "retired" }] }
         : reply("observe_act_closure", args);
     };
@@ -3028,6 +3052,7 @@ test("普通幕的接续纠正仍只允许阶段判断，不补回整局字段",
       calls++;
       assert.doesNotMatch(JSON.stringify(request), /run_ended|endingPolarity|lifeStatus|deathCause|本幕序位|IF 结局标准/);
       const args = { decision: calls === 1 ? "act_closed" : "ongoing", evidence: "本组结束，仍有既定后续。" };
+      writerChangeFixture(request, args, "physique");
       return apiPath === "/responses" ? { output: [{ type: "function_call", name: "observe_act_closure", arguments: JSON.stringify(args), call_id: "continuation" }] }
         : reply("observe_act_closure", args);
     };
@@ -3077,13 +3102,14 @@ test("明确战死关闭结果求生，其他危险失败保留求生且重试�
           assert.ok(JSON.stringify(request).includes("求生分支权限：" + (terminal ? "不允许" : "允许")));
         }
         const args = name === "render_decision_outcome" ? { narrative: terminal ? "你突围失败，战死在追击中。" : "你突围失败，负伤被困。", nextClock: "hold", survivalThreat: "追兵围截，伤势危重。" } : { effects: [] };
+        writerChangeFixture(request, args, "physique");
         return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
       };
       if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", async (request: any) => respond(request));
       else t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (request: any) => respond(request));
       const execute = (state: typeof run) => runNarrativeAgentDecision({ run: state, world, narrativeWorld: definition,
         context: { ...context, providerConfig: { ...context.providerConfig, apiPath } }, callId: "terminal-rescue",
-        decision: { decision: "risky", label: "夺马脱逃", description: "夺马穿过追兵", attributePolicy: dynamicSceneAttributePolicy() } });
+        decision: { decision: "risky", label: "夺马脱逃", description: "夺马穿过追兵", attributePolicy: { ...dynamicSceneAttributePolicy(), minEffects: 0, maxEffects: 2 } } });
       const generated = await execute(run);
       assert.equal(Boolean(generated.outcome.survivalThreat), !terminal);
       const restored = JSON.parse(JSON.stringify(run)); await execute(restored);
@@ -3115,6 +3141,7 @@ test("真实生成入口的待选来源跨同年、跨年及恢复后只提交�
               : name === "observe_act_closure" ? { decision: "ongoing", evidence: "" }
               : name === "resolve_decision_outcome" ? { effects: [] } : undefined;
             assert.ok(args, "未预期的模型请求：" + name);
+            writerChangeFixture(payload, args, "physique");
             return apiPath === "/responses" ? { output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: name }] } : reply(name, args);
           };
           if (apiPath === "/responses") t.mock.method(OpenAI.Responses.prototype, "create", respond);
@@ -3161,7 +3188,7 @@ test("真实生成入口的待选来源跨同年、跨年及恢复后只提交�
           if (mode === "direct") selectDirectChoice(restored, selected);
           const execute = (state: typeof run) => runNarrativeAgentDecision({ run: state, world, narrativeWorld: definition,
             context: ctx, callId: "pending-result", decision: { decision: selected, label: option.label,
-              description: option.description, attributePolicy: dynamicSceneAttributePolicy() } });
+              description: option.description, attributePolicy: { ...dynamicSceneAttributePolicy(), minEffects: 0, maxEffects: 2 } } });
           const first = await execute(restored);
           const resumed: typeof run = JSON.parse(JSON.stringify(restored));
           const reused = await execute(resumed);

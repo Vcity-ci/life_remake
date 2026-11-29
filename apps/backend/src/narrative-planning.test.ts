@@ -24,22 +24,27 @@ test("幕初准备世界卡，已准备的幕内交接不再开放停用召回�
   assert.deepEqual(narrativeTurnPlanTools(input), []);
   assert.equal(narrativeTurnPlanningPrompt(input), "");
 });
-test("幕初工具只承担世界卡与名称绑定，不接收事件组或单元目录", () => {
+test("幕初输入作者场景，输出仍只承担背景与身份准备", () => {
   const input = { ...envelope(), eventFlowPreparation: {
+    eventGroups: [{ id: "act.scene", label: "守关", entry: "抵达边镇", events: [
+      { id: "hold-gate", kind: "scene" as const, entry: "守军面临进逼", situation: "", actions: "沿关墙巡察，安排守御。" }
+    ] }],
     roles: [{ id: "role.a", kind: "character" as const, identity: "边将" }],
     existingBindings: {},
     initialCharacterIds: ["role.a"],
     namingRoleIds: ["role.a"],
+    originRoleIds: [],
     locationReferences: [{ roleId: "role.fort", name: "白石关", identity: "军堡" }]
   } };
   const tool = narrativeTurnPlanTools(input)[0].function as any;
   assert.deepEqual(tool.parameters.required,
-    ["situation", "forces", "locations", "pressures", "flowBindings", "characterInitialStates"]);
+    ["situation", "forces", "locations", "pressures", "flowBindings", "characterInitialStates", "introductions"]);
   assert.ok(!("eventFlows" in tool.parameters.properties));
   const prompt = narrativeTurnPlanningPrompt(input);
   assert.ok(prompt.includes("本幕角色身份目录"));
-  assert.ok(!prompt.includes("人工事件组"));
-  assert.ok(!prompt.includes("候选素材，尚未发生"));
+  assert.ok(prompt.includes("本幕事件素材（待展开的作者场景，入口为适用条件）"));
+  assert.ok(prompt.includes("沿关墙巡察，安排守御。"));
+  assert.ok(!("eventGroups" in tool.parameters.properties));
 });
 test("三个题材按职责供应同一幕卡，召回不带收束判据和逐拍任务", async (t) => {
   for (const [worldId, packId] of [["ancient", "ancient.frontier-commander"], ["fantasy", "fantasy.sect-ascendant"], ["modern", "modern.career-maker"]]) await t.test(worldId, async () => {

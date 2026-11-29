@@ -25,10 +25,10 @@ function renderSection(section: NarrativeContextSection, values: string[]): stri
     case "task": return values.join("\n");
     case "persona": return `人物设定：${values[0]}`;
     case "protagonist": return `当前主角（行动与应对困难的依据）：\n${values.join("\n")}`;
-    case "talents": return `本局天赋：${values.join("；")}`;
+    case "talents": return `天赋资质：${values.join("；")}`;
     case "world": return `世界设定：${values.join("\n")}`;
     case "worldSituation": return `世界共同背景：${values.join("\n")}`;
-    case "actWorld": return `本幕资料与发展方向：\n${values.join("\n")}`;
+    case "actWorld": return `本局资料与发展方向：\n${values.join("\n")}`;
     case "mainline": return `故事发展脉络：${values[0]}`;
     case "route": return `IF 本幕主链：${values[0]}`;
     case "lore": return `相关世界知识（势力背景与行动参考）：\n${values.join("\n")}`;

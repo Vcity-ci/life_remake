@@ -1,0 +1,15 @@
+{
+  "version": 5,
+  "id": "__WORLD_ID__.__ROUTE_ID__",
+  "revision": "1.0.0",
+  "worldId": "__WORLD_ID__",
+  "name": "",
+  "tagline": "",
+  "summary": "",
+  "style": "",
+  "acts": [
+    { "id": "__WORLD_ID__.__ROUTE_ID__.first", "label": "", "setting": "", "development": "", "goal": "" },
+    { "id": "__WORLD_ID__.__ROUTE_ID__.second", "label": "", "setting": "", "development": "", "goal": "" },
+    { "id": "__WORLD_ID__.__ROUTE_ID__.third", "label": "", "setting": "", "development": "", "goal": "" }
+  ]
+}

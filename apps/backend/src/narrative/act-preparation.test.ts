@@ -4,7 +4,7 @@ import test from "node:test";
 import type { DifficultyConfig, WorldConfig, NarrativeActOutline } from "@reroll/shared";
 import { createDefaultGameplayTuning } from "@reroll/shared";
 import { createRun, appendPublicTurnRecord, toClientRun, dynamicBackgroundAttributePolicy, type InternalRunState } from "../engine.js";
-import { ensureNarrativeActRuntime, ensureNarrativeRunState, refreshNarrativeActAdmission, narrativeActDeficits, advanceNarrativeAct, isNarrativeWorldStageReady, buildNarrativePromptPlan } from "../narrative.js";
+import { ensureNarrativeActRuntime, ensureNarrativeRunState, refreshNarrativeActAdmission, advanceNarrativeAct, isNarrativeWorldStageReady, buildNarrativePromptPlan } from "../narrative.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
 import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld } from "../story-packs.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
@@ -56,9 +56,8 @@ test("所有 IF 使用统一主链合同与独立准入项，不再要求旧冒�
       for (const act of pack.acts) {
         assert.ok(pack.centralConflict);
         assert.equal(Object.hasOwn(act, "adventureSeeds"), false);
-        assert.equal(Object.keys(act.entryRequirements).length, 2);
         const resolved = resolveNarrativeExperience(base, pack);
-        assert.deepEqual(resolved.mainlineActs!.find((item) => item.id === act.id)!.entryRequirements, act.entryRequirements);
+        assert.deepEqual(resolved.mainlineActs!.find((item) => item.id === act.id)!.entryRequirements, undefined);
       }
     }
   }
@@ -66,23 +65,18 @@ test("所有 IF 使用统一主链合同与独立准入项，不再要求旧冒�
 
 test("关键属性不能互相抵消；达标后降属性和推进节拍不撤销资格，新幕重置", async () => {
   const { run, definition, pack } = await fixture();
-  const targets = Object.entries(pack.acts[0].entryRequirements);
-  for (const [key, target] of targets) run.stats[key as keyof typeof run.stats] = target;
-  run.stats[targets[0][0] as keyof typeof run.stats] = 100;
-  run.stats[targets[1][0] as keyof typeof run.stats] = targets[1][1] - 1;
-  assert.equal(refreshNarrativeActAdmission(run, definition), false);
-  assert.equal(narrativeActDeficits(run, definition).length, 1);
-  run.stats[targets[1][0] as keyof typeof run.stats]++;
+  run.stats.physique = 1;
+  assert.equal(refreshNarrativeActAdmission(run, definition), true);
   run.age = 12;
   assert.equal(refreshNarrativeActAdmission(run, definition), true);
-  assert.equal(run.narrative.actRuntime!.admittedAtAge, 12);
+  assert.equal(run.narrative.actRuntime!.admittedAtAge, 0);
   run.stats = { intelligence: 0, charisma: 0, family: 0, fortune: 0, physique: 0 };
   run.narrative = ensureNarrativeRunState(JSON.parse(JSON.stringify(run.narrative)), true, 12);
   for (const beat of ["opening", "escalation", "pressure", "climax"] as const) assert.equal(isNarrativeWorldStageReady(run, definition, beat), true);
   run.narrative.actRuntime!.beat = "payoff";
   run.narrative = advanceNarrativeAct(run.narrative, definition, 13).state;
   assert.equal(run.narrative.actRuntime!.admittedAtAge, undefined);
-  assert.equal(refreshNarrativeActAdmission(run, definition), false);
+  assert.equal(refreshNarrativeActAdmission(run, definition), true);
   assert.equal(run.narrative.actRuntime!.outline, undefined);
 });
 
@@ -195,7 +189,7 @@ test("未就绪的普通生活不调用规划；准备输入保留年龄与行�
   const context = buildNarrativePromptPlan(run, definition, null, "background")!;
   const projected = composeNarrativeContext({ plan: context, task: "background", taskPrompt: "过渡生活" });
   assert.ok(projected.renderedContext.includes(definition.worldCore!.identity));
-  assert.equal(projected.renderedContext.includes(run.storyPackSnapshot!.acts[0].objective), false);
+  assert.equal(projected.renderedContext.includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[0].objective), false);
   Object.assign(run.narrative.actRuntime!, { growthFocusId: "retired", growthFocusOptions: [
     { id: "retired", label: "旧风格", description: "RETIRED_GROWTH_STYLE" }
   ] });

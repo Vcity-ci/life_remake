@@ -9,7 +9,7 @@ const ALL_SECTIONS: NarrativeContextSection[] = [
 ];
 
 const TASK_SECTIONS: Record<NarrativeTask, NarrativeContextSection[]> = {
-  origin: ["persona", "talents", "world", "worldSituation", "lore", "task"],
+  origin: ["persona", "protagonist", "talents", "world", "worldSituation", "lore", "task"],
   curation: ["task"],
   horizon: ["persona", "world", "mainline", "route", "lore", "characters", "facts", "history", "task"],
   settlement: ["task"],
@@ -40,7 +40,12 @@ const TASK_HISTORY: Record<NarrativeTask, NarrativeTaskContextProfile["history"]
   ending: { includeHeadMemory: false, includeArchive: false, recentRoundLimit: 0, requiredRecentRounds: 0 }
 };
 
-export function narrativeTaskContextProfile(task: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation"): NarrativeTaskContextProfile {
+export function narrativeTaskContextProfile(task: NarrativeTask, planningPurpose?: "initial" | "execute" | "continuation", lifeRestart = false): NarrativeTaskContextProfile {
+  if (lifeRestart) return { task, allowedSections:
+    ["origin", "background", "rendering", "dynamic", "decision"].includes(task)
+      ? ["world", "worldSituation", "actWorld", "talents", "protagonist", "storyHistory", "task"]
+      : task === "ending" ? ["protagonist", "storyHistory", "task"] : ["task"],
+    history: { includeHeadMemory: false, includeArchive: false, recentRoundLimit: 0, requiredRecentRounds: 0 } };
   return {
     task,
     allowedSections: task === "planning" && planningPurpose

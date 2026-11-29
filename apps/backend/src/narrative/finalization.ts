@@ -1,7 +1,8 @@
 import type { NarrativeEventFlowDefinition, NarrativeWorldDefinition, WorldConfig } from "@reroll/shared";
 import { observeNarrativeAct, planNextEventFlow, planNextEventUnit, type NarrativeContext } from "../ai.js";
 import { confirmNarrativeEnding, finalizeNarrativeActEvent, type InternalRunState } from "../engine.js";
-import { narrativeCommittedHistory, narrativeRoutingHistory, narrativeEventGroupProse } from "./observation.js";
+import { narrativeCommittedHistory, narrativeRoutingHistory, narrativeEventGroupProse, narrativeActProse } from "./observation.js";
+import { isLifeRestart } from "./life-restart.js";
 import { synchronizeNarrativeAssetBatch } from "./runtime.js";
 import { currentEventFlowStep, eventFlowResult, applyEventFlowResultItems, availableNextEventFlows, availableNextEventUnits, bindEventFlowText } from "./event-flow.js";
 
@@ -45,7 +46,7 @@ export async function finishPendingNarrativeActEvent(
   if (run.ended) { run.pendingActFinalization = undefined; return; }
   const runtime = run.narrative.actRuntime;
   const memory = run.narrative.memoryEntries.find((entry) => entry.id === "memory:" + pending.sourceEventId);
-  if (runtime?.actId !== pending.actId || !runtime.outline || !memory) throw new Error("act_finalization_source_missing");
+  if (runtime?.actId !== pending.actId || (!runtime.outline && !isLifeRestart(run)) || !memory) throw new Error("act_finalization_source_missing");
   if (pending.eventFlow) {
     await finishPendingEventFlow(run, world, definition, context, checkpoint);
     return;
@@ -56,7 +57,7 @@ export async function finishPendingNarrativeActEvent(
     pending.observation = await observeNarrativeAct(run, world, {
       callId: "finalize:" + pending.sourceEventId, actId: pending.actId, sourceEventId: pending.sourceEventId,
       outline: runtime.outline,
-      currentSituation: narrative
+      currentSituation: isLifeRestart(run) ? narrativeActProse(run, pending.actId) : narrative
     }, context);
     await checkpoint();
   }

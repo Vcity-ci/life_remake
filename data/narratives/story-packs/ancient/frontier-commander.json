@@ -1,7 +1,7 @@
 {
   "version": 2,
   "id": "ancient.frontier-commander",
-  "revision": "3.1.0",
+  "revision": "3.2.0",
   "eventFlowId": "ancient.frontier-commander",
   "worldId": "ancient",
   "name": "边镇将帅",
@@ -74,6 +74,8 @@
   ],
   "worldCardRefs": [
     "ancient.snapshot.nine_regions",
-    "ancient.domain.military.ranks_and_merit"
+    "ancient.domain.military.ranks_and_merit",
+    "ancient.culture.household_and_clan",
+    "ancient.geography.roads_and_waterways"
   ]
 }

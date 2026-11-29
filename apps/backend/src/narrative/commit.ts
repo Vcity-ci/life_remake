@@ -36,7 +36,7 @@ export function commitNarrativeEpisode(run: InternalRunState, draft: NarrativeCo
     turnKind: draft.turnKind,
     ageFrom: draft.ageFrom,
     age: draft.age,
-    actId: draft.actId,
+    actId: draft.actId ?? (run.narrative.version === 27 || run.narrative.version === 28 ? run.narrative.lifeActId : undefined),
     beat: draft.beat,
     routeId: draft.routeId,
     factionId: draft.factionId,

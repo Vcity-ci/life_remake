@@ -206,13 +206,12 @@ export function currentEventFlowStep(run: InternalRunState): EventFlowStep | und
 }
 
 /** Ordinary years are counted by committed age, never by generation attempts. */
-export function prepareEventFlowLifeInterval(run: InternalRunState, backgroundMaxYears = 3, deferFocused = false) {
+export function prepareEventFlowLifeInterval(run: InternalRunState, backgroundMaxYears = 3) {
   if (run.narrative.version < 20) return undefined;
   const step = currentEventFlowStep(run);
   if (!step?.event.lifeBefore) return undefined;
   const state = run.narrative.eventFlow!;
   const { minYears, maxYears, purpose = "daily", aftermathFocuses } = step.event.lifeBefore;
-  if (aftermathFocuses && deferFocused) return undefined;
   let interval = state.lifeInterval;
   if (!interval || interval.actId !== state.actId || interval.flowId !== step.flow.id || interval.nodeId !== step.event.id) {
     const random = seedrandom(`${run.seed}:event-life:${state.actId}:${step.flow.id}:${step.event.id}`)();
@@ -262,22 +261,6 @@ export function eventWritingRoleIds(run: InternalRunState, step: EventFlowStep, 
   return referencedEventRoles(texts);
 }
 
-/** Admission is latched at group entry, independently of the once-per-act admission. */
-export function prepareEventFlowEntry(run: InternalRunState) {
-  if (run.narrative.version < 20) return undefined;
-  const step = currentEventFlowStep(run);
-  if (!step) return undefined;
-  const state = run.narrative.eventFlow!;
-  const admitted = state.admittedFlows ??= [];
-  if (admitted.includes(step.flow.id)) return undefined;
-  const deficits = Object.entries(step.flow.entryRequirements ?? {}).flatMap(([stat, target]) => {
-    const key = stat as keyof typeof run.stats;
-    return run.stats[key] < target! ? [{ stat: key, value: run.stats[key], target: target! }] : [];
-  });
-  if (!deficits.length) { admitted.push(step.flow.id); return undefined; }
-  return { flowId: step.flow.id, deficits };
-}
-
 export interface EventFlowRenderInput {
   flowId: string;
   eventIndex: number;
@@ -291,7 +274,7 @@ export interface EventFlowRenderInput {
   question?: string;
   stakes?: string;
   options?: Array<{ id: string; label: string; action: string }>;
-  rules?: Array<{ id: string; condition: string; situation?: string; disposition: string }>;
+  rules?: Array<{ id: string; condition: string; situation?: string; disposition: string; attributeRewards?: Partial<Stats> }>;
 }
 
 export function eventFlowRenderInput(run: InternalRunState, step: EventFlowStep): EventFlowRenderInput {
@@ -306,7 +289,7 @@ export function eventFlowRenderInput(run: InternalRunState, step: EventFlowStep)
       options: event.kind === "decision" ? visibleEventDecisionOptions(run, step).map(({ highlighted: _highlighted, ...option }) => option)
         : event.options.map((option) => ({ id: option.id, label: bind(option.label), action: bind(option.action) })) }
       : event.kind === "settlement" ? { rules: event.rules.map((rule) => ({ id: rule.id,
-        condition: bind(rule.condition), ...(rule.situation ? { situation: bind(rule.situation) } : {}), disposition: bind(rule.disposition) })) }
+        condition: bind(rule.condition), ...(rule.situation ? { situation: bind(rule.situation) } : {}), disposition: bind(rule.disposition), ...(rule.attributeRewards ? { attributeRewards: effectiveAttributeRewards(run.stats, rule.attributeRewards) } : {}) })) }
       : { result: bind(event.outcome.result), attributeRewards: event.outcome.attributeRewards ? effectiveAttributeRewards(run.stats, event.outcome.attributeRewards) : undefined }) };
 }
 
@@ -404,7 +387,9 @@ export function availableNextEventFlows(run: InternalRunState) {
   const allowed = !state.flowId ? definition.actEntries?.[run.narrative.actRuntime!.actId]
     : previous && source ? nodeResult(previous, source.outcome).nextFlowIds : undefined;
   return eventFlowCatalog(definition, run.narrative.actRuntime!.actId).filter((group) =>
-    group.id !== state.flowId && !completed.has(group.id) && (!allowed || allowed.includes(group.id)) && group.requiresItems.every((id) => hasEventFlowItem(run, id)));
+    group.id !== state.flowId && !completed.has(group.id) && (!allowed || allowed.includes(group.id)) && group.requiresItems.every((id) => hasEventFlowItem(run, id)) &&
+    Object.entries(definition.groups.find(item => item.id === group.id)?.entryRequirements ?? {})
+      .every(([stat, minimum]) => run.stats[stat as keyof Stats] >= minimum!));
 }
 
 /** Numeric inventory is never supplied by, or writable through, continuity maintenance. */

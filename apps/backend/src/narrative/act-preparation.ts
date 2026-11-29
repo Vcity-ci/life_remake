@@ -3,6 +3,7 @@ import type { NarrativeActOutline, NarrativeActPreparationResult } from "@reroll
 import type { InternalRunState } from "../engine.js";
 import { eventFlowRoles, validateEventFlowBindings } from "./event-flow.js";
 import { initializePresetCharacter } from "./character-state.js";
+import { applyEventAssetChanges } from "./event-assets.js";
 
 export const ACT_TRANSITION_LIMIT = 2;
 
@@ -16,9 +17,18 @@ export function eventActPreparationScope(run: InternalRunState, actId: string) {
   }));
   const initialCharacterIds = roles.filter(role => role.kind === "character" &&
     !run.narrative.eventFlow?.characterProfiles?.[role.id]?.initialState).map(role => role.id);
+  const firstAct = run.storyPackSnapshot!.acts![0].id === actId;
+  const origin = firstAct ? run.turnRecords.find(record => record.kind === "origin") : undefined;
   return {
+    eventGroups: definition.groups.filter(group => group.actIds.includes(actId)).map(group => ({
+      id: group.id, label: group.label, entry: group.entry,
+      events: group.events.map(event => ({ id: event.id, kind: event.kind, entry: event.entry,
+        situation: event.situation, ...(event.actions !== undefined ? { actions: event.actions } : {}) }))
+    })),
+    ...(origin ? { originNarrative: origin.narrative } : {}),
     roles: roles.map(({ id, kind, identity }) => ({ id, kind, identity })), existingBindings,
     namingRoleIds: roles.filter(role => !existingBindings[role.id]).map(role => role.id), initialCharacterIds,
+    originRoleIds: firstAct ? definition.originRoles ?? [] : [],
     locationReferences: initialCharacterIds.length ? definition.roles.filter(role => role.kind === "location")
       .map(role => ({ roleId: role.id, name: run.narrative.eventFlow?.bindings[role.id] ?? role.name, identity: role.identity })) : []
   };
@@ -26,6 +36,7 @@ export function eventActPreparationScope(run: InternalRunState, actId: string) {
 
 /** Called only by a committed mutation, never by state queries. */
 export function prepareActRequest(run: InternalRunState, retry = false): string | undefined {
+  if (run.narrative.version >= 25) return;
   const runtime = run.narrative.actRuntime;
   if (!runtime || runtime.outline || run.ended || run.story.mainlineCompleted || run.narrative.opening?.status !== "ready") return;
   if (runtime.preparation?.status === "failed" && !retry) return;
@@ -35,6 +46,7 @@ export function prepareActRequest(run: InternalRunState, retry = false): string 
 }
 
 export function actPreparationMode(run: InternalRunState): "ready" | "transition" | "waiting" | "failed" {
+  if (run.narrative.version >= 25) return "ready";
   const runtime = run.narrative.actRuntime;
   if (!runtime || runtime.outline) return "ready";
   if (runtime.preparation?.status === "failed") return "failed";
@@ -66,7 +78,14 @@ export function applyActPreparationResult(run: InternalRunState, actId: string, 
       }
       for (const { roleId, ...initial } of result.characterInitialStates) initializePresetCharacter(draft, roleId, initial);
       draft.actRuntime!.outline = structuredClone(outline);
-      run.narrative = draft;
+      const preparedRun = { ...run, narrative: draft };
+      if (result.introductions.length) {
+        const origin = run.turnRecords.find(record => record.kind === "origin")!;
+        applyEventAssetChanges(preparedRun, { locations: [], abilities: [], characters: [], rounds: [{
+          sourceEventId: "origin", source: "origin", age: 0, subject: "身世", narrative: origin.narrative
+        }] }, { introductions: result.introductions, updates: [] });
+      }
+      run.narrative = preparedRun.narrative;
     } else runtime.outline = structuredClone(outline);
   } else runtime.preparation.status = "failed";
   return true;
@@ -74,6 +93,11 @@ export function applyActPreparationResult(run: InternalRunState, actId: string, 
 
 export function validateEventActPreparation(run: InternalRunState, result: NarrativeActPreparationResult): void {
   const scope = eventActPreparationScope(run, result.outline.actId);
+  const introducedIds = result.introductions.map(entry => entry.roleId);
+  if (new Set(introducedIds).size !== introducedIds.length || introducedIds.some(id => !scope.originRoleIds.includes(id)) ||
+      introducedIds.length && !run.turnRecords.some(record => record.kind === "origin")) {
+    throw new Error("event_origin_introductions_invalid");
+  }
   const bindings = result.flowBindings;
   if (bindings.length !== scope.namingRoleIds.length || new Set(bindings.map(binding => binding.roleId)).size !== bindings.length ||
       bindings.some(binding => !scope.namingRoleIds.includes(binding.roleId) || !binding.name.trim())) {

@@ -21,7 +21,7 @@ const identities: Record<NarrativeTask, NarrativeTaskIdentity> = {
 
 const host = "你是人生叙事游戏的主持人。依据本幕局势、当前人物和实际历史继续故事，推演主角行动、各方主动行动及其后果。需要玩家决定一件完整事件的关键取舍时，调用 render_choice_prose 并等待回答。";
 const duties: Partial<Record<NarrativeTask, string>> = {
-  origin: "写出符合这条 IF 入口的出生环境与家庭，给出一件相关实物和一条社会关系。天赋影响行事方式，不替换家庭身份与生计。停在出生时。",
+  origin: "以主角为中心，用约200—300字的一段简短文字写出出生时的身世。依据初始属性的强弱，表现主角的先天资质、身体状况、亲近他人的反应、家庭条件与出生际遇，结合玩家人设和天赋组织叙述。停在出生时，不预写后来经历或终身固定的处事方式。",
   background: "在当前处境下，写主角一段富有变化的日常生活经历。",
   rendering: host,
   dynamic: host,
@@ -39,7 +39,7 @@ export function narrativeTaskContract(task: NarrativeTask, planningPurpose?: "in
       ? "将 IF 的主要矛盾与本幕方向组织成整幕可用的主持背景，确定行动方的目的、力量和关系、关键地点、持续压力与利益。实际历史用于承接已发生的事实。"
       : "从目录选择与当前局势相关的对象和知识引用。没有相关材料可以为空，无需安排剧情。"
     : duties[task] ?? "依据本次实际材料与规则提交判断。";
-  if (eventFlow && task === "planning" && planningPurpose === "initial") duty = "将 IF 的主要矛盾与本幕方向组织成本幕社会背景、力量格局、空间与宏观压力，并为预设身份命名、定义人物初值。实际历史用于承接已发生的事实；具体行动与结果由事件组和实际游戏产生。";
+  if (eventFlow && task === "planning" && planningPurpose === "initial") duty = "依据 IF 的主要矛盾、当前幕目标与本幕待展开的事件场景，筹备社会背景、各方力量、地域空间与宏观压力，并为预设身份命名、定义人物初值。事件入口是场景适用条件，条目中的行动尚未发生。背景说明各方的资源基础与相互利害，不提炼主角通用的处事方法。首幕出生正文用于复用名称与登记实际出现的出生对象。";
   if (task === "planning" && planningPurpose === "continuation") duty = "依据已提交结果与当前处境，从候选素材选择接续的事件单元或事件组，只提交事件组或单元 ID。不改写局势、不解释新结果、不裁定奖惩、不重新判断收束。";
   if (eventFlow && (task === "rendering" || task === "dynamic")) duty = "你是人生叙事游戏的主持人。依据本幕局势、当前人物和实际历史，讲述本段事件中主角与各方的行动。已给定的本段结果由这次正文落实；开放抉择时停在玩家作答前。";
   if (lifeProse && (task === "rendering" || task === "dynamic")) duty = duties.background!;

@@ -3,6 +3,32 @@ import type { InternalRunState } from "../engine.js";
 import { formatNarrativeDialogue, formatNarrativeExperience, narrativeExperienceContent } from "../narrative-memory.js";
 import { buildNarrativeStoryHistory } from "./story-history.js";
 
+/** All actually submitted passages in this act, including choices and rescues. */
+export function narrativeActProse(run: InternalRunState, actId: string): string {
+  const passages: string[] = [], seen = new Set<string>(), proseSeen = new Set<string>();
+  const append = (when: { age: number; ageFrom?: number }, value?: string) => {
+    if (!value?.trim()) return;
+    const key = `${when.age}:${value.trim()}`;
+    if (!proseSeen.has(key)) { proseSeen.add(key); passages.push(formatNarrativeExperience(when, value.trim())); }
+  };
+  for (const episode of run.narrative.episodes.filter(entry => entry.actId === actId)) {
+    if (seen.has(episode.sourceEventId)) continue;
+    seen.add(episode.sourceEventId);
+    const content = narrativeExperienceContent(run.narrative, episode, run.turnRecords);
+    append(episode, content.choiceBackground);
+    append(episode, content.narrative);
+    if (content.selectedAction) append(episode, "玩家已选行动：" + content.selectedAction);
+    if (content.decisionResult) append(episode, "本次行动检定：" + (content.decisionResult === "success" ? "成功" : "失败"));
+    const index = run.history.findIndex(entry => entry.age === episode.age && entry.summary.trim() === content.narrative.trim());
+    if (index >= 0) for (let cursor = index + 1; run.history[cursor]?.tags.includes("survival_recovered"); cursor++) {
+      const key = "survival:" + cursor;
+      if (!seen.has(key)) { seen.add(key); append(run.history[cursor], run.history[cursor].summary); }
+    }
+  }
+  if (!passages.length) throw new Error("act_observation_source_missing");
+  return passages.join("\n\n");
+}
+
 /** Actual prose from the current group's completed units, independent of history compression. */
 export function narrativeEventGroupProse(run: InternalRunState, group: { actId: string; flowId: string }): string {
   const completed = run.narrative.eventFlow?.completed.filter(entry => entry.actId === group.actId && entry.flowId === group.flowId) ?? [];

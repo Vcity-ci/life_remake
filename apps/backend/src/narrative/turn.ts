@@ -57,7 +57,7 @@ export interface NarrativeTurnTime {
 export function resolveNarrativeTurnTime(envelope: NarrativeTurnEnvelope): NarrativeTurnTime {
   return {
     previousAge: envelope.currentAge,
-    sceneAge: envelope.clock.mode === "hold" ? envelope.currentAge : envelope.currentAge + 1,
+    sceneAge: envelope.clock.mode === "hold" && envelope.clock.sameAgeTurnCount < envelope.clock.maxSameAgeTurns ? envelope.currentAge : envelope.currentAge + 1,
     backgroundAgeRange: { ...envelope.backgroundAgeRange }
   };
 }

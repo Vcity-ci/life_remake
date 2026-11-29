@@ -10,7 +10,7 @@ import type { NarrativeContextComposeInput, NarrativeContextComposition, Narrati
 const LAYERS: NarrativeContextLayer[] = ["stable", "runtime", "active", "recall", "history", "task"];
 
 export function composeNarrativeContext(input: NarrativeContextComposeInput): NarrativeContextComposition {
-  const profile = narrativeTaskContextProfile(input.task, input.planningPurpose);
+  const profile = narrativeTaskContextProfile(input.task, input.planningPurpose, input.plan?.lifeRestart);
   const historyMessages = input.conversation ? buildConversationPromptMessages(input.conversation, profile.history) : [];
   const providers = input.providers ?? defaultNarrativeContextProviders;
   const allowedSections = new Set(profile.allowedSections);
@@ -38,17 +38,27 @@ export function composeNarrativeContext(input: NarrativeContextComposeInput): Na
   const selectedHistoryIds = new Set(fragments.filter((entry) => entry.placement === "message_history").map((entry) => entry.id));
   const selectedHistoryMessages = historyMessages.filter((message, index) => selectedHistoryIds.has(narrativeContentId(`history:${index}:${message.role}`, message.content)));
   const droppedFragmentIds = deduped.droppedFragmentIds;
-  const stableContext = formatNarrativeContextFragments(fragments, new Set(["stable"]));
-  const storyHistory = formatNarrativeContextFragments(fragments.filter((entry) => entry.section === "storyHistory"));
+  const life = Boolean(input.plan?.lifeStage);
+  const contents = (section: NarrativeContextFragment["section"], layer?: NarrativeContextLayer) => fragments
+    .filter(entry => entry.section === section && (!layer || entry.layer === layer)).map(entry => entry.content).join("\n");
+  const stableContext = life ? [
+    contents("worldSituation", "stable") ? `【世界背景】\n${contents("worldSituation", "stable")}` : "",
+    contents("protagonist", "stable") ? `【主角设定】\n${contents("protagonist", "stable")}` : ""
+  ].filter(Boolean).join("\n\n") : formatNarrativeContextFragments(fragments, new Set(["stable"]));
+  const storyHistory = life ? contents("storyHistory") : formatNarrativeContextFragments(fragments.filter((entry) => entry.section === "storyHistory"));
   const runtimeContext = formatNarrativeContextFragments(fragments.filter((entry) => entry.section !== "storyHistory"), new Set(["runtime"]));
-  const activeContext = formatNarrativeContextFragments(fragments, new Set(["active", "recall"]));
-  const taskContext = formatNarrativeContextFragments(fragments, new Set(["task"]));
+  const activeContext = life ? contents("protagonist", "active") : formatNarrativeContextFragments(fragments, new Set(["active", "recall"]));
+  const taskContent = (id: string) => fragments.find(entry => entry.id === id)?.content ?? "";
+  const taskContext = life ? [
+    [taskContent("task:life:development"), taskContent("task:life:goal")].filter(Boolean).join("\n"),
+    taskContent("task:life:setting"), taskContent("task:current")
+  ].filter(Boolean).join("\n\n") : formatNarrativeContextFragments(fragments, new Set(["task"]));
   const messages: ConversationPromptMessage[] = [
-    ...(stableContext ? [{ role: "user" as const, content: `【长期设定】\n${stableContext}` }] : []),
-    ...(storyHistory ? [{ role: "user" as const, content: `【故事历史】\n${storyHistory}` }] : []),
+    ...(stableContext ? [{ role: "user" as const, content: life ? stableContext : `【长期设定】\n${stableContext}` }] : []),
+    ...(storyHistory ? [{ role: "user" as const, content: `${life ? "【已经发生的经历】" : "【故事历史】"}\n${storyHistory}` }] : []),
     ...(runtimeContext ? [{ role: "user" as const, content: `【当前状态】\n${runtimeContext}` }] : []),
     ...selectedHistoryMessages,
-    ...(activeContext ? [{ role: "user" as const, content: `【当前人物与相关材料】\n${activeContext}` }] : []),
+    ...(activeContext ? [{ role: "user" as const, content: `${life ? "【当前主角】" : "【当前人物与相关材料】"}\n${activeContext}` }] : []),
     ...(taskContext ? [{ role: "user" as const, content: `【当前任务】\n${taskContext}` }] : [])
   ];
   return {

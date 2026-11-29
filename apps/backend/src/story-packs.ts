@@ -2,11 +2,16 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type {
   NarrativeStoryPackDefinition,
+  NarrativeLifeStoryPackDefinition,
+  NarrativeStagedLifeStoryPackDefinition,
+  NarrativeArchivedStagedLifeStoryPackDefinition,
+  NarrativeStoryPackSnapshot,
   NarrativeWorldDefinition,
   PublicStoryPackOption
 } from "@reroll/shared";
 import { resolveProjectRoot } from "./project-root.js";
 import { validateNarrativeEventFlow } from "./narrative/event-flow.js";
+import { lifeRestartStoryPack } from "./narrative/life-restart.js";
 
 const storyPackRoot = path.resolve(resolveProjectRoot(import.meta.url), "data", "narratives", "story-packs");
 
@@ -33,10 +38,37 @@ function stringList(value: unknown, min = 0): value is string[] {
   return Array.isArray(value) && value.length >= min && value.every(nonEmpty);
 }
 
+export function validateNarrativeStoryPack(value: NarrativeStoryPackDefinition, world: NarrativeWorldDefinition, options?: { lifeRestart?: boolean }): NarrativeStoryPackDefinition;
+export function validateNarrativeStoryPack(value: NarrativeLifeStoryPackDefinition, world: NarrativeWorldDefinition, options?: { lifeRestart?: boolean }): NarrativeLifeStoryPackDefinition;
+export function validateNarrativeStoryPack(value: NarrativeStagedLifeStoryPackDefinition, world: NarrativeWorldDefinition, options?: { lifeRestart?: boolean }): NarrativeStagedLifeStoryPackDefinition;
+export function validateNarrativeStoryPack(value: NarrativeArchivedStagedLifeStoryPackDefinition, world: NarrativeWorldDefinition, options?: { lifeRestart?: boolean }): NarrativeArchivedStagedLifeStoryPackDefinition;
 export function validateNarrativeStoryPack(
-  value: NarrativeStoryPackDefinition,
-  world: NarrativeWorldDefinition
-): NarrativeStoryPackDefinition {
+  value: NarrativeStoryPackSnapshot,
+  world: NarrativeWorldDefinition,
+  options: { lifeRestart?: boolean } = {}
+): NarrativeStoryPackSnapshot {
+  if (value?.version === 4 || value?.version === 5) {
+    const perAct = value.version === 5;
+    const forbidden = ["development", "goal", "centralConflict", "entryLens", "eventFlow", "eventFlowId", "worldCardRefs", "focusForceIds", "endingDirections"];
+    if (value.worldId !== world.worldId || ![value.id, value.revision, value.name, value.tagline, value.summary].every(nonEmpty) ||
+        (perAct ? "setting" in value || (value.style !== undefined && !nonEmpty(value.style)) : !nonEmpty(value.setting)) ||
+        forbidden.some(key => key in value) || !Array.isArray(value.acts) || value.acts.length !== 3 ||
+        new Set(value.acts.map(act => act?.id)).size !== 3 || value.acts.some(act => !act ||
+          Object.keys(act).some(key => !["id", "label", "development", "goal", ...(perAct ? ["setting"] : [])].includes(key)) ||
+          ![act.id, act.label, act.development, act.goal, ...(perAct ? [(act as { setting?: string }).setting] : [])].every(nonEmpty) || !act.id.startsWith(value.id + "."))) {
+      throw new Error("life_story_pack_invalid");
+    }
+    return structuredClone(value);
+  }
+  if (value?.version === 3) {
+    if (value.worldId !== world.worldId || ![value.id, value.revision, value.name, value.tagline,
+      value.summary, value.setting, value.development, value.goal].every(nonEmpty) ||
+      ["acts", "eventFlow", "eventFlowId", "worldCardRefs", "focusForceIds"].some(key => key in value)) {
+      throw new Error("life_story_pack_invalid");
+    }
+    return structuredClone(value);
+  }
+  if (options.lifeRestart) return validateNarrativeStoryPack(lifeRestartStoryPack(value), world);
   if (Object.prototype.hasOwnProperty.call(value, "worldCards")) {
     throw new Error(`${value?.id ?? "unknown"}_story_pack_embedded_world_cards_not_supported`);
   }
@@ -65,8 +97,7 @@ export function validateNarrativeStoryPack(
   for (const act of value.acts) {
     if (!nonEmpty(act.id) || !act.id.startsWith(`${value.id}.`) || actIds.has(act.id) ||
         !nonEmpty(act.label) || !nonEmpty(act.objective) ||
-        !act.entryRequirements || !Object.keys(act.entryRequirements).length ||
-        Object.entries(act.entryRequirements).some(([key, target]) => !["intelligence", "charisma", "family", "fortune", "physique"].includes(key) || !Number.isFinite(target) || target! <= 0) ||
+        Object.entries(act.entryRequirements ?? {}).some(([key, target]) => !["intelligence", "charisma", "family", "fortune", "physique"].includes(key) || !Number.isFinite(target) || target! <= 0) ||
         !nonEmpty(act.payoffMeaning) ||
         (!value.eventFlowId && act.focusForceIds?.some((id) => !forceIds.has(id))) ||
         act.worldCardRefs?.some((id) => !knownCardIds.has(id))) {
@@ -105,22 +136,30 @@ export function validateNarrativeStoryPack(
   return result;
 }
 
+export function loadNarrativeStoryPacksForWorld(world: NarrativeWorldDefinition, options: { lifeRestart: true }): Promise<NarrativeStagedLifeStoryPackDefinition[]>;
+export function loadNarrativeStoryPacksForWorld(world: NarrativeWorldDefinition, options?: { lifeRestart?: false }): Promise<NarrativeStoryPackDefinition[]>;
+export function loadNarrativeStoryPacksForWorld(world: NarrativeWorldDefinition, options?: { lifeRestart?: boolean }): Promise<NarrativeStoryPackSnapshot[]>;
 export async function loadNarrativeStoryPacksForWorld(
-  world: NarrativeWorldDefinition
-): Promise<NarrativeStoryPackDefinition[]> {
+  world: NarrativeWorldDefinition,
+  options: { lifeRestart?: boolean } = {}
+): Promise<NarrativeStoryPackSnapshot[]> {
   if (world.version < 10) return [];
   const files = await jsonFiles(storyPackRoot);
-  const packs: NarrativeStoryPackDefinition[] = [];
+  const packs: NarrativeStoryPackSnapshot[] = [];
   const ids = new Set<string>();
   for (const file of files) {
     try {
-      const raw = JSON.parse(await fs.readFile(file, "utf8")) as NarrativeStoryPackDefinition;
+      const raw = JSON.parse(await fs.readFile(file, "utf8")) as NarrativeStoryPackSnapshot;
       if (raw.worldId !== world.worldId) continue;
-      if (raw.eventFlowId) {
+      // Only the current contract is published; older snapshots remain read-only.
+      if (options.lifeRestart ? raw.version !== 5 : raw.version !== 2) continue;
+      if (raw.eventFlowId && !options.lifeRestart) {
         if (raw.eventFlowId !== raw.id || !/^[a-z0-9.-]+$/.test(raw.eventFlowId)) throw new Error("story_pack_event_flow_id_invalid");
         raw.eventFlow = JSON.parse(await fs.readFile(path.resolve(storyPackRoot, "..", "event-flows", raw.eventFlowId + ".json"), "utf8"));
       }
-      const pack = validateNarrativeStoryPack(raw, world);
+      const pack = raw.version === 5 ? validateNarrativeStoryPack(raw, world, options)
+        : raw.version === 2 ? validateNarrativeStoryPack(raw, world, options) : undefined;
+      if (!pack) continue;
       if (ids.has(pack.id)) throw new Error(`story_pack_id_duplicate:${pack.id}`);
       ids.add(pack.id);
       packs.push(pack);
@@ -131,15 +170,19 @@ export async function loadNarrativeStoryPacksForWorld(
   return packs.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 }
 
+export function loadNarrativeStoryPack(world: NarrativeWorldDefinition, storyPackId: string, options: { lifeRestart: true }): Promise<NarrativeStagedLifeStoryPackDefinition | null>;
+export function loadNarrativeStoryPack(world: NarrativeWorldDefinition, storyPackId: string, options?: { lifeRestart?: false }): Promise<NarrativeStoryPackDefinition | null>;
+export function loadNarrativeStoryPack(world: NarrativeWorldDefinition, storyPackId: string, options?: { lifeRestart?: boolean }): Promise<NarrativeStoryPackSnapshot | null>;
 export async function loadNarrativeStoryPack(
   world: NarrativeWorldDefinition,
-  storyPackId: string
-): Promise<NarrativeStoryPackDefinition | null> {
-  const packs = await loadNarrativeStoryPacksForWorld(world);
+  storyPackId: string,
+  options: { lifeRestart?: boolean } = {}
+): Promise<NarrativeStoryPackSnapshot | null> {
+  const packs = await loadNarrativeStoryPacksForWorld(world, options);
   return packs.find((pack) => pack.id === storyPackId) ?? null;
 }
 
-export function toPublicStoryPackOption(pack: NarrativeStoryPackDefinition): PublicStoryPackOption {
+export function toPublicStoryPackOption(pack: NarrativeStoryPackSnapshot): PublicStoryPackOption {
   return {
     id: pack.id,
     revision: pack.revision,

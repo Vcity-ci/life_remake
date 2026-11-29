@@ -3,7 +3,7 @@ export type StatKey = "intelligence" | "charisma" | "family" | "fortune" | "phys
 export type DecisionType = "safe" | "balanced" | "risky";
 export type CardRarity = "common" | "rare" | "epic" | "legendary";
 export type AgeStageId = "child" | "youth" | "prime" | "middle" | "elder";
-export type StepAction = "consume" | "decide" | "generate_opening" | "resolve_survival" | "prepare_act";
+export type StepAction = "consume" | "decide" | "generate_opening" | "resolve_survival" | "prepare_act" | "continue_life" | "finish_life";
 export type RunPhase = "generating" | "ready" | "waiting_decision" | "ended";
 export type DirectorMode = "legacy" | "tool-fast" | "auto";
 export type EventKind = "normal" | "milestone" | "any";
@@ -58,6 +58,22 @@ export interface Stats {
   physique: number;
 }
 
+export const statNames: Record<StatKey, string> = {
+  intelligence: "智力", charisma: "魅力", family: "家境", fortune: "气运", physique: "体魄"
+};
+
+export const statMeanings: Record<StatKey, string> = {
+  intelligence: "理解、分析和解决复杂问题的能力",
+  charisma: "与人交往的亲和力，以及沟通、促成合作的能力",
+  family: "主角能够支配的人力、财物和组织支持等资源",
+  fortune: "获得有利际遇、意外帮助和避开厄运的运气",
+  physique: "身体的健康、力量、耐力、协调和恢复能力"
+};
+
+export function formatStatMeanings(keys: readonly StatKey[] = Object.keys(statMeanings) as StatKey[]): string {
+  return "属性含义：" + keys.map(key => `${statNames[key]}（${key}）：${statMeanings[key]}`).join("；") + "。";
+}
+
 /** Semantic attribute consequences proposed by the narrator and settled by the engine. */
 export type NarrativeAttributeBand = "light" | "medium" | "heavy";
 export type NarrativeAttributeDirection = "up" | "down";
@@ -94,18 +110,11 @@ export interface BackgroundCard {
   id: string;
   name: string;
   rarity: CardRarity;
+  /** Natural-language meaning of the talent, independent of its numeric parameters. */
   description: string;
   modifiers: Partial<Record<StatKey, number>>;
   tags: string[];
-  /** Compact narrator hints carried only by the player-selected talent cards. */
-  narrative?: TalentNarrativeProfile;
   effects?: PassiveEffect[];
-}
-
-export interface TalentNarrativeProfile {
-  bias: string;
-  affinities?: string[];
-  riskTone?: string;
 }
 
 export interface PassiveEffect {
@@ -353,7 +362,8 @@ export interface NarrativeStoryPackActDefinition {
   id: string;
   label: string;
   objective: string;
-  entryRequirements: Partial<Record<StatKey, number>>;
+  /** Legacy metadata; ordinary acts follow story progress. */
+  entryRequirements?: Partial<Record<StatKey, number>>;
   payoffMeaning: string;
   /** Only acts with authored endings ask the observer to evaluate a whole life. */
   endingDirections?: NarrativeStoryPackEndingDirections;
@@ -375,7 +385,7 @@ export interface NarrativeStoryPackEndingDirections {
  * A self-contained IF line authored against one world. Worlds never enumerate
  * packs; the content loader discovers every valid file by its declared worldId.
  */
-export interface NarrativeStoryPackDefinition {
+export interface NarrativeLegacyStoryPackDefinition {
   version: 2;
   id: string;
   revision: string;
@@ -394,6 +404,64 @@ export interface NarrativeStoryPackDefinition {
   /** Authored complete-event branches, loaded with this immutable IF snapshot. */
   eventFlowId?: string;
   eventFlow?: NarrativeEventFlowDefinition;
+}
+
+/** A complete life premise. Author text supplies material and development, not runtime stages. */
+export interface NarrativeLifeStoryPackDefinition {
+  version: 3;
+  id: string;
+  revision: string;
+  worldId: WorldId;
+  name: string;
+  tagline: string;
+  summary: string;
+  /** Route-specific people, forces, places and resources available to the story. */
+  setting: string;
+  /** The broad sequence of this life, expressed as author text rather than runtime stages. */
+  development: string;
+  /** The life achievement verified by the observer. */
+  goal: string;
+  acts?: never;
+  eventFlowId?: never;
+  eventFlow?: never;
+  worldCardRefs?: never;
+  focusForceIds?: never;
+}
+
+/** Sequential life stages share one goal between the writer and observer. */
+export interface NarrativeLifeActDefinition {
+  id: string;
+  label: string;
+  development: string;
+  goal: string;
+}
+
+/** Historical version4 snapshots retain their original global materials for display. */
+export interface NarrativeArchivedStagedLifeStoryPackDefinition extends Omit<NarrativeLifeStoryPackDefinition, "version" | "development" | "goal" | "acts"> {
+  version: 4;
+  acts: [NarrativeLifeActDefinition, NarrativeLifeActDefinition, NarrativeLifeActDefinition];
+}
+export interface NarrativeStagedLifeStoryPackDefinition extends Omit<NarrativeLifeStoryPackDefinition, "version" | "setting" | "development" | "goal" | "acts"> {
+  version: 5;
+  /** Optional prose style, used by continuing life and choice outcomes only. */
+  style?: string;
+  setting?: never;
+  acts: [NarrativeLifeActDefinition & { setting: string }, NarrativeLifeActDefinition & { setting: string }, NarrativeLifeActDefinition & { setting: string }];
+}
+export type NarrativeStoryPackDefinition = NarrativeLegacyStoryPackDefinition;
+
+export interface NarrativeGoalCompletion {
+  sourceEventId: string;
+  age: number;
+  evidence: string;
+  summary?: string;
+  continued: boolean;
+}
+export interface NarrativeLifeObservation {
+  sourceEventId: string;
+  decision: "ongoing" | "goal_completed" | "dead";
+  evidence: string;
+  deathCause?: string;
 }
 
 /** The observer verifies one authored exit; it never chooses the player's road. */
@@ -511,7 +579,7 @@ export interface NarrativeEventFlowSource {
 }
 
 /** Immutable per-run copy. New authoring revisions affect new lives only. */
-export type NarrativeStoryPackSnapshot = NarrativeStoryPackDefinition;
+export type NarrativeStoryPackSnapshot = NarrativeStoryPackDefinition | NarrativeLifeStoryPackDefinition | NarrativeArchivedStagedLifeStoryPackDefinition | NarrativeStagedLifeStoryPackDefinition;
 
 export interface PublicStoryPackOption {
   id: string;
@@ -871,6 +939,7 @@ export interface NarrativeActPreparationResult {
   outline: NarrativeActOutline;
   flowBindings: Array<{ roleId: string; name: string }>;
   characterInitialStates: Array<NarrativeCharacterInitialState & { roleId: string }>;
+  introductions: Array<{ roleId: string }>;
 }
 
 /** Current world act, admission and its immutable card. */
@@ -1228,7 +1297,7 @@ export interface CompletedNarrativeScene {
 }
 
 export interface NarrativeRunState {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
   enabled: boolean;
   opening?: NarrativeOpeningState;
   arcPhase: NarrativeArcPhase;
@@ -1238,6 +1307,8 @@ export interface NarrativeRunState {
   routeProgress: NarrativeRouteProgress[];
   /** Global act beat. routeProgress is retained only to read old snapshots. */
   actRuntime?: NarrativeActRuntime;
+  /** Current lightweight life stage, independent of legacy planning and act cards. */
+  lifeActId?: string;
   dynamicCharacters: NarrativeDynamicCharacter[];
   identityAliases?: Record<string, string>;
   assets?: NarrativeAssets;
@@ -1834,6 +1905,7 @@ export interface PublicSurvivalCrisis {
 }
 
 export interface PublicRunState {
+  goalCompletion?: NarrativeGoalCompletion;
   protagonistIntroduction?: string;
   actPlanning?: {
     actId: string;

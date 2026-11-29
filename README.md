@@ -12,6 +12,14 @@
 
 ## 当前实现
 
+新局统一使用**运行版本28的轻量三幕人生链路**，目前开放布衣逐鹿：世界与 IF 提供背景、特色素材、文风及三段发展与目标；正文接续经历或提出三个风险办法，关键行动统一检定，引擎处理时间、独立结算与保存。幕间概述替换前幕历史，最终通关后可继续游玩或结束。同步只维护前端展示；规划器、生成幕卡、事件组及资料卡继续冻结。旧存档保留查看。
+
+完整链路、最小内容合同和验证方式见[轻量三幕版本28](./docs/LIFE_RESTART.md)。工程交接、完整推进与叙事质量分别验收。
+
+### 冻结的旧版内容
+
+下面保留的是版本18—24的事件组与主持流程资料，不是当前新局行为。
+
 仓库提供古代权谋、奇幻世界、现代都市三个基础世界，每个世界有六条 IF 人生路线。古代世界的**六条 IF**均已配置人工事件组：边镇将帅与布衣逐鹿共用协议 2，江湖宗师使用协议 3；庙堂权臣、商贾世家、方术教门为首轮推广。其余世界的路线仍使用整幕主持推进。项目仍有幕末观察误判、生活重复等已知问题。
 
 | 范围 | 当前行为 |
@@ -34,7 +42,7 @@
 
 当前仍有实测问题：训练、值守和清点意象会反复出现，压缩有时仍保留过程细节，确定结果也有被正文改写的样本。完成一局、测试通过与叙事质量分别验收。各轮作者稿与详细实测记录仅在本地保留。
 
-## 当前运行链路
+## 旧版事件组链路（冻结）
 
 ![边镇事件组、独立观察与接组、分时段历史](./docs/assets/readme/narrative-agent-flow.svg)
 
@@ -108,7 +116,7 @@ npm test -w @reroll/backend
 npm run build
 ```
 
-截至 2026-11-17，379 项后端回归与共享／后端／前端构建通过，协议回归覆盖两种 provider 传输。最近两次逐鹿新局仍在第二幕收束处停止，尚未完成整局验证。幕末观察误判、生活重复和未覆盖分支仍需继续验证；机制通过不等于故事质量合格。
+版本28通过后端535项回归、三端构建和两种 provider 的HTTP模拟循环。真实逐鹿局在14、33岁换段、44岁通关，继续后于45岁主动结束；前中段军事行动增多，但后段重新转向量地、晒账和念册，叙事重复仍未通过验收。版本27的144岁试跑保留为历史证据。具体机制见[当前链路说明](./docs/LIFE_RESTART.md)。
 
 `scripts/` 保存可复用的完整对局与原文回放脚本。模型实测会消耗 API 额度，需要手动执行；不会随普通回归运行。具体入口与记录方式见[仓库文件与验证记录](./docs/REPOSITORY_HYGIENE.md)。
 
@@ -127,12 +135,12 @@ npm run build
 | 基础世界配置 | `data/worlds/<worldId>.json` |
 | 共同设定与力量目录 | `data/narratives/<worldId>.story.json` |
 | 制度、地域及局部知识 | `data/narratives/world-cards/<worldId>/**/*.json` |
-| IF 入口、三幕目标与结局标准 | `data/narratives/story-packs/**/*.json` |
+| IF 各段特色素材、发展与目标 | `data/narratives/story-packs/**/*.json`（新局版本5） |
 | 人工事件组 | `data/narratives/event-flows/*.json` |
 
-加载器发现 IF 文件，不在引擎绑定路线数量。开局快照所选路线及事件骨架；编辑文件不回改进行中的故事。世界卡描述局势和条件，正文负责实际发生的经历。
+版本28的最小内容为基础世界、共同设定和版本5 IF 文件。加载器发现 IF，不按路线名绑定执行逻辑；新局不解析冻结的事件文件与资料引用。编辑文件不回改进行中的故事。
 
-使用[创作 skill](./skills/if-story-authoring/SKILL.md)与AI协作，先确认设定和具体故事，再按[世界](./skills/if-story-authoring/references/world-authoring.md)、[IF](./skills/if-story-authoring/references/if-authoring.md)或[事件](./skills/if-story-authoring/references/event-authoring.md)合同填写[空白骨架](./skills/if-story-authoring/assets/templates)及[五种单元片段](./skills/if-story-authoring/assets/templates/units)。可单独创作一层；合同内有逐鹿字段实例。开发者将填写完整并校验的文件粘贴到指定目录，片段不单独挂载。空白模板只保证JSON可解析，文件加载通过也不代表故事已经验收。运行机制见[事件组实现](./docs/EVENT_FLOW_IMPLEMENTATION.md)。
+世界与 IF 填写说明见[版本28](./docs/LIFE_RESTART.md)。[创作 skill](./skills/if-story-authoring/SKILL.md)、事件合同及模板作为冻结的事件组创作资料保留，本轮不要求为新局制作事件组或资料卡，也不重写这些旧规范。格式加载通过不等于故事验收通过。
 
 首次运行会初始化 `storage/custom-content.json`；已有安装增加世界时需同步其世界列表。修改静态内容后重启后端，新规则以新局验证。
 
@@ -143,6 +151,7 @@ apps/backend/src/
   ai.ts                       模型适配、固定工具与最终请求
   engine.ts                   属性、时间、掷点、库存与提交规则
   narrative.ts                世界资料、状态和任务投影
+  narrative/life-restart.ts    版本28新局的世界与当前幕IF投影
   narrative/task-contracts.ts  各请求固定职责
   narrative/event-flow.ts      事件组游标、候选与道具结果
   narrative/finalization.ts    收束观察与独立接组交接

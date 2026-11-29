@@ -1,6 +1,6 @@
 {
   "id": "ancient.sovereign-rise",
-  "revision": "6.0.1",
+  "revision": "6.1.2",
   "protocolVersion": 2,
   "originRoles": [
     "home",
@@ -615,9 +615,12 @@
           "situation": "{{base}}已有寨主与部众驻守，屋舍和渡船失修。",
           "actions": "主角在寨外暂时安置同行者，率部众尝试进寨：以攻寨要挟寨主进行谈判。",
           "outcome": {
-            "result": "主角与寨主约定共同驻守，部众进入旧渡寨安家，众人协同避难者修复屋舍和渡船，生活安定。",
+            "result": "主角与寨主约定共同驻守，部众进入旧渡寨安家。",
             "nextEventIds": [
               "base-recognition"
+            ],
+            "grantItems": [
+              "command-tally"
             ]
           },
           "worldCardRefs": [
@@ -629,17 +632,18 @@
         {
           "id": "base-recognition",
           "kind": "scene",
-          "entry": "部众已经取得旧渡寨，县署追索寨中的逃户与避难者。",
-          "situation": "{{magistrate}}派县军来到寨外，要求交出逃户并恢复征发。",
-          "actions": "主角率部在寨门和渡岸布防，组织住处与生计的防护，派人同县署来使交涉。",
+          "entry": "主角与部众已在旧渡寨安家。",
+          "situation": "旧渡船吃水不稳，两岸乡民陆续回来赶渡。",
+          "actions": "主角和寨中人经营渡口，照应过渡者与同行者在寨中的生计。",
+          "worldCardRefs": [
+            "ancient.geography.roads_and_waterways",
+            "ancient.culture.market_and_craft"
+          ],
           "outcome": {
-            "result": "主角守住旧渡寨；县军暂时撤离。",
+            "result": "主角与寨中人开始共同经营渡口。",
             "observationScope": "act",
             "endsFlow": true,
-            "nextFlowIds": [],
-            "grantItems": [
-              "command-tally"
-            ]
+            "nextFlowIds": []
           },
           "lifeBefore": {
             "minYears": 1,
@@ -846,12 +850,7 @@
           "worldCardRefs": [
             "ancient.culture.household_and_clan",
             "ancient.domain.military.prisoners_retreat"
-          ],
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          }
+          ]
         },
         {
           "id": "county-setback",
@@ -870,12 +869,7 @@
           "worldCardRefs": [
             "ancient.culture.household_and_clan",
             "ancient.domain.military.prisoners_retreat"
-          ],
-          "lifeBefore": {
-            "minYears": 1,
-            "maxYears": 2,
-            "purpose": "aftermath"
-          }
+          ]
         }
       ]
     },
@@ -1264,12 +1258,7 @@
           "worldCardRefs": [
             "ancient.domain.military.prisoners_retreat",
             "ancient.culture.household_and_clan"
-          ],
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          }
+          ]
         }
       ]
     },
@@ -1466,12 +1455,7 @@
           },
           "worldCardRefs": [
             "ancient.domain.military.training_command"
-          ],
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          }
+          ]
         }
       ]
     },
@@ -2257,12 +2241,7 @@
           },
           "worldCardRefs": [
             "ancient.culture.household_and_clan"
-          ],
-          "lifeBefore": {
-            "minYears": 2,
-            "maxYears": 4,
-            "purpose": "aftermath"
-          }
+          ]
         },
         {
           "id": "west-retirement",
@@ -2348,12 +2327,7 @@
           "worldCardRefs": [
             "ancient.domain.sovereignty.postwar_order",
             "ancient.domain.court.audience_appointment"
-          ],
-          "lifeBefore": {
-            "minYears": 4,
-            "maxYears": 7,
-            "purpose": "aftermath"
-          }
+          ]
         },
         {
           "id": "new-reign-years",
@@ -2492,12 +2466,7 @@
           "worldCardRefs": [
             "ancient.domain.military.training_command",
             "ancient.domain.military.logistics_morale"
-          ],
-          "lifeBefore": {
-            "minYears": 4,
-            "maxYears": 7,
-            "purpose": "aftermath"
-          }
+          ]
         },
         {
           "id": "minister-handover",
@@ -2535,12 +2504,7 @@
           },
           "worldCardRefs": [
             "ancient.culture.household_and_clan"
-          ],
-          "lifeBefore": {
-            "minYears": 9,
-            "maxYears": 16,
-            "purpose": "aftermath"
-          }
+          ]
         }
       ],
       "assetRoles": [

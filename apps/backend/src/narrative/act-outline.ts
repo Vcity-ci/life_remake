@@ -23,6 +23,7 @@ const eventBackgroundSchema = z.object({
 }).strict();
 export const eventActPreparationSchema = eventBackgroundSchema.extend({
   flowBindings: z.array(z.object({ roleId: text, name: text }).strict()),
+  introductions: z.array(z.object({ roleId: text }).strict()),
   characterInitialStates: z.array(z.object({ roleId: text, goal: text.optional(), forces: text.optional(), relationships: text.optional(),
     role: text.optional(), livelihood: text.optional(), locationRoleId: text.optional(), temporaryCondition: text.optional() }).strict())
 }).strict();
@@ -56,9 +57,9 @@ export function normalizeNarrativeActOutline(value: unknown, actId?: string): Na
 export function parseEventActPreparation(value: unknown, actId: string,
   standards: { objective: string; closureMeaning: string },
   availableRules: NonNullable<NarrativeActOutline["worldRules"]> = []): NarrativeActPreparationResult {
-  const { flowBindings, characterInitialStates, ...background } = eventActPreparationSchema.parse(value);
+  const { flowBindings, characterInitialStates, introductions, ...background } = eventActPreparationSchema.parse(value);
   const worldRules = [...new Map(availableRules.map(rule => [rule.id, { ...rule }])).values()];
-  return { outline: { ...background, format: "event_background", actId, revision: 1, ...standards, worldRules }, flowBindings, characterInitialStates };
+  return { outline: { ...background, format: "event_background", actId, revision: 1, ...standards, worldRules }, flowBindings, characterInitialStates, introductions };
 }
 
 /** Only hosting materials are model-authored; IF standards remain the authority. */

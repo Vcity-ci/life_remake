@@ -184,7 +184,7 @@ test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在�
       const tool = apiPath === "/responses" ? payload.tools[0] : payload.tools[0].function;
       assert.deepEqual(tool.parameters.properties.decision.enum, finalAct ? ["ongoing", "run_ended"] : ["ongoing", "act_closed"]);
       const text = JSON.stringify(apiPath === "/responses" ? payload.input : payload.messages);
-      assert.equal(text.includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), finalAct);
+      assert.equal(text.includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[2].endingDirections!.closureBoundary!), finalAct);
       assert.equal(text.includes("本幕 IF 结局标准"), finalAct);
       assert.ok(!text.includes("本幕序位"));
       assert.ok(!text.includes("IF 人生成长方向"));
@@ -212,7 +212,7 @@ test("两种 provider 的观察工具与固定前缀一致，IF 结局边界在�
     assert.ok(stable(captured[0]).includes(card.closureMeaning));
     const fixed = (payload: any) => apiPath === "/responses" ? payload.instructions : payload.messages[0].content;
     assert.equal(fixed(captured[0]), fixed(captured[1]));
-    assert.equal(String(fixed(captured[0])).includes(run.storyPackSnapshot!.acts[2].endingDirections!.closureBoundary!), false);
+    assert.equal(String(fixed(captured[0])).includes((run.storyPackSnapshot as import("@reroll/shared").NarrativeStoryPackDefinition).acts[2].endingDirections!.closureBoundary!), false);
     assert.doesNotMatch(JSON.stringify([fixed(captured[0]), captured[0].tools]), /run_ended|endingPolarity|lifeStatus|deathCause|整局|结局/);
     const last = definition.mainlineActs!.at(-1)!;
     const outline = parseNarrativeActWorldCard(hostingFixture(), last.id, { objective: last.objective!, closureMeaning: last.closureMeaning! });
@@ -268,7 +268,7 @@ test("展示档案变化不改变最终正文请求；唯一同名登记和实�
     const choice = payload.tools.find((tool: any) => tool.function.name === "render_choice_prose").function;
     assert.deepEqual(choice.parameters.properties.optionOverrides.items.required, ["id", "label", "description"]);
     assert.equal(choice.parameters.properties.optionOverrides.items.properties.abilityRefs, undefined);
-    return reply("render_scene_prose", { narrative: "你与故友骑马离营。", nextClock: "hold", participants: [{ characterRef: "new", name: "故友" }],
+    return reply("render_scene_prose", { attributeChange: { stat: "intelligence", direction: "up" }, narrative: "你与故友骑马离营。", nextClock: "hold", participants: [{ characterRef: "new", name: "故友" }],
       assetUpdates: { locations: [{ ref: "new", name: "旧营", current: true }], abilities: [{ ref: "new", name: "骑术" }] },
       assetActivity: { locationIds: ["旧营"], abilityIds: ["骑术"], currentLocationId: "旧营" } });
   });
@@ -296,7 +296,7 @@ test("正文活动纠正不补回前端全目录；伪造 ID 仍被拒绝", asyn
   const captured: any[] = [];
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
     captured.push(payload);
-    return reply("render_scene_prose", { narrative: "你到达旧营。", nextClock: "advance", participants: [],
+    return reply("render_scene_prose", { attributeChange: { stat: "intelligence", direction: "up" }, narrative: "你到达旧营。", nextClock: "advance", participants: [],
       assetUpdates: { locations: [], abilities: [] },
       assetActivity: { locationIds: captured.length === 1 ? ["location:invented"] : [], abilityIds: [] } });
   });
@@ -314,7 +314,7 @@ test("展示归并、撤下或同名歧义不阻塞正文的名称活动登记",
   const requests: any[] = [];
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
     requests.push(payload);
-    return reply("render_scene_prose", { narrative: "你与周什长回到西岭关马道口。", nextClock: "advance", participants: [{ characterRef: "周什长" }],
+    return reply("render_scene_prose", { attributeChange: { stat: "intelligence", direction: "up" }, narrative: "你与周什长回到西岭关马道口。", nextClock: "advance", participants: [{ characterRef: "周什长" }],
       assetUpdates: { locations: [], abilities: [] },
       assetActivity: { locationIds: ["西岭关马道口"], currentLocationId: "西岭关马道口", abilityIds: [] } });
   });
@@ -356,7 +356,7 @@ test("真实驿亭故障回放：本次新登记与当前活动同名时只分�
   let requests = 0;
   t.mock.method(OpenAI.Chat.Completions.prototype, "create", async () => {
     requests++;
-    return reply("render_scene_prose", { narrative: "你与周什长从马道口到达关外驿亭。", nextClock: "hold", participants: [{ characterRef: "周什长", name: "周什长" }],
+    return reply("render_scene_prose", { attributeChange: { stat: "intelligence", direction: "up" }, narrative: "你与周什长从马道口到达关外驿亭。", nextClock: "hold", participants: [{ characterRef: "周什长", name: "周什长" }],
       assetUpdates: { locations: [{ ref: "马道口" }, { ref: "关外驿亭" }], abilities: [] },
       assetActivity: { locationIds: ["马道口", "关外驿亭"], abilityIds: [], currentLocationId: "关外驿亭" } });
   });

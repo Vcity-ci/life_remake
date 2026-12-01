@@ -1,0 +1,402 @@
+{
+  "version": 10,
+  "worldId": "modern",
+  "storyBible": "蓝星东洲，2027年深秋。经济仍在增长，却已进入机会重组与安全感下降并存的阶段：教育资源集中，就业受产业转型与生成式 AI 改写，住房、医疗和照料成本影响家庭选择，平台让个人被看见也让声誉更脆弱。高速交通和远程协作扩大迁移半径，城市之间、稳定职业与新行业之间形成不同生活答案。学生、求职、升学、婚姻与成就是常见入口而非固定关卡；人物也可能创业、转行、照料家人、远行、创作或拒绝主流答案。本局优先兑现玩家人设真正想体验的生活命题。",
+  "opening": {
+    "earlyLife": {
+      "maxAge": 3
+    }
+  },
+  "worldCards": [],
+  "progression": {
+    "lifeGrowthActions": {
+      "physique": ["自我锻炼，精进体魄"],
+      "charisma": ["参与人际交往，精进魅力"],
+      "intelligence": ["思考前途、学习与增长见识"],
+      "fortune": ["回顾过往际遇，发现并把握机缘"],
+      "family": ["经营生计，改善家境"]
+    },
+    "backgroundPacing": {
+      "minYears": 1,
+      "maxYears": 3
+    },
+    "statTiers": {
+      "lowMax": 8,
+      "developingMax": 18,
+      "steadyMax": 32,
+      "highMin": 48,
+      "overrides": {
+        "physique": {
+          "lowMax": 4,
+          "developingMax": 18,
+          "steadyMax": 32,
+          "highMin": 48
+        }
+      },
+      "survival": {
+        "lowMax": 8,
+        "highMin": 22,
+        "overrides": {
+          "physique": {
+            "lowMax": 4,
+            "highMin": 22
+          }
+        }
+      }
+    },
+    "statTierPresentation": {
+      "intelligence": {
+        "low": "学思未定",
+        "developing": "初具见识",
+        "steady": "融会贯通",
+        "advanced": "通达世务",
+        "high": "见微知著"
+      },
+      "charisma": {
+        "low": "拘谨青涩",
+        "developing": "相处有方",
+        "steady": "待人得体",
+        "advanced": "善聚人心",
+        "high": "众望所归"
+      },
+      "family": {
+        "low": "家计维艰",
+        "developing": "薄有依靠",
+        "steady": "家境可持",
+        "advanced": "根基深厚",
+        "high": "根基丰足"
+      },
+      "fortune": {
+        "low": "时运未至",
+        "developing": "偶得机缘",
+        "steady": "机缘恰逢",
+        "advanced": "顺势多助",
+        "high": "顺势而起"
+      },
+      "physique": {
+        "low": "体弱易倦",
+        "developing": "身健耐劳",
+        "steady": "精力充沛",
+        "advanced": "精力充沛",
+        "high": "身心康健"
+      }
+    },
+    "actGateThresholds": [
+      {
+        "opening": 12,
+        "escalation": 14,
+        "pressure": 16,
+        "climax": 18
+      },
+      {
+        "opening": 23,
+        "escalation": 24,
+        "pressure": 25,
+        "climax": 26
+      },
+      {
+        "opening": 32,
+        "escalation": 33,
+        "pressure": 34,
+        "climax": 35
+      }
+    ],
+    "survival": {
+      "startAge": 4,
+      "graceYears": 3,
+      "stages": [
+        {
+          "id": "child",
+          "label": "幼年",
+          "ageStageIds": [
+            "child"
+          ],
+          "baseCrisisRisk": 0.04,
+          "additionalYearRisk": 0.03,
+          "maxCrisisRisk": 0.14
+        },
+        {
+          "id": "youth",
+          "label": "青年",
+          "ageStageIds": [
+            "youth"
+          ],
+          "baseCrisisRisk": 0.06,
+          "additionalYearRisk": 0.04,
+          "maxCrisisRisk": 0.22
+        },
+        {
+          "id": "adult",
+          "label": "成年",
+          "ageStageIds": [
+            "prime",
+            "middle"
+          ],
+          "baseCrisisRisk": 0.08,
+          "additionalYearRisk": 0.05,
+          "maxCrisisRisk": 0.3
+        },
+        {
+          "id": "elder",
+          "label": "晚年",
+          "ageStageIds": [
+            "elder"
+          ],
+          "baseCrisisRisk": 0.12,
+          "additionalYearRisk": 0.06,
+          "maxCrisisRisk": 0.42
+        }
+      ],
+      "recovery": {
+        "successRateByTier": {
+          "low": 0.25,
+          "steady": 0.55,
+          "high": 1
+        },
+        "restoreBuffer": 5
+      },
+      "familyPhysiqueSupport": {
+        "low": {
+          "outcomes": [
+            {
+              "delta": -1,
+              "weight": 20
+            },
+            {
+              "delta": 0,
+              "weight": 60
+            },
+            {
+              "delta": 1,
+              "weight": 20
+            }
+          ]
+        },
+        "steady": {
+          "outcomes": [
+            {
+              "delta": 0,
+              "weight": 60
+            },
+            {
+              "delta": 1,
+              "weight": 40
+            }
+          ]
+        },
+        "high": {
+          "outcomes": [
+            {
+              "delta": 0,
+              "weight": 45
+            },
+            {
+              "delta": 1,
+              "weight": 45
+            },
+            {
+              "delta": 2,
+              "weight": 10
+            }
+          ]
+        }
+      }
+    },
+    "completion": {
+      "requireCommittedDirection": true,
+      "requireDecisionConsequence": true,
+      "requireClimax": true,
+      "requirePayoff": true,
+      "requireResolvedCoreFacts": true,
+      "requireNoActiveScene": true,
+      "minCompletedSceneInstances": 3,
+      "requireAllMainlineActs": true
+    },
+    "gates": {
+      "opening": {
+        "weights": {
+          "intelligence": 0.342,
+          "charisma": 0.3,
+          "family": 0.142,
+          "fortune": 0.133,
+          "physique": 0.083
+        },
+        "threshold": 6
+      },
+      "escalation": {
+        "weights": {
+          "intelligence": 0.342,
+          "charisma": 0.3,
+          "family": 0.142,
+          "fortune": 0.133,
+          "physique": 0.083
+        },
+        "threshold": 13
+      },
+      "pressure": {
+        "weights": {
+          "intelligence": 0.342,
+          "charisma": 0.3,
+          "family": 0.142,
+          "fortune": 0.133,
+          "physique": 0.083
+        },
+        "threshold": 19
+      },
+      "climax": {
+        "weights": {
+          "intelligence": 0.342,
+          "charisma": 0.3,
+          "family": 0.142,
+          "fortune": 0.133,
+          "physique": 0.083
+        },
+        "threshold": 27
+      }
+    },
+    "choiceDifficulties": [
+      16,
+      25,
+      34
+    ]
+  },
+  "threads": [],
+  "characters": [],
+  "lore": [],
+  "eventBindings": [],
+  "endingBlueprints": [
+    {
+      "id": "modern.world.good",
+      "worldId": "modern",
+      "polarity": "good",
+      "title": "自成生活",
+      "premise": "你获得了足以支撑理想的能力与关系，并把选择变成了可以继续的生活。",
+      "finalConflict": "回望本局已经完成的人生经历，确认人物最终保住、改变或失去了什么。",
+      "payoffFocus": "以本局事实、人物关系、能力、选择和代价为依据，不逐项复述账本。",
+      "epilogueFocus": "交代人物认可的成就、关系和生活如何共存。",
+      "statWeights": {
+        "intelligence": 0.22,
+        "charisma": 0.2,
+        "family": 0.18,
+        "fortune": 0.18,
+        "physique": 0.22
+      },
+      "requiredThreadIds": []
+    },
+    {
+      "id": "modern.world.normal",
+      "worldId": "modern",
+      "polarity": "normal",
+      "title": "人间有路",
+      "premise": "你没有得到所有答案，却守住了重要的人与继续前行的能力。",
+      "finalConflict": "回望本局已经完成的人生经历，确认人物最终保住、改变或失去了什么。",
+      "payoffFocus": "以本局事实、人物关系、能力、选择和代价为依据，不逐项复述账本。",
+      "epilogueFocus": "交代有限成果、真实遗憾和稳定下来的生活。",
+      "statWeights": {
+        "intelligence": 0.22,
+        "charisma": 0.2,
+        "family": 0.18,
+        "fortune": 0.18,
+        "physique": 0.22
+      },
+      "requiredThreadIds": []
+    },
+    {
+      "id": "modern.world.bad",
+      "worldId": "modern",
+      "polarity": "bad",
+      "title": "未竟人生",
+      "premise": "压力、失衡或选择的代价改变了原本的期待，但这段人生仍留下真实痕迹。",
+      "finalConflict": "回望本局已经完成的人生经历，确认人物最终保住、改变或失去了什么。",
+      "payoffFocus": "以本局事实、人物关系、能力、选择和代价为依据，不逐项复述账本。",
+      "epilogueFocus": "交代失去、转向以及人物曾经坚持的东西。",
+      "statWeights": {
+        "intelligence": 0.22,
+        "charisma": 0.2,
+        "family": 0.18,
+        "fortune": 0.18,
+        "physique": 0.22
+      },
+      "requiredThreadIds": []
+    }
+  ],
+  "worldCore": {
+    "identity": "信息密集、机会与压力并存的现代社会，个人选择总与家庭、组织、市场和城市环境相连。",
+    "laws": [
+      "时间、金钱、学历、健康与关系都是有限资源",
+      "制度提供机会也制造门槛",
+      "网络声誉与私人生活会相互影响"
+    ],
+    "powerStructure": "家庭、学校、公司、市场、平台、公共机构与社群分散掌握资源和评价权。",
+    "everydayLife": "学习、通勤、工作、消费、居住、恋爱、照料、社交与休息构成生活的真实重量。"
+  },
+  "socialForces": [
+    {
+      "id": "modern.family",
+      "label": "家庭与亲密关系",
+      "summary": "提供情感、照料和资源，也带来期待、边界与长期责任。",
+      "methods": [
+        "支持",
+        "劝说",
+        "照料",
+        "约束"
+      ]
+    },
+    {
+      "id": "modern.education",
+      "label": "教育与专业共同体",
+      "summary": "以知识、资格、作品和师友关系塑造能力与机会。",
+      "methods": [
+        "培养",
+        "评审",
+        "竞争",
+        "传承"
+      ]
+    },
+    {
+      "id": "modern.work",
+      "label": "职场与市场",
+      "summary": "通过岗位、资本、客户和行业规则分配机会，并要求持续交换。",
+      "methods": [
+        "招聘",
+        "投资",
+        "合作",
+        "淘汰"
+      ]
+    },
+    {
+      "id": "modern.institutions",
+      "label": "公共机构与规则",
+      "summary": "影响住房、医疗、司法、福利和公共生活，程序与个体处境并不总一致。",
+      "methods": [
+        "审批",
+        "服务",
+        "监管",
+        "救济"
+      ]
+    },
+    {
+      "id": "modern.peers",
+      "label": "同侪与公众",
+      "summary": "朋友、同学、同事、社群和舆论共同塑造认同、竞争与归属。",
+      "methods": [
+        "陪伴",
+        "比较",
+        "传播",
+        "排斥"
+      ]
+    },
+    {
+      "id": "modern.city",
+      "label": "城市与流动网络",
+      "summary": "地域、平台、交通和迁移不断带来新入口，也制造孤独和不稳定。",
+      "methods": [
+        "连接",
+        "迁移",
+        "聚集",
+        "挤压"
+      ]
+    }
+  ],
+  "mainlineFacts": []
+}

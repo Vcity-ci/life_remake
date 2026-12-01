@@ -1,54 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
-  <title id="title">Life Remake 叙事 Agent 完整运行链路</title>
-  <desc id="desc">边镇路线以本幕主持资料和唯一历史供应当前事件，正文及确定性结果提交后观察本幕或整局收束；继续时独立规划下一事件组。连续性只供展示，历史按时段异步压缩。</desc>
-  <style>
-    .canvas { fill: #111416; }
-    .panel { fill: #1a1f22; stroke: #3a4549; stroke-width: 1.5; }
-    .accent { fill: #c69a4b; }
-    .light { fill: #edf0ed; font-family: "Microsoft YaHei", Arial, sans-serif; font-size: 17px; font-weight: 700; }
-    .muted { fill: #afbab8; font-family: "Microsoft YaHei", Arial, sans-serif; font-size: 13px; }
-    .small { fill: #8e9996; font-family: "Microsoft YaHei", Arial, sans-serif; font-size: 12px; }
-    .line { stroke: #c69a4b; stroke-width: 2; fill: none; }
-    .soft { stroke: #687470; stroke-width: 1.5; fill: none; stroke-dasharray: 5 5; }
-    .tag { fill: #263035; }
-    .tagtext { fill: #d8e0da; font-family: Arial, sans-serif; font-size: 11px; font-weight: 700; }
-  </style>
-  <rect class="canvas" width="1200" height="500" rx="10"/>
-  <text x="54" y="48" class="light" font-size="24">边镇事件组：主持、提交、收束与独立接组</text>
-  <text x="54" y="75" class="muted">模型判断故事意义；引擎处理时间、数值、掷点、库存和可恢复提交。</text>
-  <path class="line" d="M224 190 H252 M422 190 H450 M620 190 H648 M818 190 H846 M1016 190 H1044"/>
-  <path class="accent" d="M248 184 L260 190 L248 196 Z M446 184 L458 190 L446 196 Z M644 184 L656 190 L644 196 Z M842 184 L854 190 L842 196 Z M1040 184 L1052 190 L1040 196 Z"/>
-  <g transform="translate(54 118)">
-    <rect class="panel" width="170" height="144" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="39" y="31">幕初资料</text><text class="muted" x="20" y="62">IF 与人工事件组</text><text class="muted" x="20" y="84">局势、人物与压力</text><text class="muted" x="20" y="106">适用制度原文</text><text class="small" x="20" y="130">整幕固定 · 按职责供应</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="990" viewBox="0 0 1080 990" role="img" aria-labelledby="title desc">
+  <title id="title">引擎调度的多 Agent 人生协作</title>
+  <desc id="desc">开局前创作助手补齐 IF。游玩时引擎调度叙事、属性结算、目标观察和幕间记忆；档案同步仅流向展示界面，不回传叙事。各职责按需要调用。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#171c1e"/><stop offset="1" stop-color="#0e1319"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8" fill="none" stroke="#c6a567" stroke-width="1.3"/></marker>
+    <marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#80a1b7" stroke-width="1.3"/></marker>
+    <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}.title{fill:#f2ecdc;font-size:27px;font-weight:600}.body{fill:#bcbdb5;font-size:21px}.small{fill:#aeb2af;font-size:18px}.tag{fill:#d7b574;font-size:18px;letter-spacing:2px}.card{fill:#20251f;stroke:#5f563f}.edge{fill:none;stroke:#c6a567;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1080" height="990" rx="20" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1078" height="988" rx="19" fill="none" stroke="#41443b"/>
+  <text x="38" y="43" class="tag">创作时 · 准备一条可玩的人生</text>
+  <g transform="translate(38 68)">
+    <rect class="card" width="360" height="126" rx="14"/>
+    <text x="24" y="41" class="title">创作助手</text>
+    <text x="24" y="77" class="body">世界 ＋ 奇遇 ＋ 作者目标</text>
+    <text x="24" y="106" class="small">按缺补齐 · 完整稿直接使用</text>
   </g>
-  <g transform="translate(252 118)">
-    <rect class="panel" width="170" height="144" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="39" y="31">故事历史</text><text class="muted" x="20" y="62">各时期大事概要</text><text class="muted" x="20" y="84">未覆盖实际对话</text><text class="muted" x="20" y="106">当前人物与节点</text><text class="small" x="20" y="130">同一历史入口 · 不叠档案</text>
+  <path d="M402 131H475" class="edge"/>
+  <g transform="translate(486 68)">
+    <rect class="card" width="556" height="126" rx="14"/>
+    <text x="24" y="41" class="title">定稿 IF ＋ 世界背景</text>
+    <text x="24" y="77" class="body">三段经历 · 各段素材与目标 · 全线文风</text>
+    <text x="24" y="106" class="small">创作内容进入游戏，创作对话留在创作阶段</text>
   </g>
-  <g transform="translate(450 118)">
-    <rect class="panel" width="170" height="144" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="39" y="31">正文与抉择</text><text class="muted" x="20" y="62">当前事件经历</text><text class="muted" x="20" y="84">玩家选完整取舍</text><text class="muted" x="20" y="106">结果落实确定成败</text><text class="small" x="20" y="130">明确同年／跨年交接</text>
+  <path d="M38 224H1042" stroke="#3b403d"/>
+  <path d="M764 198V280H540V286" class="edge" stroke-dasharray="5 6" opacity=".7"/>
+  <text x="38" y="263" class="tag">游玩时 · 点击继续，或作出抉择</text>
+  <rect x="370" y="294" width="340" height="74" rx="12" fill="#222925" stroke="#555f50"/>
+  <text x="540" y="325" text-anchor="middle" class="body">当前阶段材料 ＋ 主角</text>
+  <text x="540" y="353" text-anchor="middle" class="small">最新接续概述 ＋ 本段实际经历</text>
+  <path d="M540 373V410" class="edge"/>
+  <g transform="translate(38 422)">
+    <rect class="card" width="280" height="156" rx="14"/>
+    <text x="22" y="40" class="title">叙事 Agent</text>
+    <text x="22" y="77" class="body">日常 · 故事 · 关键选择</text>
+    <text x="22" y="108" class="body">已选行动的结果与结局</text>
+    <text x="22" y="137" class="small">选择前停下，等待玩家</text>
   </g>
-  <g transform="translate(648 118)">
-    <rect class="panel" width="170" height="144" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="39" y="31">结算与提交</text><text class="muted" x="20" y="62">属性、时间与道具</text><text class="muted" x="20" y="84">正文与掷点持久化</text><text class="muted" x="20" y="106">角色卡只供展示</text><text class="small" x="20" y="130">重试复用 · 不重掷</text>
+  <g transform="translate(370 422)">
+    <rect width="340" height="156" rx="14" fill="#363022" stroke="#d7b574" stroke-width="2"/>
+    <text x="170" y="45" text-anchor="middle" class="title">规则引擎 · 协作中心</text>
+    <text x="170" y="84" text-anchor="middle" class="body">时间 / 掷点 / 数值 / 保存</text>
+    <text x="170" y="120" text-anchor="middle" class="body">来源记录与失败恢复</text>
   </g>
-  <g transform="translate(846 118)">
-    <rect class="panel" width="170" height="144" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="39" y="31">收束观察</text><text class="muted" x="20" y="62">完整组后观察</text><text class="muted" x="20" y="84">本幕／整局结果</text><text class="muted" x="20" y="106">结局等级与生死</text><text class="small" x="20" y="130">不读取下一组候选</text>
+  <g transform="translate(762 422)">
+    <rect class="card" width="280" height="156" rx="14"/>
+    <text x="22" y="40" class="title">属性结算 Agent</text>
+    <text x="22" y="77" class="body">读取实际正文</text>
+    <text x="22" y="108" class="body">整理属性增减</text>
+    <text x="22" y="137" class="small">实际点数由引擎入账</text>
   </g>
-  <g transform="translate(1044 118)">
-    <rect class="panel" width="102" height="144" rx="8"/><circle class="accent" cx="22" cy="25" r="6"/>
-    <text class="light" x="17" y="62">接组规划</text><text class="muted" x="12" y="86">继续时调用</text><text class="muted" x="12" y="108">上一组结果</text><text class="small" x="12" y="130">只选下一组</text>
+  <path d="M360 500H328" class="edge" marker-start="url(#arrow)"/>
+  <path d="M720 500H752" class="edge" marker-start="url(#arrow)"/>
+  <path d="M540 588V624H178V678" class="edge" marker-start="url(#arrow)"/>
+  <path d="M540 588V678" class="edge" marker-start="url(#arrow)"/>
+  <path d="M540 624H902V678" fill="none" stroke="#80a1b7" stroke-width="2" marker-end="url(#blue)"/>
+  <g transform="translate(38 690)">
+    <rect class="card" width="280" height="156" rx="14"/>
+    <text x="22" y="40" class="title">目标观察 Agent</text>
+    <text x="22" y="77" class="body">判断阶段成果与生死</text>
+    <text x="22" y="108" class="body">依据已提交的经历</text>
+    <text x="22" y="137" class="small">故事／结果提交后</text>
   </g>
-  <path class="soft" d="M730 280 V306 H730 V318"/><path class="accent" d="M724 306 L730 318 L736 306 Z"/>
-  <g transform="translate(622 318)">
-    <rect class="panel" width="216" height="112" rx="8"/><circle class="accent" cx="24" cy="25" r="6"/>
-    <text class="light" x="40" y="31">Memory Curator</text><text class="muted" x="20" y="62">仅本时段原文</text><text class="muted" x="20" y="82">独立的大事概要</text><text class="small" x="20" y="102">异步 · 按来源精确替换</text>
+  <g transform="translate(400 690)">
+    <rect class="card" width="280" height="156" rx="14"/>
+    <text x="22" y="40" class="title">幕间记忆 Agent</text>
+    <text x="22" y="77" class="body">更新主角的最新处境</text>
+    <text x="22" y="108" class="body">接续概述承接下一段</text>
+    <text x="22" y="137" class="small">换幕时</text>
   </g>
-  <path class="soft" d="M622 374 H337 V280"/><path class="accent" d="M331 284 L337 272 L343 284 Z"/>
-  <text x="54" y="329" class="muted">观察收束 → 换幕或结局</text>
-  <text x="54" y="414" class="muted">下一段沿当前组或已选新组继续；历史只由概要与未覆盖原文供应。</text>
-  <rect class="tag" x="54" y="456" width="1092" height="24" rx="12"/><text class="tagtext" x="600" y="472" text-anchor="middle">WORLD PACK + TOOL CALLS + DETERMINISTIC ENGINE + ANONYMOUS SAVE</text>
+  <g transform="translate(762 690)">
+    <rect width="280" height="156" rx="14" fill="#1e272d" stroke="#5a7888"/>
+    <text x="22" y="40" class="title">档案同步 Agent</text>
+    <text x="22" y="77" class="body">人物 · 地点 · 本领</text>
+    <text x="22" y="108" class="body">批次更新可查看的档案</text>
+    <text x="22" y="137" class="small">仅供展示，不回传叙事</text>
+  </g>
+  <path d="M902 851V879" fill="none" stroke="#80a1b7" stroke-width="2" marker-end="url(#blue)"/>
+  <rect x="762" y="890" width="280" height="49" rx="10" fill="#19232a" stroke="#5a7888"/>
+  <text x="902" y="922" text-anchor="middle" class="body">玩家档案界面</text>
+  <text x="38" y="909" class="body">职责按需调度，可以共用同一模型服务。</text>
+  <text x="38" y="945" class="small">模型生成与判断，引擎管理规则和提交。</text>
 </svg>

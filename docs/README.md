@@ -1,29 +1,33 @@
-# 项目文档
+# Life Remake 文档
 
-公开仓库保留使用、配置、架构和内容创作所需文档。作者草稿、分支审读、历史试点、审计和模型验收记录保留在本地，由 `.gitignore` 排除。
+想先看看游戏？返回[产品首页](../README.md)。
 
-## 使用与维护
+## 玩家
+
+| 文档 | 你可以在这里找到 |
+| --- | --- |
+| [游玩指南](USAGE_FLOW.md) | 选择世界、创建角色、作出抉择、存档与查看结局 |
+| [八条人生路线](IF_CATALOG.md) | 三个世界的题材与路线特色 |
+| [模型与部署配置](CONFIG_GUIDE.md) | local／cloud 的连接方式、模型用量与数据保存 |
+
+## 创作者
+
+| 文档 | 你可以在这里找到 |
+| --- | --- |
+| [创作自己的 IF](IF_AUTHORING.md) | 创作广场、作品库、导出与补缺接口 |
+| [世界与 IF 内容合同](LIFE_RESTART.md#内容合同) | 当前字段、JSON 骨架及材料供应 |
+| [创作输入示例](../data/narratives/authoring-inputs/README.md) | 六条内置路线使用的世界、奇遇与目标输入 |
+
+## 开发者
 
 | 文档 | 内容 |
 | --- | --- |
-| [轻量三幕人生版本27](LIFE_RESTART.md) | 三段发展与目标、幕间概述、连续回合、通关继续、结算及展示同步 |
-| [使用流程](USAGE_FLOW.md) | 开局、准备、选择、存档与结局 |
-| [配置指南](CONFIG_GUIDE.md) | 模型服务、世界配置、存档与生效范围 |
-| [架构与运行链路](ARCHITECTURE.md) | 身世、幕初、事件提交、收束、接组与历史供应 |
-| [事件组实现](EVENT_FLOW_IMPLEMENTATION.md) | 事件协议、直接选择、检定、结果及接续 |
-| [世界资料与幕间背景](NARRATIVE_WORLD_CARD_DESIGN.md) | 世界、IF、事件材料与人物状态的分工 |
-| [仓库文件管理](REPOSITORY_HYGIENE.md) | 忽略规则、可复用验证脚本与本地运行产物 |
-| [提交前核对](GITHUB_RELEASE_CHECKLIST.md) | 暂存内容、构建和本地文件检查 |
-| [更新日志](CHANGELOG.md) | 已记录的版本变更 |
+| [多 Agent 协作架构](ARCHITECTURE.md) | 职责、调度、引擎裁决、记忆与展示隔离 |
+| [Docker 部署](DEPLOYMENT.md) | cloud 镜像、HTTPS反向代理、流式响应与数据卷 |
+| [人生循环与内容合同](LIFE_RESTART.md) | 生效版本、请求、提交、换幕、检定和终局 |
+| [前端说明](../apps/frontend/README.md) | 连接、界面状态、创作入口与旧存档显示 |
+| [仓库文件与数据](REPOSITORY_HYGIENE.md) | 源码、私有作品、凭据、构建产物与验证脚本 |
+| [发布前检查](GITHUB_RELEASE_CHECKLIST.md) | 链接、图片、构建与提交范围检查 |
+| [更新日志](CHANGELOG.md) | 带时间标记的历史变更 |
 
-## 内容创作
-
-版本27以世界与版本4 IF 为最小交付；下列事件组合同和 skill 保留供旧素材查阅，暂不作为新局必填流程。
-
-- [属性含义与天赋资质](STAT_TALENT_ALIGNMENT.md)：统一解释、作者定稿描述、旧数值机制及实际请求对照。
-- [创作 skill](../skills/if-story-authoring/SKILL.md)：与作者确认内容，再按合同与模板产出文件。
-- [世界合同](../skills/if-story-authoring/references/world-authoring.md)、[IF 合同](../skills/if-story-authoring/references/if-authoring.md)、[事件合同](../skills/if-story-authoring/references/event-authoring.md)。
-- [空白模板](../skills/if-story-authoring/assets/templates)与[单元片段](../skills/if-story-authoring/assets/templates/units)：按合同填入已确认内容，合并为完整文件后校验；逐鹿字段实例见三份合同。
-- [从小说与设定整理素材](NOVEL_DISTILLATION_GUIDE.md)：识别原作事实、世界规律及可改编的经历。
-
-实际世界和剧情文件位于 `data/`。本地作者表不属于运行材料；请求抓包、完整生成故事、存档和密钥不随仓库发布。
+当前新局使用运行版本29、世界合同10、IF合同5。旧实现通过 Git 历史查阅；保留的旧代码、素材及回归夹具不属于新局创作流程。

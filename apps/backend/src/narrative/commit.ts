@@ -1,6 +1,7 @@
 import type { NarrativeActCanon, NarrativeEpisodeRecord, StatKey } from "@reroll/shared";
 import type { InternalRunState } from "../engine.js";
 import { committedNarrativeSequence, retainNarrativeHistory } from "./history.js";
+import { hasLifeActs } from "./life-version.js";
 
 export interface NarrativeCommitDraft {
   turnId?: string;
@@ -36,7 +37,7 @@ export function commitNarrativeEpisode(run: InternalRunState, draft: NarrativeCo
     turnKind: draft.turnKind,
     ageFrom: draft.ageFrom,
     age: draft.age,
-    actId: draft.actId ?? (run.narrative.version === 27 || run.narrative.version === 28 ? run.narrative.lifeActId : undefined),
+    actId: draft.actId ?? (hasLifeActs(run.narrative) ? run.narrative.lifeActId : undefined),
     beat: draft.beat,
     routeId: draft.routeId,
     factionId: draft.factionId,

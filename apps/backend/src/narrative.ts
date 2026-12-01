@@ -49,6 +49,7 @@ import { normalizeNarrativeActOutline } from "./narrative/act-outline.js";
 import { committedNarrativeSequence, retainNarrativeHistory } from "./narrative/history.js";
 import { normalizeLastDailyLifeAction } from "./narrative/life.js";
 import { isLifeRestart, lifeRestartPromptPlan } from "./narrative/life-restart.js";
+import { hasLifeActs } from "./narrative/life-version.js";
 import { buildNarrativeStoryHistory, type NarrativeStoryHistory } from "./narrative/story-history.js";
 import { formatNarrativeActOutline, formatNarrativeActStableOutline } from "./narrative/act-outline.js";
 import { presetAssetStateProjection } from "./narrative/event-assets.js";
@@ -509,7 +510,7 @@ export function ensureNarrativeRunState(
   const defaults = createNarrativeRunState(enabled);
   if (!state) return defaults;
   // Historical snapshots remain read-only, including versions created by reverted work.
-  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22 && state.version !== 23 && state.version !== 24 && state.version !== 25 && state.version !== 26 && state.version !== 27 && state.version !== 28) return structuredClone(state);
+  if (state.version !== 18 && state.version !== 19 && state.version !== 20 && state.version !== 21 && state.version !== 22 && state.version !== 23 && state.version !== 24 && state.version !== 25 && state.version !== 26 && !hasLifeActs(state)) return structuredClone(state);
   const normalizeAge = (value: unknown): number => {
     const age = Number(value);
     if (!Number.isFinite(age)) return 0;
@@ -904,7 +905,7 @@ export function ensureNarrativeActRuntime(
   if (!next.statTierPresentation && world?.progression?.statTierPresentation) {
     next.statTierPresentation = structuredClone(world.progression.statTierPresentation);
   }
-  if (next.version === 27 || next.version === 28) {
+  if (hasLifeActs(next)) {
     const pack = (world as import("@reroll/shared").ResolvedNarrativeExperience | undefined)?.storyPack;
     if (pack?.version !== 4 && pack?.version !== 5) throw new Error("life_story_pack_version_invalid");
     next.lifeActId ??= pack.acts[0].id;

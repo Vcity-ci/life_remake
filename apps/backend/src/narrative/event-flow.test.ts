@@ -11,7 +11,8 @@ import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } 
 import { createRun, advanceWithDynamicNarrativeScene, applyDirectedClosureRequest, dynamicBackgroundAttributePolicy, approveNarrativeAttributeOutcome, settleNarrativeBackgroundOutcomes, toPublicMilestoneChoice, applyDirectNarrativeDecision, applyMilestoneDecisionAndAdvance, completeMilestoneDecision, resolveNarrativeStatTiers } from "../engine.js";
 import { loadNarrativeWorldDefinition, readContentBundle, validateNarrativeWorldFactContract } from "../content.js";
 import { contentBundleSchema } from "../schema.js";
-import { loadNarrativeStoryPack, validateNarrativeStoryPack } from "../story-packs.js";
+import { validateNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { ensureNarrativeActRuntime, ensureNarrativeRunState, buildNarrativePromptPlan } from "../narrative.js";
 import { generateDynamicNarrativeScene, generateNarrativeActWorldCard, observeNarrativeAct, planNextEventFlow, planNextEventUnit, settleDynamicNarrativeScene, renderDirectedDecisionNarrative, renderInterruptedBackground, type NarrativeContext } from "../ai.js";

@@ -1,4 +1,5 @@
 import type { NarrativeRunState } from "@reroll/shared";
+import { hasLifeActs } from "./life-version.js";
 
 export const NARRATIVE_HISTORY_LIMIT = 240;
 
@@ -10,8 +11,9 @@ export function retainNarrativeHistory<T>(
   const active = flow?.flowId && !flow.completedFlows.some(entry => entry.actId === flow.actId && entry.flowId === flow.flowId)
     ? new Set(flow.completed.filter(entry => entry.actId === flow.actId && entry.flowId === flow.flowId).map(entry => entry.sourceEventId))
     : new Set<string>();
-  if (state.version === 25 || state.version === 27 || state.version === 28) for (const episode of state.episodes ?? []) {
-    if (episode.actId === (state.version === 27 || state.version === 28 ? state.lifeActId : state.actRuntime?.actId)) {
+  const staged = state.version !== undefined && hasLifeActs({ version: state.version });
+  if (state.version === 25 || staged) for (const episode of state.episodes ?? []) {
+    if (episode.actId === (staged ? state.lifeActId : state.actRuntime?.actId)) {
       active.add(episode.sourceEventId); active.add(episode.id); active.add(`memory:${episode.sourceEventId}`);
     }
   }

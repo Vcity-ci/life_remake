@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import test from "node:test";
 import { createDefaultGameplayTuning, statMeanings, type BackgroundCard, type StatKey } from "@reroll/shared";
 import { mergeBuiltinCardCatalog, loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { createRun, approveNarrativeAttributeOutcome } from "../engine.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { buildNarrativePromptPlan } from "../narrative.js";

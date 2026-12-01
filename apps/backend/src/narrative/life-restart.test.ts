@@ -7,7 +7,8 @@ import { createRun, advanceWithDynamicNarrativeScene, dynamicSceneAttributePolic
 import { generateDynamicNarrativeScene, settleDynamicNarrativeScene, renderDirectedDecisionNarrative,
   parseLifeRestartProse, type DynamicNarrativeSceneInput, type NarrativeContext } from "../ai.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack, validateNarrativeStoryPack } from "../story-packs.js";
+import { validateNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { buildNarrativePromptPlan, ensureNarrativeActRuntime, ensureNarrativeRunState } from "../narrative.js";
 import { prepareActRequest, actPreparationMode } from "./act-preparation.js";

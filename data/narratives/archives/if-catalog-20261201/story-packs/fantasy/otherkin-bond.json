@@ -1,0 +1,90 @@
+{
+  "version": 2,
+  "id": "fantasy.otherkin-bond",
+  "revision": "1.3.0",
+  "worldId": "fantasy",
+  "name": "异族盟约",
+  "tagline": "跨越血脉与文明边界，在敌意中重写彼此的关系。",
+  "summary": "围绕异族身份、边境接触、文明误解与共同危机展开；不同族群内部也有分歧，主角可以是任何一方或夹在其间的人。",
+  "centralConflict": "两个文明因领地、资源与历史创伤走向全面冲突，双方内部都有人借恐惧扩大敌意，人物必须让跨族关系经受背叛、战争与共同危机的检验。",
+  "entryLens": "依据人设适配混血、俘虏、翻译、边民、使者、异族养子、敌方修士或意外共享力量与记忆等入口。",
+  "focusForceIds": [
+    "fantasy.species",
+    "fantasy.cities",
+    "fantasy.sects",
+    "fantasy.wanderers",
+    "fantasy.celestial"
+  ],
+  "acts": [
+    {
+      "id": "fantasy.otherkin-bond.contact",
+      "label": "相见",
+      "objective": "在一次真实冲突或互助中建立跨族群的个人关系与共同事实。",
+      "payoffMeaning": "人物拥有了另一文明中的名字、关系和必须回应的承诺。",
+      "worldCardRefs": [
+        "fantasy.snapshot.other_civilizations",
+        "fantasy.snapshot.three_rifts",
+        "fantasy.domain.civilization.first_contact",
+        "fantasy.domain.civilization.trade_oath",
+        "fantasy.domain.civilization.war_migration"
+      ],
+      "entryRequirements": {
+        "charisma": 9,
+        "physique": 8
+      }
+    },
+    {
+      "id": "fantasy.otherkin-bond.alliance",
+      "label": "结盟",
+      "objective": "围绕共同威胁或利益建立能够经受背叛风险的合作。",
+      "payoffMeaning": "人物成为双方都无法绕开的中介、代表或共同领袖。",
+      "worldCardRefs": [
+        "fantasy.snapshot.three_rifts",
+        "fantasy.snapshot.two_layers",
+        "fantasy.domain.civilization.trade_oath",
+        "fantasy.domain.civilization.war_migration",
+        "fantasy.domain.civilization.shared_order"
+      ],
+      "entryRequirements": {
+        "charisma": 16,
+        "physique": 14
+      }
+    },
+    {
+      "id": "fantasy.otherkin-bond.new-order",
+      "label": "共界",
+      "objective": "在战争、迁徙或天地异变中决定多个文明的长期边界。",
+      "payoffMeaning": "族群关系因人物的选择形成战争、联盟或全新的共同生活方式。",
+      "worldCardRefs": [
+        "fantasy.snapshot.two_layers",
+        "fantasy.snapshot.other_civilizations",
+        "fantasy.domain.civilization.war_migration",
+        "fantasy.domain.civilization.shared_order",
+        "fantasy.domain.civilization.trade_oath"
+      ],
+      "entryRequirements": {
+        "charisma": 24,
+        "physique": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次谈判失败、猜忌或局部冲突不等于盟约道路终结；报复已造成长期战争或背叛已毁掉信任基础时可提前坏结局。主要冲突终结而合作有限属于普通结局。",
+        "good": [
+          "建立尊重差异且能够处理冲突的长期盟约",
+          "让跨族群关系从个人奇迹变成可以延续的现实秩序"
+        ],
+        "normal": [
+          "终结主要冲突并留下有限合作，但旧怨与边界仍需后人维护"
+        ],
+        "bad": [
+          "在猜忌与报复中使冲突升级为长期战争",
+          "为证明单一身份而背叛真正信任自己的人"
+        ]
+      }
+    }
+  ],
+  "worldCardRefs": [
+    "fantasy.snapshot.other_civilizations",
+    "fantasy.snapshot.three_rifts",
+    "fantasy.snapshot.two_layers"
+  ]
+}

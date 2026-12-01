@@ -5,7 +5,7 @@ import { createDefaultGameplayTuning, statMeanings, type BackgroundCard, type Na
 import { createRun, dynamicBackgroundAttributePolicy, dynamicSceneAttributePolicy, advanceWithDynamicNarrativeScene, settleNarrativeInterval } from "../engine.js";
 import { generateDynamicNarrativeScene, settleDynamicNarrativeScene, renderDirectedDecisionNarrative, type DynamicNarrativeSceneInput, type NarrativeContext } from "../ai.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { ensureNarrativeActRuntime, buildNarrativePromptPlan } from "../narrative.js";
 import { attributeChangePolicy, validAttributeChange, type NarrativeAttributeChange } from "./attribute-change.js";

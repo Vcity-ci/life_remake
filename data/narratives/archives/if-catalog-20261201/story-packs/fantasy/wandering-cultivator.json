@@ -1,0 +1,90 @@
+{
+  "version": 2,
+  "id": "fantasy.wandering-cultivator",
+  "revision": "1.3.0",
+  "worldId": "fantasy",
+  "name": "散修天路",
+  "tagline": "没有宗门替你决定道路，便用每一次交易、结盟与对决走出来。",
+  "summary": "从边地生存和流动网络出发，围绕资源、信用、同伴与自创本领展开，最终形成不依附既有道统的道路。",
+  "centralConflict": "宗门、城邦与强大修士正在垄断修行资源，而持续扩大的劫难又迫使散修彼此依存，人物必须在被收编、被猎取与自建道路之间争取生存空间。",
+  "entryLens": "依据人设适配孤儿、行商护卫、逃宗弟子、异族旅人、落魄家族、被夺舍者或自行摸索力量的普通人。",
+  "focusForceIds": [
+    "fantasy.wanderers",
+    "fantasy.cities",
+    "fantasy.sects",
+    "fantasy.species",
+    "fantasy.uncanny"
+  ],
+  "acts": [
+    {
+      "id": "fantasy.wandering-cultivator.survival",
+      "label": "谋生",
+      "objective": "凭一项真实本领完成危险委托或交易，建立最初信用与伙伴关系。",
+      "payoffMeaning": "人物获得了能够自由行动的基本实力和可再次合作的人。",
+      "worldCardRefs": [
+        "fantasy.snapshot.mortal_life",
+        "fantasy.snapshot.cultivation_cost",
+        "fantasy.domain.cultivation.foundation",
+        "fantasy.domain.cultivation.spell_combat",
+        "fantasy.domain.city.foothold_service"
+      ],
+      "entryRequirements": {
+        "physique": 9,
+        "intelligence": 8
+      }
+    },
+    {
+      "id": "fantasy.wandering-cultivator.network",
+      "label": "结路",
+      "objective": "建立连接据点、商路、异族或散修群体的长期网络。",
+      "payoffMeaning": "人物成为一张关系网络的核心，而不再只是独行者。",
+      "worldCardRefs": [
+        "fantasy.snapshot.cultivation_cost",
+        "fantasy.snapshot.other_civilizations",
+        "fantasy.domain.civilization.trade_oath",
+        "fantasy.domain.city.resource_governance",
+        "fantasy.domain.cultivation.own_path"
+      ],
+      "entryRequirements": {
+        "physique": 16,
+        "intelligence": 14
+      }
+    },
+    {
+      "id": "fantasy.wandering-cultivator.own-dao",
+      "label": "立道",
+      "objective": "用自创本领和既有盟友应对一场足以吞没散修生存空间的危机。",
+      "payoffMeaning": "人物建立传承、自由共同体或一条不受旧道统垄断的新路。",
+      "worldCardRefs": [
+        "fantasy.snapshot.other_civilizations",
+        "fantasy.snapshot.mortal_life",
+        "fantasy.domain.cultivation.own_path",
+        "fantasy.domain.civilization.shared_order",
+        "fantasy.domain.city.long_order"
+      ],
+      "entryRequirements": {
+        "physique": 24,
+        "intelligence": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次争夺失败、暂时孤立或资源短缺不等于自由道路终结；积累已尽失、已被收编而放弃自由或已成为掠夺者时可提前坏结局。保住自由与声望但传承依赖本人属于普通结局。",
+        "good": [
+          "以信用、伙伴和自创道路建立可延续的散修秩序",
+          "获得自由而不把风险与代价全部留给弱者"
+        ],
+        "normal": [
+          "成为受人敬重的强大散修，但网络与传承仍依赖个人维系"
+        ],
+        "bad": [
+          "因失信、贪取资源或孤立无援而失去全部积累",
+          "被强大势力收编或成为自己曾经畏惧的掠夺者"
+        ]
+      }
+    }
+  ],
+  "worldCardRefs": [
+    "fantasy.snapshot.mortal_life",
+    "fantasy.snapshot.cultivation_cost",
+    "fantasy.snapshot.other_civilizations"
+  ]
+}

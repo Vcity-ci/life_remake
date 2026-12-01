@@ -1,6 +1,7 @@
 import type { NarrativeEpisodeRecord, NarrativeRunState, TurnRecord } from "@reroll/shared";
 import type { ConversationPromptMessage } from "../conversation.js";
 import { narrativeExperienceContent, type NarrativeExperienceContent } from "../narrative-memory.js";
+import { hasLifeActs, usesLatestLifeSummary } from "./life-version.js";
 
 export interface NarrativeStoryHistory {
   summary?: { id: string; text: string; coveredEpisodeIds: string[]; originCovered?: boolean };
@@ -13,17 +14,19 @@ export interface NarrativeStoryHistoryProjection {
   changes: NarrativeStoryHistory["episodes"];
 }
 
-/** Independent period summaries jointly replace exactly their covered dialogue. */
+/** Completed stages supply their handoff; current-stage prose remains complete. */
 export function buildNarrativeStoryHistory(
   state: Pick<NarrativeRunState, "episodes" | "memoryDigests"> & Partial<Pick<NarrativeRunState, "version" | "lifeActId" | "actCanon" | "actRuntime" | "memoryEntries">>,
   turnRecords: readonly TurnRecord[] = []
 ): NarrativeStoryHistory {
-  const staged = state.version === 27 || state.version === 28;
+  const staged = state.version !== undefined && hasLifeActs({ version: state.version });
+  const latest = state.version !== undefined && usesLatestLifeSummary({ version: state.version });
   const previousActs = (state.actCanon ?? []).filter(act => act.actId !== state.lifeActId).map(act => act.actId);
   const handoffs = staged ? previousActs.flatMap(id => state.memoryDigests.filter(entry =>
     entry.scope === "act" && entry.scopeId === id && entry.format === "effective_facts")) : [];
   const periods = staged ? [] : state.memoryDigests.filter(entry => entry.scope === "run");
-  const digests = [...handoffs, ...periods].filter(entry => entry.format === "effective_facts" && entry.summary.trim().length > 0);
+  const available = [...handoffs, ...periods].filter(entry => entry.format === "effective_facts" && entry.summary.trim().length > 0);
+  const digests = latest ? available.slice(-1) : available;
   const covered = new Set(digests.flatMap((digest) => digest.coveredEpisodeIds));
   const experiences = state.episodes.filter(episode => !staged || episode.actId === state.lifeActId).map((episode) => ({ episode,
     ...narrativeExperienceContent({ memoryEntries: state.memoryEntries ?? [] }, episode, turnRecords)

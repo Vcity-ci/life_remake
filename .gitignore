@@ -6,6 +6,11 @@ coverage/
 *.tsbuildinfo
 *.log
 
+# Local verification/experiment scripts; keep the reusable story exporter
+/scripts/*.mjs
+!/scripts/export-narrative-story.mjs
+/apps/frontend/tests/*.mjs
+
 # TypeScript output emitted beside frontend/shared sources by the current build
 /apps/frontend/src/**/*.js
 /apps/frontend/src/**/*.js.map
@@ -66,9 +71,15 @@ api-key.txt
 /docs/DEV_LOG.md
 /docs/TECHNICAL.md
 
-# README uses one selected screenshot; alternate captures stay local
+# Selected publication images only; captures and private sources remain local
 /docs/assets/readme/screenshots/*
-!/docs/assets/readme/screenshots/3badb820dfa99846396fb1babed6769d.png
+!/docs/assets/readme/screenshots/README.md
+!/docs/assets/readme/screenshots/life-story.jpg
+!/docs/assets/readme/screenshots/choose-life.jpg
+!/docs/assets/readme/screenshots/create-character.jpg
+!/docs/assets/readme/screenshots/life-ending.jpg
+!/docs/assets/readme/screenshots/create-life.jpg
+!/docs/assets/readme/screenshots/mobile-life.jpg
 
 # Local agent preferences; reusable project skills/instructions remain tracked
 /.agent/
@@ -80,6 +91,7 @@ api-key.txt
 
 # Local authoring skill; development aid, not project content
 /.trae/skills/author-if-event-flow/
+/.trae/skills/beautify-github-readme/
 
 # OS metadata and the legacy local file literally named .txt (not all *.txt)
 .DS_Store

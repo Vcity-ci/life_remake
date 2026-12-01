@@ -77,6 +77,8 @@ import { resolveNarrativeExperience } from "./narrative-experience.js";
 import { LIFE_RESTART_VERSION, isLifeRestart, isContinuousLife, continuousLifeFrame } from "./narrative/life-restart.js";
 import { finishContinuousLife, renderContinuousLifeEnding, endContinuousLife } from "./narrative/continuous-life.js";
 import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld, toPublicStoryPackOption } from "./story-packs.js";
+import { createLocalIfLibrary, withLocalIfBackground } from "./local-if-library.js";
+import { createLocalIfRouter } from "./local-if-router.js";
 import {
   attachTimelineChunk,
   applyDirectedMilestonePresentation,
@@ -164,6 +166,7 @@ dotenv.config({
 const app = express();
 const port = Number(process.env.PORT ?? "4000");
 const deployMode = getDeployMode();
+const localIfLibrary = createLocalIfLibrary();
 const debugModel = process.env.DEBUG_MODEL_CALLS === "1";
 const anonymousSessionCookie = "reroll_session";
 type NarrativeCallContext = Parameters<typeof generateYearNarrative>[3];
@@ -401,6 +404,17 @@ function resolveWorld(worlds: WorldConfig[], worldId: string): WorldConfig {
   }
   return found;
 }
+
+app.use("/api/game/local-if", createLocalIfRouter({
+  enabled: deployMode === "local", library: localIfLibrary, acquireSlot: acquireGlobalFlowSlot,
+  context: async req => {
+    const session = requireAnonymousSession(req);
+    const env = await getGameEnv(session.id);
+    if (!env || env.runtimeMode !== "local" || !env.localApiKey?.trim()) throw new Error("missing_game_environment_config");
+    const runtime = await readRuntimeConfig();
+    return { apiKey: resolveApiKey(env), providerConfig: resolveProviderConfig(env, runtime.cloud), promptPack: {}, usageScope: { sessionId: session.id } };
+  }
+}));
 
 function resolveDifficulty(list: DifficultyConfig[], id: string): DifficultyConfig {
   const found = list.find((d) => d.id === id);
@@ -1638,9 +1652,10 @@ async function runStartFlowUnlocked(
   const difficulty = resolveDifficulty(content.difficulties, body.difficultyId);
   const milestoneEventPool = flattenMilestoneEventPool(factionEvents);
   if (!baseNarrativeWorld || !body.storyPackId) throw new Error("story_pack_required");
-  const storyPack = await loadNarrativeStoryPack(baseNarrativeWorld, body.storyPackId, { lifeRestart: true });
+  const localWork = body.storyPackId.startsWith("local.") && deployMode === "local" ? await localIfLibrary.get(body.storyPackId) : undefined;
+  const storyPack = localWork?.storyPack ?? (!body.storyPackId.startsWith("local.") ? await loadNarrativeStoryPack(baseNarrativeWorld, body.storyPackId, { lifeRestart: true }) : undefined);
   if (!storyPack) throw new Error("story_pack_not_found");
-  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, storyPack, { lifeRestart: true });
+  const narrativeWorld = resolveNarrativeExperience(withLocalIfBackground(baseNarrativeWorld, localWork), storyPack, { lifeRestart: true });
 
   await clearSessionRuns(sessionId);
   const run = createRun(
@@ -1655,6 +1670,7 @@ async function runStartFlowUnlocked(
     body
   );
   run.narrative.version = LIFE_RESTART_VERSION;
+  if (localWork) run.localIfContent = { source: "local", ...(localWork.worldBackground !== undefined ? { worldBackground: localWork.worldBackground } : {}) };
   const providerConfig = resolveProviderConfig(env, runtime.cloud);
   const apiKey = resolveApiKey(env);
   if (debugModel) {
@@ -1765,10 +1781,14 @@ async function runStepFlowUnlocked(
     throw new Error("run_not_found");
   }
   if (run.narrative.enabled) {
-    const publishedWorld = await loadNarrativeWorldDefinition(run.worldId, { lifeRestart: true });
-    const publishedPack = publishedWorld && run.storyPackSnapshot
-      ? await loadNarrativeStoryPack(publishedWorld, run.storyPackSnapshot.id, { lifeRestart: true }) : undefined;
-    if (!publishedPack || run.storyPackSnapshot?.version !== 5 || run.narrative.version !== LIFE_RESTART_VERSION) throw new Error("run_version_read_only");
+    if (run.storyPackSnapshot?.version !== 5 || run.narrative.version !== LIFE_RESTART_VERSION) throw new Error("run_version_read_only");
+    if (run.localIfContent?.source === "local") {
+      if (deployMode !== "local") throw new Error("run_version_read_only");
+    } else {
+      const publishedWorld = await loadNarrativeWorldDefinition(run.worldId, { lifeRestart: true });
+      const publishedPack = publishedWorld ? await loadNarrativeStoryPack(publishedWorld, run.storyPackSnapshot.id, { lifeRestart: true }) : undefined;
+      if (!publishedPack) throw new Error("run_version_read_only");
+    }
   }
   const env = await getGameEnv(sessionId);
   if (!env) {
@@ -1795,7 +1815,7 @@ async function runStepFlowUnlocked(
   const resources = await loadGameResources(run.worldId);
   const { content, runtime, worldline, factions, factionEvents, narrativeWorld: baseNarrativeWorld } = resources;
   if (!baseNarrativeWorld || !run.storyPackSnapshot) throw new Error("story_pack_snapshot_required");
-  const narrativeWorld = resolveNarrativeExperience(baseNarrativeWorld, run.storyPackSnapshot, { lifeRestart: true });
+  const narrativeWorld = resolveNarrativeExperience(withLocalIfBackground(baseNarrativeWorld, run.localIfContent), run.storyPackSnapshot, { lifeRestart: true });
   const tuning = resolveGameplayTuning(content);
   const allocation = toStartAllocationConfig(tuning);
   const world = resolveWorld(content.worlds, run.worldId);

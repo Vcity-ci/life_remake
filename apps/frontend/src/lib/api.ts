@@ -1,6 +1,9 @@
 import type {
   AdminConfigPayload,
-  ContentBundle,
+  LocalIfPreview,
+  LocalIfDetail,
+  LocalIfWork,
+  LocalIfAuthoringRequest,
   CreateSaveResponse,
   CurrentGameRunResponse,
   GameEnvConfigResponse,
@@ -23,7 +26,7 @@ import type {
   SurvivalChoice
 } from "@reroll/shared";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || "";
 
 function gameFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_BASE}${path}`, { ...init, credentials: "include" });
@@ -116,34 +119,6 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
   return parseJson<BootstrapPayload>(res);
 }
 
-export async function fetchAdminConfig(): Promise<{ runtime: AdminConfigPayload["runtime"]; limits: ProviderLimits }> {
-  const res = await fetch(`${API_BASE}/api/admin/config`);
-  return parseJson<{ runtime: AdminConfigPayload["runtime"]; limits: ProviderLimits }>(res);
-}
-
-export async function saveAdminConfig(payload: AdminConfigPayload): Promise<{ runtime: AdminConfigPayload["runtime"]; limits: ProviderLimits }> {
-  const res = await fetch(`${API_BASE}/api/admin/config`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  return parseJson<{ runtime: AdminConfigPayload["runtime"]; limits: ProviderLimits }>(res);
-}
-
-export async function fetchAdminContent(): Promise<ContentBundle> {
-  const res = await fetch(`${API_BASE}/api/admin/content`);
-  return parseJson<ContentBundle>(res);
-}
-
-export async function saveAdminContent(payload: ContentBundle): Promise<ContentBundle> {
-  const res = await fetch(`${API_BASE}/api/admin/content`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  return parseJson<ContentBundle>(res);
-}
-
 export async function saveGameEnvironment(payload: {
   clientId: string;
   localApiKey?: string;
@@ -160,6 +135,23 @@ export async function saveGameEnvironment(payload: {
 export async function fetchModelUsage(): Promise<ModelUsageSummary> {
   const res = await gameFetch("/api/game/usage");
   return parseJson<ModelUsageSummary>(res);
+}
+
+export async function fetchLocalIfs(): Promise<{ works: PublicStoryPackOption[] }> {
+  return parseJson(await gameFetch("/api/game/local-if"));
+}
+export async function fetchLocalIf(id: string): Promise<LocalIfDetail> {
+  return parseJson(await gameFetch(`/api/game/local-if/${encodeURIComponent(id)}`));
+}
+export async function generateLocalIf(input: LocalIfAuthoringRequest): Promise<LocalIfPreview> {
+  return parseJson(await gameFetch("/api/game/local-if/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+}
+export async function saveLocalIf(input: LocalIfPreview): Promise<LocalIfWork> {
+  return parseJson(await gameFetch("/api/game/local-if", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+}
+export async function deleteLocalIf(id: string): Promise<void> {
+  const response = await gameFetch(`/api/game/local-if/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!response.ok) await parseJson(response);
 }
 
 export async function startRun(payload: {

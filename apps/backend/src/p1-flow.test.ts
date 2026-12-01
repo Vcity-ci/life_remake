@@ -8,7 +8,7 @@ import { ensureNarrativeActRuntime, buildNarrativePromptPlan } from "./narrative
 import { parseNarrativeActWorldCard, commitNarrativeActOutline } from "./narrative/act-outline.js";
 import { finishPendingNarrativeActEvent } from "./narrative/finalization.js";
 import { loadNarrativeWorldDefinition } from "./content.js";
-import { loadNarrativeStoryPack } from "./story-packs.js";
+import { loadNarrativeStoryPack } from "./narrative/legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
 import { parseNarrativeActObservation, prepareNarrativeOutcomeRequest, dynamicNarrativeRenderTools, parseDynamicNarrativeProse, renderDirectedDecisionNarrative, generateNarrativeActWorldCard, generateNarrativeTurnPlan, generateDynamicNarrativeScene, observeNarrativeAct, type NarrativeContext } from "./ai.js";
 import type { NarrativeTurnEnvelope } from "./narrative/turn.js";

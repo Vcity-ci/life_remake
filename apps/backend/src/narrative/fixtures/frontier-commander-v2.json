@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "id": "ancient.frontier-commander",
+  "revision": "3.2.0",
+  "eventFlowId": "ancient.frontier-commander",
+  "worldId": "ancient",
+  "name": "边镇将帅",
+  "tagline": "从边地军户走入军营，带起自己的部伍，亲自面对守边大战。",
+  "summary": "军户少年在边地遇险后从军，经历带队救援、合编出击与军议任职，随后以所得军职参加全面守边战争，在战后的封赏或失地处分中走向人生归宿。",
+  "centralConflict": "北方诸部争夺牧地、贸易与边境通道，从斥候潜入、游骑出掠逐渐发展为合军入侵。大衍西北边镇以关城、山口和渡路相互接应，军户与沿线百姓的生计依赖这些道路和驻地；守军必须在兵力、伤亡与军民安危之间承担守土的代价。",
+  "entryLens": "出生于西北边境的军户家庭。家境决定田产、牲畜、手艺或军中收入的多寡，家庭生活同驻防关城、山路和聚落往来相连。家中有一件用于军旅生活的实物，有一位熟悉守军的长辈或亲友。",
+  "acts": [
+    {
+      "id": "ancient.frontier-commander.service",
+      "label": "从戎",
+      "objective": "边地的巡哨与侵扰逐渐影响家庭和伙伴的生活，主角从军户孩子成长为能够应对危险的人，进入守军承担士兵职责。",
+      "payoffMeaning": "主角已正式入伍，并完成军中勤务。",
+      "worldCardRefs": [
+        "ancient.snapshot.frontier_pressure"
+      ],
+      "entryRequirements": {
+        "physique": 9,
+        "intelligence": 8
+      }
+    },
+    {
+      "id": "ancient.frontier-commander.command",
+      "label": "掌军",
+      "objective": "边境侵扰使守军需要能够带队的人。主角从同伍中接掌小队，在救援与合军作战中带领部众，形成相应的军职与事业位置。",
+      "payoffMeaning": "军议已经确定主角的军职，主角已接受相应职责继续服役。",
+      "worldCardRefs": [
+        "ancient.snapshot.frontier_pressure"
+      ],
+      "entryRequirements": {
+        "physique": 16,
+        "intelligence": 14
+      },
+      "endingDirections": {
+        "normal": [
+          "主角以实际军职作出守边贡献，完成交接后离军，归乡生计、亲友生活与晚年已有归宿。"
+        ],
+        "bad": [
+          "主角死亡，或部伍覆灭、遭到彻底清算，军旅事业实际败亡。"
+        ],
+        "closureBoundary": "留任、降职与正常交接离军各有后续；正常退役以归乡后的人生为依据。"
+      }
+    },
+    {
+      "id": "ancient.frontier-commander.frontier",
+      "label": "镇疆",
+      "objective": "北方诸部合军入侵，边镇军民面对关城、要道与家园的存亡。主角带领所属部伍承担守御与出击，战争中的功过改变其仕途，也将其带向功名或退居的人生归宿。",
+      "payoffMeaning": "主角的守边功过及相应任职已有结果，此后的人生已有归宿。",
+      "worldCardRefs": [
+        "ancient.snapshot.frontier_pressure"
+      ],
+      "entryRequirements": {
+        "physique": 24,
+        "intelligence": 21
+      },
+      "endingDirections": {
+        "good": [
+          "守边功业得到朝廷确认；主角受封显功或获准辞荣，经历此后的人事变化与晚年，功业与人生都有归宿。"
+        ],
+        "normal": [
+          "主角因失地承担军责、降职调任，此后完成余下服役并告老归乡，一生已有归宿。"
+        ],
+        "bad": [
+          "主角死亡，或部伍覆灭、遭到彻底清算，军旅事业实际败亡。",
+          "边镇陷落或军民遭受毁灭性损失，守边事业已经败亡。"
+        ],
+        "closureBoundary": "受封与辞荣均不单独决定人生等级；失地调任仍有余生；暂时退守求援仍在战争中，实际死亡或守边事业毁灭构成终局。"
+      }
+    }
+  ],
+  "worldCardRefs": [
+    "ancient.snapshot.nine_regions",
+    "ancient.domain.military.ranks_and_merit",
+    "ancient.culture.household_and_clan",
+    "ancient.geography.roads_and_waterways"
+  ]
+}

@@ -1,29 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">Life Remake — 可控叙事 Agent</title>
-  <desc id="hero-desc">引擎掌握规则，模型负责叙事。支持古代权谋、奇幻世界和现代都市的 AI 人生游戏。</desc>
-  <style>
-    .canvas { fill: #111416; }
-    .light { fill: #edf0ed; font-family: "Microsoft YaHei", Arial, sans-serif; font-weight: 700; }
-    .dim { fill: #8b949e; font-family: "Microsoft YaHei", Arial, sans-serif; }
-    .title { fill: #c69a4b; font-family: Georgia, "Times New Roman", "Microsoft YaHei", serif; font-weight: 700; }
-    .line { stroke: #c69a4b; fill: none; }
-    .pill { fill: #1a1f22; stroke: #394246; stroke-width: 1; }
-    .pill-text { fill: #b8c1be; font-family: "Microsoft YaHei", Arial, sans-serif; font-size: 14px; }
-  </style>
-  <rect class="canvas" width="1200" height="420" rx="10"/>
-  <path class="line" opacity=".3" d="M100 48 H1100 M100 372 H1100"/>
-  <path class="line" opacity=".35" d="M100 48 L100 64 M100 48 L116 48 M1100 48 L1100 64 M1100 48 L1084 48 M100 372 L100 356 M100 372 L116 372 M1100 372 L1100 356 M1100 372 L1084 372"/>
-  <text x="600" y="150" text-anchor="middle" class="title" font-size="68" letter-spacing="6">Life Remake</text>
-  <path class="line" opacity=".5" d="M430 174 H770"/>
-  <text x="600" y="226" text-anchor="middle" class="light" font-size="30" letter-spacing="8">真正可控的叙事 Agent</text>
-  <text x="600" y="268" text-anchor="middle" class="dim" font-size="18" letter-spacing="3">引擎掌握规则 · 模型负责故事 · 选择留在此后的人生</text>
-  <g transform="translate(348 300)">
-    <rect class="pill" width="150" height="38" rx="19"/><text class="pill-text" x="75" y="25" text-anchor="middle">古代权谋</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">Life Remake · 选择你的下一世，让 AI 续写这一生</title>
+  <desc id="desc">AI 人生重开游戏。选择世界、角色与天赋，经历成长与抉择，或创作自己的人生路线。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1f211e"/><stop offset="1" stop-color="#0d131b"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#c5a15a" stop-opacity=".16"/><stop offset="1" stop-color="#c5a15a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gold"><stop stop-color="#f0d99c"/><stop offset="1" stop-color="#b58a3d"/></linearGradient>
+    <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}.light{fill:#f4eedf}.muted{fill:#b5b2a7}.gold{fill:#dbb96c}</style>
+  </defs>
+  <rect width="1200" height="390" rx="22" fill="url(#bg)"/>
+  <ellipse cx="920" cy="180" rx="320" ry="260" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="388" rx="21" fill="none" stroke="#494235"/>
+  <path d="M56 59H1144M56 334H1144" stroke="#554831" stroke-opacity=".5"/>
+  <text x="58" y="110" class="gold" font-size="17" letter-spacing="5">AI LIFE SIMULATOR</text>
+  <text x="54" y="183" class="light" font-size="65" font-weight="700" letter-spacing="1">Life Remake</text>
+  <text x="58" y="237" class="light" font-size="33" font-weight="600">选择你的下一世</text>
+  <text x="58" y="282" class="muted" font-size="25">让 AI 续写这一生。</text>
+  <path d="M790 114C948 92 827 209 1000 192S1018 274 1110 265" fill="none" stroke="url(#gold)" stroke-width="2" stroke-dasharray="6 7"/>
+  <g transform="translate(740 91)">
+    <rect width="180" height="61" rx="13" fill="#22251f" stroke="#776342"/>
+    <circle cx="29" cy="30" r="7" fill="#d9b66d"/>
+    <text x="50" y="39" class="light" font-size="25">此生起点</text>
   </g>
-  <g transform="translate(525 300)">
-    <rect class="pill" width="150" height="38" rx="19"/><text class="pill-text" x="75" y="25" text-anchor="middle">奇幻世界</text>
+  <g transform="translate(886 169)">
+    <rect width="245" height="61" rx="13" fill="#25261f" stroke="#887044"/>
+    <path d="M29 20L40 31L29 42L18 31Z" fill="none" stroke="#e5c27c" stroke-width="2"/>
+    <text x="54" y="39" class="light" font-size="25">你的关键抉择</text>
   </g>
-  <g transform="translate(702 300)">
-    <rect class="pill" width="150" height="38" rx="19"/><text class="pill-text" x="75" y="25" text-anchor="middle">现代都市</text>
+  <g transform="translate(794 251)">
+    <rect width="219" height="61" rx="13" fill="#22251f" stroke="#776342"/>
+    <path d="M23 27L29 19L35 27L29 39Z" fill="#d9b66d"/>
+    <text x="50" y="39" class="light" font-size="25">下一段人生</text>
   </g>
+  <text x="58" y="361" class="muted" font-size="17" letter-spacing="2">古代王朝 / 诡境仙途 / 现代都市</text>
+  <text x="1140" y="361" text-anchor="end" class="gold" font-size="17">游玩，也创作</text>
 </svg>

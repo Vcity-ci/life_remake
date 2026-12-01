@@ -1,90 +1,33 @@
 {
-  "version": 2,
+  "version": 5,
   "id": "fantasy.wandering-cultivator",
-  "revision": "1.3.0",
+  "revision": "2.0.0",
   "worldId": "fantasy",
   "name": "散修天路",
-  "tagline": "没有宗门替你决定道路，便用每一次交易、结盟与对决走出来。",
-  "summary": "从边地生存和流动网络出发，围绕资源、信用、同伴与自创本领展开，最终形成不依附既有道统的道路。",
-  "centralConflict": "宗门、城邦与强大修士正在垄断修行资源，而持续扩大的劫难又迫使散修彼此依存，人物必须在被收编、被猎取与自建道路之间争取生存空间。",
-  "entryLens": "依据人设适配孤儿、行商护卫、逃宗弟子、异族旅人、落魄家族、被夺舍者或自行摸索力量的普通人。",
-  "focusForceIds": [
-    "fantasy.wanderers",
-    "fantasy.cities",
-    "fantasy.sects",
-    "fantasy.species",
-    "fantasy.uncanny"
-  ],
   "acts": [
     {
-      "id": "fantasy.wandering-cultivator.survival",
-      "label": "谋生",
-      "objective": "凭一项真实本领完成危险委托或交易，建立最初信用与伙伴关系。",
-      "payoffMeaning": "人物获得了能够自由行动的基本实力和可再次合作的人。",
-      "worldCardRefs": [
-        "fantasy.snapshot.mortal_life",
-        "fantasy.snapshot.cultivation_cost",
-        "fantasy.domain.cultivation.foundation",
-        "fantasy.domain.cultivation.spell_combat",
-        "fantasy.domain.city.foothold_service"
-      ],
-      "entryRequirements": {
-        "physique": 9,
-        "intelligence": 8
-      }
+      "label": "坊市学徒",
+      "setting": "灵田、药铺与修器作坊：低阶修行者在其中谋生，能接触商路与遗迹消息；散修商队与坊市：流动修士、药商、修器者与异族交换灵药、矿石、法器与古法残篇；诡种：首次引气时随灵气入体，功法、身体、媒介与环境决定其显现形态；天枢旧盟下的宗门、城邦与修行家族：各掌功法、灵脉、洞府与矿脉，散修过境须守各家规矩。",
+      "development": "主角出身坊市药铺学徒，替药商分拣灵植、替修器匠人试火，从商队口中听来海路与仙山的传闻；某夜在药铺后院借一株灵草引气，诡种随之入体，显为能听见器物低语的异相。他不愿入宗门受束缚，也不肯把异相交给镇诡司，便以帮工换取残篇与指点，边学边攒盘缠，直到商队缺一名识药的散修押货。",
+      "goal": "成功引气入道，压下诡种初动，识得灵植器物与诸家规矩，攒下第一笔修行资财，并随商队踏上出坊市的路。",
+      "id": "fantasy.wandering-cultivator.act-1"
     },
     {
-      "id": "fantasy.wandering-cultivator.network",
-      "label": "结路",
-      "objective": "建立连接据点、商路、异族或散修群体的长期网络。",
-      "payoffMeaning": "人物成为一张关系网络的核心，而不再只是独行者。",
-      "worldCardRefs": [
-        "fantasy.snapshot.cultivation_cost",
-        "fantasy.snapshot.other_civilizations",
-        "fantasy.domain.civilization.trade_oath",
-        "fantasy.domain.city.resource_governance",
-        "fantasy.domain.cultivation.own_path"
-      ],
-      "entryRequirements": {
-        "physique": 16,
-        "intelligence": 14
-      }
+      "label": "海路行修",
+      "setting": "散修商队与坊市：沿城邦、海港、边地流转，交换灵药、矿石、法器与古法残篇；海外仙山：远离大陆宗门，经海路交换灵药、器物与修行见闻；自创法门：旧功法残篇、异族知识与自身经历可成新术，御器、近身、破阵与借地势施术各有用途；沧溟海眼：东洲海上扩张裂隙，异潮使海路、岛屿与里世界在潮汐中相互影响。",
+      "development": "主角随商队穿行海港与边地，在坊市里以辨器识药立足，与异族药商换得残篇与诡种压制之法，又搭海船上海外仙山求见闻。途中遇异潮误航，靠着诡种听器低语的本事辨出礁下诡域动静，救下整船人，也第一次看清里世界与海路重叠的样子。此后他不再照搬诸家功法，把异族药理、残篇术式与自己听器的经验拼成一套借地势施术的粗法，在商队护货与破阵中反复打磨。",
+      "goal": "以自创粗法在散修中闯出名号，诡种与功法初步相安，贯通海路诸港与仙山的人脉与资源，成为能独当一面的行修散人。",
+      "id": "fantasy.wandering-cultivator.act-2"
     },
     {
-      "id": "fantasy.wandering-cultivator.own-dao",
-      "label": "立道",
-      "objective": "用自创本领和既有盟友应对一场足以吞没散修生存空间的危机。",
-      "payoffMeaning": "人物建立传承、自由共同体或一条不受旧道统垄断的新路。",
-      "worldCardRefs": [
-        "fantasy.snapshot.other_civilizations",
-        "fantasy.snapshot.mortal_life",
-        "fantasy.domain.cultivation.own_path",
-        "fantasy.domain.civilization.shared_order",
-        "fantasy.domain.city.long_order"
-      ],
-      "entryRequirements": {
-        "physique": 24,
-        "intelligence": 21
-      },
-      "endingDirections": {
-        "closureBoundary": "一次争夺失败、暂时孤立或资源短缺不等于自由道路终结；积累已尽失、已被收编而放弃自由或已成为掠夺者时可提前坏结局。保住自由与声望但传承依赖本人属于普通结局。",
-        "good": [
-          "以信用、伙伴和自创道路建立可延续的散修秩序",
-          "获得自由而不把风险与代价全部留给弱者"
-        ],
-        "normal": [
-          "成为受人敬重的强大散修，但网络与传承仍依赖个人维系"
-        ],
-        "bad": [
-          "因失信、贪取资源或孤立无援而失去全部积累",
-          "被强大势力收编或成为自己曾经畏惧的掠夺者"
-        ]
-      }
+      "label": "潮头证道",
+      "setting": "沧溟海眼：裂隙持续扩张，异潮吞吐间海路、岛屿与里世界相互牵扯；自创法门：多年拼合与试错所得的完整术路，可御器、破阵、借地势；海外仙山与散修坊市：旧识与异族友人可提供灵药、器物与阵法助力；天枢旧盟下的势力：宗门与镇诡司在裂隙扩张中各怀打算，散修须在夹缝中自处。",
+      "development": "海眼异潮愈烈，宗门与镇诡司都想借裂隙行事，主角被夹在中间，昔日的商队旧识与仙山友人各来相邀。他索性不入任何一方，带着多年拼成的完整法门独赴潮头，以诡种听器、借海势布术，在异潮最深处与自身诡种、与扩张的裂隙一并了断因果，把散修一路所学尽数押上。",
+      "goal": "主角以散修之身修成大道，成为逍遥天地的上仙。",
+      "id": "fantasy.wandering-cultivator.act-3"
     }
   ],
-  "worldCardRefs": [
-    "fantasy.snapshot.mortal_life",
-    "fantasy.snapshot.cultivation_cost",
-    "fantasy.snapshot.other_civilizations"
-  ]
+  "tagline": "无宗无派，一介散修从坊市药铺走到沧溟潮头，把借来的残篇与自己的命，熬成一条逍遥天路。",
+  "summary": "承光二十七年秋，主角在宗门与城邦夹缝间的坊市长大，于药铺作坊里识灵植、辨器物，第一次引气便被诡种缠身。他不肯入宗门受规矩，也不肯投镇诡司做刀，只随散修商队走海路、上仙山，用旧法残篇、异族知识与自身遭遇拼出自创法门。诡种随修为加深而躁动，天枢旧盟松动、三处裂隙扩张，他一次次以命试法，在沧溟海眼的潮汐里看清里世界，也看清自己。最终他以散修之身踏破关口，成就逍遥天地的上仙。",
+  "style": "市井烟火与海上风涛交错的东方修真叙事；语言平实带江湖气，节奏由慢转急，以谋生细节铺垫，以破境斗法收束，题材偏漂泊求道与自我立法。"
 }

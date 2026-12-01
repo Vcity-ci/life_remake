@@ -215,6 +215,8 @@ export interface InternalRunState extends RunState {
   storyPackId?: string;
   storyPackRevision?: string;
   storyPackSnapshot?: NarrativeStoryPackSnapshot;
+  /** Local authoring provenance and authored background, copied by saves and branches. */
+  localIfContent?: { source: "local"; worldBackground?: string };
   pendingDirectedDecisionEffects?: Record<DecisionType, DirectedDecisionEffect>;
   pendingDirectedDecisionPolicy?: Record<DecisionType, PendingDirectedDecisionPolicy>;
   pendingDirectedDecisionDirections?: Record<DecisionType, StoryDirectionDefinition>;
@@ -1920,6 +1922,11 @@ export function ensureVisibleTurnRecords(run: InternalRunState, world: WorldConf
   run.turnRecords ??= [];
   const pendingChoice = toPublicMilestoneChoice(run);
   if (run.turnRecords.length > 0) {
+    // Restoring a save changes runId, hence option tokens. Keep the revealed
+    // unanswered choice on the current run's tokens without changing its story.
+    const revealedChoice = pendingChoice && [...run.turnRecords].reverse().find(record =>
+      record.choice?.sceneId === pendingChoice.sceneId && record.choice.revision === pendingChoice.revision && !record.choiceOutcome);
+    if (revealedChoice) revealedChoice.choice = pendingChoice;
     // Older runs can contain the visible event without the pending choice. Repair the
     // public projection only when the choice's own event has already been revealed.
     if (pendingChoice && !run.turnRecords.some((record) => (
@@ -4137,6 +4144,7 @@ export function toClientRun(run: InternalRunState): PublicRunState {
     goalCompletion: run.narrativeReservoir.queued.length === 0 && run.goalCompletion?.summary ? run.goalCompletion : undefined,
     worldId: run.worldId,
     storyPack: run.storyPackSnapshot ? {
+      ...(run.localIfContent ? { source: "local" as const } : {}),
       id: run.storyPackSnapshot.id,
       revision: run.storyPackSnapshot.revision,
       name: run.storyPackSnapshot.name,

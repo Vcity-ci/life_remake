@@ -4,6 +4,7 @@ import type { InternalRunState } from "../engine.js";
 import { formatNarrativeDialogue, narrativeExperienceContent } from "../narrative-memory.js";
 import { buildNarrativeStoryHistory } from "./story-history.js";
 import { narrativeActProse } from "./observation.js";
+import { hasLifeActs, usesLatestLifeSummary } from "./life-version.js";
 
 export interface NarrativeMemoryCurationWork {
   actId?: string;
@@ -14,6 +15,8 @@ export interface NarrativeMemoryCurationWork {
   episodeIds: string[];
   fromAge: number;
   episodes: Array<{ ageFrom?: number; age: number; narrative: string }>;
+  previousSummary?: Pick<NarrativeMemoryDigest, "id" | "summary" | "coveredEpisodeIds" | "fromAge" | "originCovered">;
+  latestHandoff?: boolean;
 }
 
 export interface NarrativeMemoryCurationResult { summary: string }
@@ -34,7 +37,7 @@ function compressionWindow(run: InternalRunState, uncovered: NarrativeEpisodeRec
 
 export function prepareNarrativeMemoryCuration(run: InternalRunState, retryEpisodeIds?: string[]): NarrativeMemoryCurationWork | undefined {
   // Lightweight stages have one explicit handoff; no periodic or catch-up jobs.
-  if (run.narrative.version === 27 || run.narrative.version === 28) return undefined;
+  if (hasLifeActs(run.narrative)) return undefined;
   if (run.story.mainlineCompleted && !run.ended) return undefined;
   const digests = run.narrative.memoryDigests.filter((digest) => digest.scope === "run" && digest.format === "effective_facts");
   const previous = digests.at(-1);
@@ -59,30 +62,47 @@ export function prepareNarrativeMemoryCuration(run: InternalRunState, retryEpiso
 
 /** Use immutable committed prose, including sources already covered by period digests. */
 export function prepareLifeActCuration(run: InternalRunState, actId: string): NarrativeMemoryCurationWork {
-  if ((run.narrative.version !== 27 && run.narrative.version !== 28) || run.narrative.lifeActId !== actId) throw new Error("life_act_curation_invalid");
+  if (!hasLifeActs(run.narrative) || run.narrative.lifeActId !== actId) throw new Error("life_act_curation_invalid");
   const episodes = run.narrative.episodes.filter(episode => episode.actId === actId);
   const last = episodes.at(-1);
   if (!last) throw new Error("life_act_source_missing");
+  const latestHandoff = usesLatestLifeSummary(run.narrative);
+  const previous = latestHandoff ? previousLifeSummary(run) : undefined;
   return { actId, purpose: "act_handoff", revision: run.narrative.memoryRevision,
-    throughEpisodeId: last.id, throughAge: last.age, fromAge: episodes[0].ageFrom ?? episodes[0].age,
+    throughEpisodeId: last.id, throughAge: last.age, fromAge: previous?.fromAge ?? episodes[0].ageFrom ?? episodes[0].age,
     episodeIds: episodes.map(episode => episode.id),
+    ...(latestHandoff ? { latestHandoff: true } : {}),
+    ...(previous ? { previousSummary: { id: previous.id, summary: previous.summary,
+      coveredEpisodeIds: [...previous.coveredEpisodeIds], fromAge: previous.fromAge, originCovered: previous.originCovered } } : {}),
     episodes: [{ age: last.age, narrative: narrativeActProse(run, actId) }] };
 }
 
+function previousLifeSummary(run: InternalRunState): NarrativeMemoryDigest | undefined {
+  const ids = run.narrative.actCanon.filter(act => act.actId !== run.narrative.lifeActId).map(act => act.actId);
+  return ids.flatMap(id => run.narrative.memoryDigests.filter(digest => digest.scope === "act" && digest.scopeId === id &&
+    digest.format === "effective_facts" && digest.summary.trim())).at(-1);
+}
+
 export function applyNarrativeMemoryCuration(run: InternalRunState, work: NarrativeMemoryCurationWork, result: NarrativeMemoryCurationResult): boolean {
-  if ((run.narrative.version === 27 || run.narrative.version === 28) && work.purpose !== "act_handoff") return false;
+  if (hasLifeActs(run.narrative) && work.purpose !== "act_handoff") return false;
   if (!result.summary.trim()) return false;
   if (work.actId && (run.narrative.lifeActId !== work.actId || run.narrative.memoryDigests.some(digest => digest.scope === "act" && digest.scopeId === work.actId))) return false;
   if (work.purpose !== "act_handoff" && run.narrative.memoryRevision !== work.revision) return false;
   if (work.purpose === "act_handoff" && run.narrative.episodes.filter(episode => episode.actId === work.actId).at(-1)?.id !== work.throughEpisodeId) return false;
+  if (usesLatestLifeSummary(run.narrative)) {
+    const previous = previousLifeSummary(run);
+    if (!work.latestHandoff || run.narrative.memoryRevision !== work.revision ||
+        previous?.id !== work.previousSummary?.id || previous?.summary !== work.previousSummary?.summary ||
+        JSON.stringify(previous?.coveredEpisodeIds) !== JSON.stringify(work.previousSummary?.coveredEpisodeIds)) return false;
+  }
   if (work.episodeIds.some((id) => !run.narrative.episodes.some((episode) => episode.id === id))) return false;
-  const coveredEpisodeIds = [...work.episodeIds];
+  const coveredEpisodeIds = [...new Set([...(work.previousSummary?.coveredEpisodeIds ?? []), ...work.episodeIds])];
   const digest: NarrativeMemoryDigest = {
     id: (work.purpose === "act_handoff" ? "act:" : "period:") + work.throughEpisodeId,
     scope: work.purpose === "act_handoff" ? "act" : "run", scopeId: work.actId,
     format: "effective_facts", revision: run.narrative.memoryRevision + 1,
     throughEpisodeId: work.throughEpisodeId, fromAge: work.fromAge, throughAge: work.throughAge, coveredEpisodeIds,
-    originCovered: coveredEpisodeIds.some((id) => run.narrative.episodes.some((entry) => entry.id === id && entry.turnKind === "origin")) || undefined,
+    originCovered: work.previousSummary?.originCovered || coveredEpisodeIds.some((id) => run.narrative.episodes.some((entry) => entry.id === id && entry.turnKind === "origin")) || undefined,
     summary: result.summary.trim(), activeFactIds: [], historicalFactIds: [], characterIds: [], updatedAt: Date.now()
   };
   run.narrative.memoryDigests.push(digest);

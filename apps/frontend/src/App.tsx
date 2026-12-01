@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { statNames, statMeanings } from "@reroll/shared";
 import type { CurrentGameRunResponse, ProviderConfig, ProviderLimits, PublicBackgroundCard, PublicRunState, PublicStoryPackOption, RunPhase, SaveSlotSummary, StartAllocationConfig, StatKey, Stats, StepAction, SurvivalChoice, TurnRecord } from "@reroll/shared";
-import { AdminPanel } from "./components/AdminPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { StartScreen } from "./components/StartScreen";
+import { EndingModal } from "./components/EndingModal";
+import { CreatorPanel } from "./components/CreatorPanel";
+import { endingSource, hasSeenEnding, rememberEnding, fameTitle } from "./lib/ending";
 import { FateArchiveContent, TalentArchive, type DecisionHistoryGroup } from "./components/FateArchive";
 import { NarrativeAssetChanges } from "./components/NarrativeAssets";
-import { StoryPackPickerModal } from "./components/StoryPackPickerModal";
 import {
   ApiError,
   createSaveSlot,
   deleteSaveSlot,
   fetchBootstrap,
+  fetchLocalIfs,
   fetchCurrentRun,
   fetchSaveSlots,
   recoverSaveSlot,
@@ -22,6 +26,8 @@ import {
   type GameStreamEvent
 } from "./lib/api";
 import { getOrCreateClientId, readLocalProviderConfig, writeLocalProviderConfig } from "./lib/localConfig";
+import { currentProviderConfig } from "./lib/connection";
+import { defaultPlayableWorld, isReadOnlyError, readOnlyMessage, statIcons, unpublishedRunReason, userErrorMessage } from "./lib/lifeUi";
 
 interface BootstrapState {
   deployMode: "local" | "cloud";
@@ -47,14 +53,6 @@ type StartOverrides = {
 
 const statLabels = statNames;
 
-const statIcons: Record<StatKey, string> = {
-  intelligence: "🧠",
-  charisma: "✨",
-  family: "🏠",
-  fortune: "🍀",
-  physique: "💪"
-};
-
 const defaultStats: Stats = {
   intelligence: 0,
   charisma: 0,
@@ -65,9 +63,7 @@ const defaultStats: Stats = {
 const statKeys: StatKey[] = ["intelligence", "charisma", "family", "fortune", "physique"];
 const statTierLabels = { low: "积累中", developing: "已有基础", steady: "运用自如", advanced: "颇有造诣", high: "出众" } as const;
 
-function rarityClass(r: PublicBackgroundCard["rarity"]): string {
-  return `rarity-${r}`;
-}
+function rarityClass(rarity: PublicBackgroundCard["rarity"]): string { return `rarity-${rarity}`; }
 
 function timelineKey(t: TurnRecord): string {
   return t.turnId;
@@ -92,14 +88,6 @@ function extractDeltaLabels(entry: Pick<TurnRecord, "statChanges">): string[] {
     }
   }
   return labels;
-}
-
-function fameTitle(fame: number): string {
-  if (fame < 20) return "无名之辈";
-  if (fame < 40) return "小有名气";
-  if (fame < 60) return "声名鹊起";
-  if (fame < 80) return "名动一方";
-  return "举世传奇";
 }
 
 function outcomeLabel(outcome: PublicRunState["outcome"]): string {
@@ -144,7 +132,6 @@ function makeStepRequestId(runId: string, action: StepAction, nonce: number, dec
 
 export default function App(): React.JSX.Element {
   const [bootstrap, setBootstrap] = useState<BootstrapState | null>(null);
-  const [runtimeMode, setRuntimeMode] = useState<"cloud" | "local">("local");
   const [worldId, setWorldId] = useState("ancient");
   const [storyPackId, setStoryPackId] = useState("");
   const [difficultyId, setDifficultyId] = useState("standard");
@@ -154,9 +141,13 @@ export default function App(): React.JSX.Element {
   const [run, setRun] = useState<PublicRunState | null>(null);
   const [status, setStatus] = useState("初始化中...");
   const [showSettings, setShowSettings] = useState(false);
-  const [showStoryPackPicker, setShowStoryPackPicker] = useState(false);
-  const [storyPackDraftId, setStoryPackDraftId] = useState("");
+  const [startStep, setStartStep] = useState<"route" | "character">("route");
+  const [showCreator, setShowCreator] = useState(false);
+  const [localWorks, setLocalWorks] = useState<PublicStoryPackOption[]>([]);
+  const [libraryError, setLibraryError] = useState("");
   const [envReady, setEnvReady] = useState(false);
+  const [connectionBusy, setConnectionBusy] = useState(false);
+  const [readOnlyRuns, setReadOnlyRuns] = useState<Record<string, string>>({});
   const [turns, setTurns] = useState<TurnRecord[]>([]);
   const [showEndingModal, setShowEndingModal] = useState(false);
   const [showBusyModal, setShowBusyModal] = useState(false);
@@ -169,7 +160,6 @@ export default function App(): React.JSX.Element {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const [debugMode, setDebugMode] = useState(false);
   const [showFateArchive, setShowFateArchive] = useState(false);
   const [expandedOriginIds, setExpandedOriginIds] = useState<Set<string>>(() => new Set());
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -184,17 +174,23 @@ export default function App(): React.JSX.Element {
   const isMobileArchive = useMediaQuery("(max-width: 720px)");
 
   const timeline = turns;
-  const availableStoryPacks = useMemo(
-    () => bootstrap?.storyPacks.filter((pack) => pack.worldId === worldId) ?? [],
-    [bootstrap, worldId]
-  );
+  const endingIdentity = run ? endingSource(run, turns.at(-1)?.turnId) : undefined;
+  useEffect(() => {
+    if (!endingIdentity || hasSeenEnding(endingIdentity)) return;
+    rememberEnding(endingIdentity);
+    setAutoAdvance(false);
+    setShowEndingModal(true);
+  }, [endingIdentity]);
+  const allStoryPacks = useMemo(() => [...(bootstrap?.storyPacks ?? []), ...localWorks], [bootstrap, localWorks]);
+  const availableStoryPacks = useMemo(() => allStoryPacks.filter(pack => pack.worldId === worldId), [allStoryPacks, worldId]);
   const selectedStoryPack = useMemo(
     () => availableStoryPacks.find((pack) => pack.id === storyPackId),
     [availableStoryPacks, storyPackId]
   );
+  const readOnlyReason = run ? readOnlyRuns[run.runId] ?? (bootstrap ? unpublishedRunReason(run, allStoryPacks) : undefined) : undefined;
   const visibleAssets = turns.length ? turns[turns.length - 1].narrativeAssetsSnapshot : run?.narrativeAssets;
   const activeDecision = useMemo<MilestoneChoice | undefined>(() => (
-    run?.pendingChoice || run?.survivalCrisis ? undefined : [...turns].reverse().find((turn) => turn.choice && !turn.choiceOutcome)?.choice ?? run?.nextMilestoneChoice
+    run?.pendingChoice || run?.survivalCrisis ? undefined : run?.nextMilestoneChoice ?? [...turns].reverse().find((turn) => turn.choice && !turn.choiceOutcome)?.choice
   ), [turns, run?.nextMilestoneChoice, run?.pendingChoice, run?.survivalCrisis]);
   const showActiveDecision = Boolean(activeDecision && (phaseOf(run) === "waiting_decision" || isGenerating));
   const activeSurvivalCrisis: SurvivalCrisis | undefined = run?.survivalCrisis;
@@ -294,7 +290,6 @@ export default function App(): React.JSX.Element {
     maxTokens: 18240,
     timeoutMs: 45000,
     reasoningEffort: "minimal",
-    directorMode: "auto"
   });
 
   const clientId = useMemo(() => getOrCreateClientId(), []);
@@ -311,18 +306,21 @@ export default function App(): React.JSX.Element {
       try {
         const boot = await fetchBootstrap();
         setBootstrap(boot);
-        setRuntimeMode(boot.deployMode);
-        setWorldId(boot.worlds.some((world) => world.id === "ancient") ? "ancient" : (boot.worlds[0]?.id ?? "modern"));
+        if (boot.deployMode === "local") void refreshLocalWorks().catch(() => undefined);
+        setWorldId(defaultPlayableWorld(boot.worlds, boot.storyPacks, "ancient"));
         setDifficultyId(boot.difficulties[0]?.id ?? "standard");
 
         const localCfg = readLocalProviderConfig();
-        if (localCfg) setLocalProvider(localCfg);
-        else setLocalProvider(boot.runtime.cloud);
+        setLocalProvider(currentProviderConfig(localCfg ?? boot.runtime.cloud, boot.runtime.cloud));
 
         const current = await fetchCurrentRun();
-        if (!restoreCurrentRun(current)) {
-          setStatus(current.environmentReady ? "本局环境已确认，可以开始人生。" : "请先在 Setting 确认本局环境，然后开始人生。");
+        let connectionError = "";
+        if (boot.deployMode === "cloud") {
+          try { await prepareCloudConnection(); current.environmentReady = true; }
+          catch { current.environmentReady = false; connectionError = "云端会话准备失败，请在设置中重试连接。"; }
         }
+        if (!restoreCurrentRun(current)) setStatus(current.environmentReady ? "选一条路线，开启新的人生。" : "开始前请先连接模型服务。");
+        if (connectionError) setStatus(connectionError);
       } catch {
         setStatus("服务暂不可用，请稍后刷新页面。");
       }
@@ -334,10 +332,9 @@ export default function App(): React.JSX.Element {
     try {
       const boot = await fetchBootstrap();
       setBootstrap(boot);
-      setRuntimeMode(boot.deployMode);
       setWorldId((prev) => freshAnonymousStart
-        ? (boot.worlds.some((world) => world.id === "ancient") ? "ancient" : (boot.worlds[0]?.id ?? prev))
-        : (boot.worlds.some((world) => world.id === prev) ? prev : (boot.worlds[0]?.id ?? prev)));
+        ? defaultPlayableWorld(boot.worlds, boot.storyPacks, "ancient")
+        : defaultPlayableWorld(boot.worlds, boot.storyPacks, prev));
       setDifficultyId((prev) => freshAnonymousStart
         ? (boot.difficulties[0]?.id ?? prev)
         : (boot.difficulties.some((difficulty) => difficulty.id === prev) ? prev : (boot.difficulties[0]?.id ?? prev)));
@@ -346,9 +343,18 @@ export default function App(): React.JSX.Element {
     }
   }
 
-  useEffect(() => {
-    writeLocalProviderConfig(localProvider);
-  }, [localProvider]);
+  async function refreshLocalWorks(): Promise<void> {
+    try { setLocalWorks((await fetchLocalIfs()).works); setLibraryError(""); }
+    catch (error) { setLibraryError(userErrorMessage(error, "本地作品库暂时无法读取。")); throw error; }
+  }
+
+  async function selectLocalWork(work: PublicStoryPackOption): Promise<void> {
+    if (run && !run.ended && !window.confirm("当前人生仍在进行。建议先返回存档，再开始新的人生。确定放下当前人生并重开吗？")) return;
+    if (run && !await resetRun()) throw new Error("暂时无法切换人生，请重试。");
+    setLocalWorks(previous => previous.some(item => item.id === work.id) ? previous : [work, ...previous]);
+    setWorldId(work.worldId); setStoryPackId(work.id); setStartStep("character"); setShowCreator(false);
+    setStatus("本地作品已选定，请准备角色。" );
+  }
 
   useEffect(() => {
     if (!timelineRef.current || !followLatestTimelineRef.current) return;
@@ -363,37 +369,14 @@ export default function App(): React.JSX.Element {
     runRef.current = run;
   }, [run]);
 
-  const canConfirmEnv = useMemo(() => {
-    if (!bootstrap) return false;
-    if (bootstrap.deployMode === "local") {
-      if (!localApiKey.trim()) return false;
-      if (!localProvider.model.trim() || !localProvider.baseUrl.trim()) return false;
-    }
-    return true;
-  }, [bootstrap, localApiKey, localProvider]);
-  useEffect(() => {
-    if (bootstrap) {
-      setRuntimeMode(bootstrap.deployMode);
-    }
-  }, [bootstrap]);
-
   useEffect(() => {
     if (!bootstrap) return;
     setStoryPackId((current) => availableStoryPacks.some((pack) => pack.id === current) ? current : "");
-    setStoryPackDraftId((current) => availableStoryPacks.some((pack) => pack.id === current) ? current : "");
   }, [bootstrap, availableStoryPacks]);
 
-  function openStoryPackPicker(): void {
-    setStoryPackDraftId(availableStoryPacks.some((pack) => pack.id === storyPackId) ? storyPackId : "");
-    setShowStoryPackPicker(true);
-  }
-
-  function confirmStoryPack(): void {
-    if (!availableStoryPacks.some((pack) => pack.id === storyPackDraftId)) return;
-    setStoryPackId(storyPackDraftId);
-    setShowStoryPackPicker(false);
-    setStatus("此生路线已确认，可以继续创建角色。");
-  }
+  useEffect(() => {
+    if (!run && !selectedStoryPack) setStartStep("route");
+  }, [run, selectedStoryPack]);
 
   const canStart = useMemo(() => {
     if (!bootstrap || !envReady) return false;
@@ -415,15 +398,6 @@ export default function App(): React.JSX.Element {
     if (personaPrompt.trim().length < 4) return false;
     return bootstrap.cardPool.length >= bootstrap.startAllocation.selectedCardMin;
   }, [availableStoryPacks, bootstrap, envReady, personaPrompt, storyPackId]);
-
-  const usedTalentPoints = useMemo(
-    () => stats.intelligence + stats.charisma + stats.physique + stats.family + stats.fortune,
-    [stats]
-  );
-  const remainingTalentPoints = useMemo(
-    () => (bootstrap ? Math.max(0, bootstrap.talentPointTotal - usedTalentPoints) : 0),
-    [bootstrap, usedTalentPoints]
-  );
 
   function resetPendingFlowState(): void {
     // Streamed turns are already committed by the server; there is no client-side reveal queue.
@@ -451,7 +425,6 @@ export default function App(): React.JSX.Element {
     })));
     setRun(restored);
     runRef.current = restored;
-    setShowStoryPackPicker(false);
     setWorldId(restored.worldId);
     setStoryPackId(restored.storyPack?.id ?? "");
     setDifficultyId(restored.difficultyId);
@@ -461,7 +434,7 @@ export default function App(): React.JSX.Element {
     setFlippedCards(buildFlippedCards(restored.cards.map((card) => card.id)));
     setAutoAdvance(false);
     setShowEndingModal(false);
-    setStatus(payload.environmentReady ? "已恢复本局人生。" : "已恢复本局人生，请在 Setting 重新确认本局环境。");
+    setStatus(payload.environmentReady ? "已恢复本局人生。" : "已恢复本局人生，请在设置中连接模型服务。");
     return true;
   }
 
@@ -492,73 +465,21 @@ export default function App(): React.JSX.Element {
 
   function canAdvance(runState: PublicRunState | null): boolean {
     if (!runState || !envReady) return false;
+    if (readOnlyRuns[runState.runId] || (bootstrap && unpublishedRunReason(runState, allStoryPacks))) return false;
     if (runState.goalCompletion && !runState.goalCompletion.continued) return false;
     if (runState.pendingChoice) return true;
     if (runState.opening?.status === "pending") return false;
-    if (!runState.nextMilestoneChoice && !runState.survivalCrisis && runState.actPlanning &&
-        (runState.actPlanning.status === "failed" || (runState.actPlanning.status === "pending" && runState.actPlanning.bufferedTurns >= runState.actPlanning.bufferLimit))) return false;
     const runPhase = phaseOf(runState);
     return runPhase === "ready";
   }
 
-  const resumedActRef = useRef(new Set<string>());
-
-  async function prepareCurrentAct(): Promise<void> {
-    const current = runRef.current;
-    if (!current || !envReady || isGeneratingRef.current) return;
-    isGeneratingRef.current = true;
-    setIsGenerating(true);
-    try {
-      await stepRunStream({ runId: current.runId, action: "prepare_act",
-        requestId: makeStepRequestId(current.runId, "prepare_act", ++requestNonceRef.current) }, (event) => {
-        if (event.type === "done" && runRef.current?.runId === current.runId) {
-          runRef.current = event.data.run;
-          setRun(event.data.run);
-        }
-        if (event.type === "error") throw new Error(event.data.message);
-      });
-    } catch {
-      if (current.actPlanning) resumedActRef.current.delete(`${current.runId}:${current.actPlanning.actId}`);
-      setStatus("暂时无法继续，请重试。");
-    }
-    finally { isGeneratingRef.current = false; setIsGenerating(false); }
+  function recordReadOnlyError(error: unknown, runId = runRef.current?.runId): boolean {
+    if (!isReadOnlyError(error) || !runId) return false;
+    setReadOnlyRuns(previous => ({ ...previous, [runId]: readOnlyMessage }));
+    setAutoAdvance(false);
+    setStatus(readOnlyMessage);
+    return true;
   }
-
-  useEffect(() => {
-    if (!run || !envReady || run.ended || run.opening?.status !== "ready" || run.actPlanning?.status !== "pending" || isStreaming || isGenerating) return;
-    const key = `${run.runId}:${run.actPlanning.actId}`;
-    if (!resumedActRef.current.has(key)) {
-      resumedActRef.current.add(key);
-      void prepareCurrentAct();
-    }
-  }, [run, envReady, isStreaming, isGenerating]);
-
-  useEffect(() => {
-    if (!run || run.ended || run.actPlanning?.status !== "pending" || isStreaming || isGenerating) return;
-    let stopped = false;
-    let querying = false;
-    const timer = window.setInterval(() => {
-      if (querying || isGeneratingRef.current) return;
-      const before = runRef.current;
-      querying = true;
-      void fetchCurrentRun().then((payload) => {
-        // An older poll must not overwrite a completed story request or another save.
-        if (stopped || isGeneratingRef.current || runRef.current !== before || payload.run?.runId !== before?.runId) return;
-        setEnvReady(payload.environmentReady);
-        if (!payload.environmentReady && before?.actPlanning) {
-          resumedActRef.current.delete(`${before.runId}:${before.actPlanning.actId}`);
-          setStatus("请在 Setting 重新确认本局环境后继续。");
-        } else if (before?.actPlanning?.status === "pending" && payload.run?.actPlanning?.status === "ready") {
-          setStatus("");
-        }
-        runRef.current = payload.run;
-        setRun(payload.run);
-      }).catch(() => {
-        if (!stopped && before?.actPlanning) resumedActRef.current.delete(`${before.runId}:${before.actPlanning.actId}`);
-      }).finally(() => { querying = false; });
-    }, 2000);
-    return () => { stopped = true; window.clearInterval(timer); };
-  }, [run?.runId, run?.actPlanning?.status, run?.ended, isStreaming, isGenerating]);
 
   async function runStepGeneration(
     decision?: string,
@@ -569,6 +490,7 @@ export default function App(): React.JSX.Element {
   ): Promise<void> {
     const currentRun = runRef.current;
     if (!currentRun) return;
+    if (readOnlyRuns[currentRun.runId] || (bootstrap && unpublishedRunReason(currentRun, allStoryPacks))) return;
     if (isGeneratingRef.current) return;
     isGeneratingRef.current = true;
     setIsGenerating(true);
@@ -635,15 +557,12 @@ export default function App(): React.JSX.Element {
             runRef.current = event.data.run;
             if (event.data.run.ended || phaseOf(event.data.run) === "ended") {
               setStatus("本局结束。");
-              setShowEndingModal(true);
             } else if (event.data.run.survivalCrisis && phaseOf(event.data.run) === "waiting_decision") {
               setStatus("命悬一线，请作出求生选择。");
             } else if (event.data.run.nextMilestoneChoice && phaseOf(event.data.run) === "waiting_decision") {
               setStatus("新的抉择出现。");
-            } else if (event.data.run.actPlanning?.status === "pending" && event.data.run.actPlanning.bufferedTurns >= event.data.run.actPlanning.bufferLimit) {
-              setStatus("请稍候…");
             } else {
-              setStatus("已就绪，继续推进年份。");
+              setStatus("已就绪，继续这段人生。");
             }
             return;
           }
@@ -652,6 +571,10 @@ export default function App(): React.JSX.Element {
           }
         }
       );
+    } catch (error) {
+      setAutoAdvance(false);
+      if (!recordReadOnlyError(error, currentRun.runId)) setStatus(userErrorMessage(error, "暂时无法完成这段经历，可以从已保存处重试。"));
+      throw error;
     } finally {
       isGeneratingRef.current = false;
       setIsGenerating(false);
@@ -718,26 +641,27 @@ export default function App(): React.JSX.Element {
     }, {});
   }
 
-  async function onConfirmEnvironment(): Promise<void> {
-    if (!bootstrap) return;
+  async function prepareCloudConnection(): Promise<void> {
+    setConnectionBusy(true);
     try {
-      setStatus("保存本局环境配置...");
-      const rsp = await saveGameEnvironment({
-        clientId,
-        localApiKey: runtimeMode === "local" ? localApiKey : undefined,
-        localProviderConfig: runtimeMode === "local" ? localProvider : undefined
-      });
+      await saveGameEnvironment({ clientId });
       setEnvReady(true);
-      setStatus(`本局环境已确认。`);
-      setShowSettings(false);
-      if (!run) {
-        setStoryPackDraftId(availableStoryPacks.some((pack) => pack.id === storyPackId) ? storyPackId : "");
-        setShowStoryPackPicker(true);
-      }
-    } catch {
+    } catch (error) {
       setEnvReady(false);
-      setStatus("环境配置失败，请检查模型设置后重试。");
-    }
+      throw error;
+    } finally { setConnectionBusy(false); }
+  }
+
+  async function saveConnection(apiKey: string, provider: ProviderConfig): Promise<void> {
+    const config = currentProviderConfig(provider);
+    setConnectionBusy(true);
+    try {
+      await saveGameEnvironment({ clientId, localApiKey: apiKey, localProviderConfig: config });
+      setLocalApiKey(apiKey); setLocalProvider(config);
+      try { writeLocalProviderConfig(config); } catch { /* The active session remains usable when browser storage is unavailable. */ }
+      setEnvReady(true);
+      setStatus("模型连接已保存。");
+    } finally { setConnectionBusy(false); }
   }
 
   async function refreshSaveSlots(): Promise<void> {
@@ -817,6 +741,7 @@ export default function App(): React.JSX.Element {
   async function onStart(overrides?: StartOverrides): Promise<void> {
     if (!bootstrap) return;
     if (isStreaming || isGenerating) return;
+    if (!envReady || !selectedStoryPack || personaPrompt.trim().length < 4) return;
     const startStats = overrides?.stats ?? stats;
     const startSelectedCards = overrides?.selectedCardIds ?? selectedCards;
     try {
@@ -834,7 +759,7 @@ export default function App(): React.JSX.Element {
         selectedCardIds: startSelectedCards
       }, async (event: GameStreamEvent) => {
         if (event.type === "meta") {
-          setStatus("本局调参已同步，继续推进叙事...");
+          setStatus("正在开启这一世...");
           return;
         }
         if (event.type === "started") {
@@ -858,11 +783,10 @@ export default function App(): React.JSX.Element {
           runRef.current = mergedRun;
           if (mergedPhase === "ended") {
             setStatus("本局结束。");
-            setShowEndingModal(true);
           } else if (mergedRun.nextMilestoneChoice && mergedPhase === "waiting_decision") {
             setStatus("新的抉择出现。");
           } else {
-            setStatus("已就绪，点击“推进年份”。");
+            setStatus("已就绪，继续这段人生。");
           }
           return;
         }
@@ -876,7 +800,7 @@ export default function App(): React.JSX.Element {
         setShowBusyModal(true);
         setStatus("服务器繁忙，请稍后重试。");
       } else {
-        setStatus("开局暂不可用，请检查本局环境后重试。");
+        setStatus(userErrorMessage(error, "开局暂不可用，请检查模型连接后重试。"));
       }
     } finally {
       setIsStreaming(false);
@@ -887,7 +811,7 @@ export default function App(): React.JSX.Element {
     if (!bootstrap) return;
     if (isStreaming || isGenerating) return;
     if (!envReady) {
-      setStatus("请先在 Setting 确认本局环境。");
+      setStatus("请先在设置中连接模型服务。");
       return;
     }
     if (personaPrompt.trim().length < 4) {
@@ -940,14 +864,12 @@ export default function App(): React.JSX.Element {
         setAutoAdvance(false);
         setShowBusyModal(true);
         setStatus("服务器繁忙，请稍后重试。");
-      } else {
-        setStatus("暂时无法推进，请稍后重试。");
-      }
+      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法推进，请稍后重试。"));
     }
   }
 
   async function onDecision(decision: string): Promise<void> {
-    if (!run) return;
+    if (!run || readOnlyReason || !envReady || connectionBusy) return;
     if (isStreaming || isGeneratingRef.current) return;
     const currentRun = run;
     const decisionAge = activeDecision?.age ?? currentRun.age;
@@ -973,19 +895,17 @@ export default function App(): React.JSX.Element {
       // The server may already have saved the roll or prose. Restore that progress,
       // rather than reverting a committed selection to an unanswered question.
       try { restoreCurrentRun(await fetchCurrentRun()); } catch { /* Keep the visible selected action for retry. */ }
-      if (debugMode) setAutoAdvance(false);
+      setAutoAdvance(false);
       if (isServerBusyError(error)) {
         setAutoAdvance(false);
         setShowBusyModal(true);
         setStatus("服务器繁忙，请稍后重试。");
-      } else {
-        setStatus("暂时无法完成结算，点击继续推进可从已保存处继续。");
-      }
+      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成结算，点击继续推进可从已保存处继续。"));
     }
   }
 
   async function onSurvivalChoice(choice: SurvivalChoice): Promise<void> {
-    if (!run || !activeSurvivalCrisis || isStreaming || isGeneratingRef.current) return;
+    if (!run || readOnlyReason || !envReady || connectionBusy || !activeSurvivalCrisis || isStreaming || isGeneratingRef.current) return;
     const currentRun = run;
     try {
       resetPendingFlowState();
@@ -1001,20 +921,18 @@ export default function App(): React.JSX.Element {
     } catch (error) {
       setRun(currentRun);
       runRef.current = currentRun;
-      if (debugMode) setAutoAdvance(false);
+      setAutoAdvance(false);
       if (isServerBusyError(error)) {
         setAutoAdvance(false);
         setShowBusyModal(true);
         setStatus("服务器繁忙，请稍后重试。");
-      } else {
-        setStatus("暂时无法完成求生抉择，请稍后重试。");
-      }
+      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成求生抉择，请稍后重试。"));
     }
   }
 
   async function onGenerateOpening(): Promise<void> {
     const currentRun = runRef.current;
-    if (!currentRun || currentRun.opening?.status !== "pending" || isStreaming || isGeneratingRef.current) return;
+    if (!currentRun || readOnlyReason || !envReady || connectionBusy || currentRun.opening?.status !== "pending" || isStreaming || isGeneratingRef.current) return;
     isGeneratingRef.current = true;
     setIsGenerating(true);
     setStatus("身世正在显现...");
@@ -1037,11 +955,19 @@ export default function App(): React.JSX.Element {
         }
         if (event.type === "error") throw new Error(event.data.message);
       });
-    } catch {
-      setStatus("暂时无法写就身世，请稍后重试。");
+    } catch (error) {
+      if (!recordReadOnlyError(error, currentRun.runId)) setStatus(userErrorMessage(error, "暂时无法写就身世，请稍后重试。"));
     } finally {
       isGeneratingRef.current = false;
       setIsGenerating(false);
+    }
+  }
+
+  async function onLifeAction(action?: "continue_life" | "finish_life"): Promise<void> {
+    if (readOnlyReason || !envReady || connectionBusy) return;
+    try { await runStepGeneration(undefined, undefined, undefined, undefined, action); }
+    catch (error) {
+      if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成，可以从已保存处重试。"));
     }
   }
 
@@ -1054,6 +980,7 @@ export default function App(): React.JSX.Element {
       return false;
     }
     setRun(null);
+    setStartStep("route");
     runRef.current = null;
     setSelectedCards([]);
     setFlippedCards({});
@@ -1064,7 +991,7 @@ export default function App(): React.JSX.Element {
     resetPendingFlowState();
     setShowEndingModal(false);
     setAutoAdvance(false);
-    setStatus(envReady ? "已重开本局，可以开始新的人生。" : "已重开本局，请先确认 Setting 后开局。");
+    setStatus(envReady ? "已重开本局，可以开始新的人生。" : "选择路线后，在设置中连接模型即可开局。");
     void refreshBootstrapForReplay();
     return true;
   }
@@ -1078,6 +1005,7 @@ export default function App(): React.JSX.Element {
     try {
       await resetAnonymousGameData();
       setRun(null);
+      setStartStep("route");
       runRef.current = null;
       setPersonaPrompt("");
       setStoryPackId("");
@@ -1095,7 +1023,7 @@ export default function App(): React.JSX.Element {
       setShowSaveModal(false);
       setShowEndingModal(false);
       setAutoAdvance(false);
-      setStatus(envReady ? "匿名存档已重置，可以开始新的人生。" : "匿名存档已重置，请先确认 Setting 后开局。");
+      setStatus(envReady ? "匿名存档已重置，可以开始新的人生。" : "匿名存档已重置，开始前请连接模型服务。");
       void refreshBootstrapForReplay(true);
     } catch {
       setStatus("匿名存档重置失败，请稍后重试。");
@@ -1106,36 +1034,25 @@ export default function App(): React.JSX.Element {
 
   async function playAgain(): Promise<void> {
     if (await resetRun()) {
-      setStatus(envReady ? "再来一把！可以开始新的人生。" : "再来一把！请先确认 Setting 后开局。");
+      setStatus(envReady ? "再来一把！可以开始新的人生。" : "再来一把！开始前请连接模型服务。");
     }
   }
 
   useEffect(() => {
-    if (!autoAdvance) return;
+    if (!autoAdvance || showCreator || showEndingModal) return;
     if (!run) return;
-    if (run.ended || phaseOf(run) === "ended") {
+    if (readOnlyReason || run.ended || phaseOf(run) === "ended") {
       setAutoAdvance(false);
       return;
     }
-    if (isStreaming || isGenerating || !envReady) return;
+    if (isStreaming || isGenerating || connectionBusy || !envReady) return;
 
     let action: (() => Promise<void>) | undefined;
     if ((activeDecision || activeSurvivalCrisis) && phaseOf(run) === "waiting_decision") {
-      if (!debugMode) {
-        setStatus("自动流转已暂停，等待抉择。");
-        return;
-      }
-      if (activeSurvivalCrisis) {
-        const option = activeSurvivalCrisis.choices[1];
-        if (option) action = () => onSurvivalChoice(option.id);
-      } else {
-        const option = activeDecision?.options[1];
-        if (option) action = () => onDecision(option.id);
-      }
+      setStatus("自动流转已暂停，等待你的抉择。");
+      return;
     } else if (canAdvance(run)) {
       action = onAdvance;
-    } else if (run.actPlanning?.status === "pending" || run.actPlanning?.status === "failed") {
-      return;
     } else {
       setAutoAdvance(false);
       return;
@@ -1143,34 +1060,28 @@ export default function App(): React.JSX.Element {
 
     if (!action) {
       setAutoAdvance(false);
-      setStatus("没有第二个选项，自动流转已暂停。");
       return;
     }
     const timer = window.setTimeout(() => {
       void action();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [autoAdvance, debugMode, run, timeline.length, activeDecision, activeSurvivalCrisis, isStreaming, isGenerating, envReady]);
+  }, [autoAdvance, showCreator, showEndingModal, readOnlyReason, run, timeline.length, activeDecision, activeSurvivalCrisis, isStreaming, isGenerating, connectionBusy, envReady]);
 
-  const canEnableAutoAdvance = !run || canAdvance(run) || (
-    !run.ended && run.actPlanning?.status === "pending"
-  ) || (
-    debugMode && !run.ended && (
-      (phaseOf(run) === "waiting_decision" && Boolean(activeDecision || activeSurvivalCrisis))
-    )
-  );
+  const canEnableAutoAdvance = Boolean(run && !readOnlyReason && !run.ended && canAdvance(run));
 
   if (!bootstrap) {
     return <main className="app"><p>{status}</p></main>;
   }
 
   return (
-    <main className={`app game-shell world-${worldId}`}>
+    <main className={`app game-shell world-${run?.worldId ?? worldId}${run ? " is-playing" : " is-starting"}`}>
       <header className="topbar">
         <button className="icon-action" onClick={() => setShowSettings(true)} title="本局设置" aria-label="本局设置">⚙</button>
         <h1>人生重开器</h1>
         <div className="topbar-actions">
-          <label className={`auto-flow-toggle ${autoAdvance ? "active" : ""}`}>
+          {bootstrap.deployMode === "local" ? <button className="ghost creator-trigger" disabled={isStreaming || isGenerating} onClick={() => { setShowCreator(true); setAutoAdvance(false); void refreshLocalWorks().catch(() => undefined); }}>创作广场</button> : null}
+          {run ? <label className={`auto-flow-toggle ${autoAdvance ? "active" : ""}`}>
             <input
               type="checkbox"
               checked={autoAdvance}
@@ -1178,94 +1089,29 @@ export default function App(): React.JSX.Element {
               onChange={(e) => setAutoAdvance(e.target.checked)}
             />
             自动流转
-          </label>
+          </label> : null}
           <button className="icon-action" disabled={isStreaming || isGenerating} onClick={() => void openSaveManager()} title="存档" aria-label="存档">▣</button>
-          <button className="icon-action" disabled={isStreaming || isGenerating || saveWorking} onClick={() => void resetRun()} title="重开本局" aria-label="重开本局">↻</button>
+          {run ? <button className="icon-action" disabled={isStreaming || isGenerating || saveWorking} onClick={() => void resetRun()} title="重开本局" aria-label="重开本局">↻</button> : null}
         </div>
       </header>
 
-      <div className="game-content">
+      {bootstrap.deployMode === "local" ? <div className="game-content" hidden={!showCreator}>
+        <CreatorPanel active={showCreator} worlds={bootstrap.worlds} initialWorldId={worldId} works={localWorks} envReady={envReady}
+          libraryError={libraryError} onRefresh={refreshLocalWorks} onSelect={selectLocalWork}
+          onSettings={() => setShowSettings(true)} onClose={() => setShowCreator(false)} />
+      </div> : null}
+      <div className="game-content" hidden={showCreator}>
 	        {!run ? (
-	          <section className="panel start-panel">
-	          <h2>创建角色</h2>
-
-	          <section className={`story-pack-summary${selectedStoryPack ? " selected" : ""}`} aria-label="此生路线">
-	            <div>
-	              <small>{bootstrap.worlds.find((world) => world.id === worldId)?.name ?? worldId}</small>
-	              <strong>{selectedStoryPack?.name ?? "尚未选择此生路线"}</strong>
-	              <span>{selectedStoryPack?.tagline ?? "确认本局环境后，从该世界的 IF 剧情中选择一条人生路线。"}</span>
-	            </div>
-	            <button className="ghost" type="button" disabled={!availableStoryPacks.length} onClick={openStoryPackPicker}>
-	              {selectedStoryPack ? "重新选择" : "选择路线"}
-	            </button>
-	          </section>
-
-	          <label>
-            人设提示词
-            <textarea
-              rows={4}
-              value={personaPrompt}
-              onChange={(e) => setPersonaPrompt(e.target.value)}
-              placeholder="例如：孤独但强韧，执着追求被认可，希望改变家族命运(至少四个字)。"
-            />
-          </label>
-
-          <div>
-            <p>可用天赋点：{remainingTalentPoints}</p>
-            <div className="stats-grid pixel-grid">
-              {(Object.keys(statLabels) as StatKey[]).map((key) => (
-                <div className="stat-box pixel-stat" key={key}>
-                  <strong>{statIcons[key]} {statLabels[key]}</strong>
-                  <small>{statMeanings[key]}</small>
-                  <div className="row">
-                    <button onClick={() => changeStat(key, -1)}>-</button>
-                    <span>{stats[key]}</span>
-                    <button onClick={() => changeStat(key, 1)}>+</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p>抽卡翻牌（可选 {bootstrap.startAllocation.selectedCardMin}-{bootstrap.startAllocation.selectedCardMax}）</p>
-            <div className="cards">
-              {bootstrap.cardPool.map((card) => {
-                const selected = selectedCards.includes(card.id);
-                const flipped = Boolean(flippedCards[card.id]);
-                return (
-                  <div key={card.id} className="flip-wrap">
-                    {!flipped ? (
-                      <button className="card card-back" onClick={() => flipCard(card.id)}>
-                        <strong>???</strong>
-                        <small>点击翻牌</small>
-                      </button>
-                    ) : (
-                      <button
-                        className={`card ${selected ? "picked" : ""} ${rarityClass(card.rarity)}`}
-                        onClick={() => toggleCard(card.id)}
-                      >
-                        <strong>{card.name}</strong>
-                        <small>{card.rarity}</small>
-                        <p>{card.description}</p>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="row">
-            <button disabled={!canStart || isStreaming || isGenerating} onClick={() => void onStart()}>
-              开始游戏
-            </button>
-            <button className="ghost" disabled={!canRandomStart || isStreaming || isGenerating} onClick={() => void onRandomStart()}>
-              随机分配并开始
-            </button>
-          </div>
-          <p className="status">{status}</p>
-          </section>
+            <StartScreen step={startStep} onStep={setStartStep} worlds={bootstrap.worlds.map(world => ({...world,
+              storyPackCount: allStoryPacks.filter(pack => pack.worldId === world.id).length,
+              playable: allStoryPacks.some(pack => pack.worldId === world.id)}))} worldId={worldId}
+              onWorld={id => { setWorldId(id); setStoryPackId(""); }} storyPacks={availableStoryPacks}
+              storyPackId={storyPackId} onStoryPack={setStoryPackId} persona={personaPrompt} onPersona={setPersonaPrompt}
+              stats={stats} onStat={changeStat} pointTotal={bootstrap.talentPointTotal} allocation={bootstrap.startAllocation}
+              cards={bootstrap.cardPool} selectedCards={selectedCards} flippedCards={flippedCards} onFlip={flipCard} onCard={toggleCard}
+              envReady={envReady} deployMode={bootstrap.deployMode} onSettings={() => setShowSettings(true)}
+              canStart={canStart} canRandomStart={canRandomStart} busy={isStreaming || isGenerating || connectionBusy}
+              status={status} onStart={() => void onStart()} onRandomStart={() => void onRandomStart()} />
         ) : (
           <section className="run-panel reader-layout">
             <aside className="reader-rail character-rail">
@@ -1290,6 +1136,7 @@ export default function App(): React.JSX.Element {
             </aside>
 
             <section className="story-reader" aria-label="人生叙事">
+              {readOnlyReason ? <div className="read-only-notice" role="status"><strong>此生留档</strong><p>{readOnlyReason}</p><small>故事、档案与存档仍可查看。</small></div> : null}
               <header className="reader-heading"><small>命运纪事</small><h2>{run.age} 岁 · {run.ageStage.label}</h2></header>
               <div
                 className="timeline-scroll"
@@ -1352,7 +1199,7 @@ export default function App(): React.JSX.Element {
                   <section className="opening-pending" aria-live="polite">
                     <small>命运初卷</small>
                     <p>身世正在显现，往后的经历会从这里开始。</p>
-                    {!isStreaming && !isGenerating ? <button type="button" onClick={() => void onGenerateOpening()}>重新写就身世</button> : null}
+                    {!isStreaming && !isGenerating && !readOnlyReason ? <button type="button" disabled={!envReady || connectionBusy} onClick={() => void onGenerateOpening()}>重新写就身世</button> : null}
                   </section>
                 ) : null}
               </div>
@@ -1367,7 +1214,7 @@ export default function App(): React.JSX.Element {
                   {activeDecision.check ? <small>检定依据：{statLabels[activeDecision.check.stat]} {activeDecision.check.value} ／ 检定难度 {activeDecision.check.threshold}</small> : null}
                   <div className="decision-options">
                     {activeDecision.options.map((opt) => (
-                      <button key={opt.id} className={opt.highlighted ? "choice-highlighted" : undefined} disabled={isStreaming || isGenerating} onClick={() => void onDecision(opt.id)}><strong>{opt.label}</strong><small>{opt.description}</small>{opt.probability !== undefined ? <small>成功率 {(opt.probability * 100).toFixed(1)}%</small> : null}</button>
+                      <button key={opt.id} className={opt.highlighted ? "choice-highlighted" : undefined} disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating} onClick={() => void onDecision(opt.id)}><strong>{opt.label}</strong><small>{opt.description}</small>{opt.probability !== undefined ? <small>成功率 {(opt.probability * 100).toFixed(1)}%</small> : null}</button>
                     ))}
                   </div>
                 </section>
@@ -1381,7 +1228,7 @@ export default function App(): React.JSX.Element {
                     {activeSurvivalCrisis.choices.map((choice) => (
                       <button
                         key={choice.id}
-                        disabled={isStreaming || isGenerating}
+                        disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating}
                         onClick={() => void onSurvivalChoice(choice.id)}
                       >
                         <strong>{choice.label}</strong>
@@ -1398,23 +1245,20 @@ export default function App(): React.JSX.Element {
                   <div className="ending-head"><h3>人生目标已达成</h3><span className="ending-pill is-completed">{run.goalCompletion.age}岁通关</span></div>
                   <blockquote className="ending-quote">{run.goalCompletion.summary}</blockquote>
                   <div className="advance-bar">
-                    {!run.goalCompletion.continued ? <button disabled={isStreaming || isGenerating}
-                      onClick={() => void runStepGeneration(undefined, undefined, undefined, undefined, "continue_life")}>继续这段人生</button> : null}
-                    <button disabled={isStreaming || isGenerating}
-                      onClick={() => void runStepGeneration(undefined, undefined, undefined, undefined, "finish_life")}>结束本局</button>
+                    <button className="ghost" onClick={() => setShowEndingModal(true)}>查看结局</button>
+                    {!run.goalCompletion.continued ? <button disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating}
+                      onClick={() => void onLifeAction("continue_life")}>继续这段人生</button> : null}
+                    <button disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating}
+                      onClick={() => void onLifeAction("finish_life")}>结束本局</button>
                   </div>
                 </section>
               ) : null}
-              {!run.ended && (!run.goalCompletion || run.goalCompletion.continued) && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
+              {!readOnlyReason && !run.ended && (!run.goalCompletion || run.goalCompletion.continued) && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
                 <div className="advance-bar">
-                  {run.actPlanning?.status === "failed" ? (
-                    <button disabled={!envReady || isStreaming || isGenerating} onClick={() => void prepareCurrentAct()}>重试</button>
-                  ) : <>
                   <button
-                    disabled={isStreaming || isGenerating || !canAdvance(run)}
+                    disabled={connectionBusy || isStreaming || isGenerating || !canAdvance(run)}
                     onClick={() => void onAdvance()}
-                  >{run.actPlanning?.status === "pending" && run.actPlanning.bufferedTurns >= run.actPlanning.bufferLimit ? "请稍候…" : "继续推进"}</button>
-                  </>}
+                  >继续推进</button>
                 </div>
               ) : null}
 
@@ -1424,8 +1268,9 @@ export default function App(): React.JSX.Element {
                   <p className="ending-meta">名望 {run.fame} · {fameTitle(run.fame)}</p>
                   {run.goalCompletion ? <p>{run.goalCompletion.age}岁已达成人生目标。</p> : null}
                   <blockquote className="ending-quote">{run.endingSummary ?? "命运已暂告一段落。"}</blockquote>
-                  {!run.endingSummary ? <button disabled={isStreaming || isGenerating}
-                    onClick={() => void runStepGeneration()}>重试结局正文</button> : null}
+                  {run.endingSummary ? <button className="ghost" onClick={() => setShowEndingModal(true)}>查看结局</button> : null}
+                  {!run.endingSummary && !readOnlyReason ? <button disabled={!envReady || connectionBusy || isStreaming || isGenerating}
+                    onClick={() => void onLifeAction()}>重试结局正文</button> : null}
                 </div>
               ) : null}
               <p className="status">{status}</p>
@@ -1447,64 +1292,11 @@ export default function App(): React.JSX.Element {
         </div>
       ) : null}
 
-      {showSettings ? (
-        <AdminPanel
-          onClose={() => setShowSettings(false)}
-          bootstrap={bootstrap}
-          localApiKey={localApiKey}
-          setLocalApiKey={setLocalApiKey}
-          localProvider={localProvider}
-          setLocalProvider={setLocalProvider}
-          onConfirmEnvironment={onConfirmEnvironment}
-          canConfirmEnv={canConfirmEnv}
-          envReady={envReady}
-          worldId={worldId}
-          setWorldId={(nextWorldId) => {
-            setWorldId(nextWorldId);
-            setStoryPackId("");
-            setStoryPackDraftId("");
-            setShowStoryPackPicker(false);
-          }}
-          difficultyId={difficultyId}
-          setDifficultyId={setDifficultyId}
-          debugMode={debugMode}
-          setDebugMode={setDebugMode}
-        />
-      ) : null}
+      {showSettings ? <SettingsPanel onClose={() => setShowSettings(false)} deployMode={bootstrap.deployMode}
+        provider={localProvider} apiKey={localApiKey} limits={bootstrap.limits} envReady={envReady}
+        busy={isStreaming || isGenerating || connectionBusy} onSaveConnection={saveConnection} onRetryCloud={prepareCloudConnection} /> : null}
 
-      {!run && showStoryPackPicker ? (
-        <StoryPackPickerModal
-          worldName={bootstrap.worlds.find((world) => world.id === worldId)?.name ?? worldId}
-          storyPacks={availableStoryPacks}
-          selectedId={storyPackDraftId}
-          onSelect={setStoryPackDraftId}
-          onConfirm={confirmStoryPack}
-          onClose={() => setShowStoryPackPicker(false)}
-        />
-      ) : null}
-
-      {run?.ended && showEndingModal ? (
-        <div className="modal-mask">
-          <div className="modal ending-modal">
-            <h2>本局结算</h2>
-            <div className="ending-summary-top">
-              <span className={`ending-pill ${run.outcome === "dead" ? "is-dead" : run.outcome === "ascended" ? "is-ascended" : "is-completed"}`}>
-                {outcomeLabel(run.outcome)}
-              </span>
-              <small>{endingBadgeText(run)}</small>
-            </div>
-            <p>名望得分：{run.fame}</p>
-            <p>称号：{fameTitle(run.fame)}</p>
-            <blockquote className="ending-quote ending-quote-modal">
-              {run.endingSummary ?? "命运已暂告一段落。"}
-            </blockquote>
-            <div className="row">
-              <button onClick={() => void playAgain()}>再来一把</button>
-              <button className="ghost" onClick={() => setShowEndingModal(false)}>关闭</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {run && showEndingModal ? <EndingModal run={run} onClose={() => setShowEndingModal(false)} onReplay={() => void playAgain()} /> : null}
 
       {showBusyModal ? (
         <div className="modal-mask">

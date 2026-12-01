@@ -4,7 +4,7 @@ import OpenAI from "openai";
 import { createDefaultGameplayTuning, statMeanings, type BackgroundCard } from "@reroll/shared";
 import { createRun, appendPublicTurnRecord } from "../engine.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { buildNarrativePromptPlan, ensureNarrativeActRuntime, ensureNarrativeRunState } from "../narrative.js";
 import { generateNarrativeOrigin, generateNarrativeActWorldCard, type NarrativeContext } from "../ai.js";

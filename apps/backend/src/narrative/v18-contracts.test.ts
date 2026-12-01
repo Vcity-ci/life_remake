@@ -5,7 +5,7 @@ import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } 
 import { createRun, applyNarrativeFactUpdates, applyNarrativeRelationshipUpdates, advanceWithDynamicNarrativeScene,
   finalizeNarrativeActEvent, confirmNarrativeEnding, applyDirectedClosureRequest, canRequestDirectedClosure } from "../engine.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { ensureNarrativeActRuntime, ensureNarrativeRunState, buildNarrativePromptPlan, assessEnding } from "../narrative.js";
 import { parseNarrativeActObservation, observeNarrativeAct, generateDynamicNarrativeScene, type DynamicNarrativeSceneInput, type NarrativeContext } from "../ai.js";

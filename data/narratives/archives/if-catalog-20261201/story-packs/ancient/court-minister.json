@@ -1,0 +1,85 @@
+{
+  "version": 2,
+  "id": "ancient.court-minister",
+  "revision": "2.0.0",
+  "eventFlowId": "ancient.court-minister",
+  "worldId": "ancient",
+  "name": "庙堂权臣",
+  "tagline": "从入仕门径走入权力核心，决定辅政、摄政还是取而代之。",
+  "summary": "依靠教育、官职、人脉和制度能力进入朝局，经营门生故吏与军政资源，最终直面皇权反制和家族去向。",
+  "centralConflict": "君权更替与派系争衡正在撕裂朝廷的决策秩序，各方围绕用人、财政、军权和继承问题争夺国家方向，人物无法只靠守成置身事外。",
+  "entryLens": "依据人设适配家学、科举、军功、幕府、婚盟或宫廷关系等入仕入口，不固定家庭阶层。",
+  "acts": [
+    {
+      "id": "ancient.court-minister.entry",
+      "label": "入局",
+      "objective": "取得可以持续参与政务的职位、名望或政治关系。",
+      "payoffMeaning": "人物获得真实的仕途入口和第一批政治资产。",
+      "worldCardRefs": [
+        "ancient.snapshot.jingyuan_reform",
+        "ancient.snapshot.central_figures",
+        "ancient.domain.court.audience_appointment",
+        "ancient.domain.court.faction_coalition",
+        "ancient.domain.court.ruler_bargain"
+      ],
+      "entryRequirements": {
+        "intelligence": 9,
+        "charisma": 8
+      }
+    },
+    {
+      "id": "ancient.court-minister.network",
+      "label": "执衡",
+      "objective": "经营门生故吏、财政军政或宫廷联盟，成为不可忽略的权力中心。",
+      "payoffMeaning": "人物能够影响重要任命、政策或军政决定。",
+      "worldCardRefs": [
+        "ancient.snapshot.central_figures",
+        "ancient.snapshot.local_society",
+        "ancient.domain.court.faction_coalition",
+        "ancient.domain.court.palace_plot",
+        "ancient.domain.court.ruler_bargain"
+      ],
+      "entryRequirements": {
+        "intelligence": 16,
+        "charisma": 14
+      }
+    },
+    {
+      "id": "ancient.court-minister.sovereignty",
+      "label": "临极",
+      "objective": "面对皇权反制、摄政、受禅或退让，决定最高权力的归属。",
+      "payoffMeaning": "人物与皇权的最终关系及其制度后果得到回答。",
+      "worldCardRefs": [
+        "ancient.snapshot.local_society",
+        "ancient.snapshot.jingyuan_reform",
+        "ancient.domain.court.palace_plot",
+        "ancient.domain.court.ruler_bargain",
+        "ancient.domain.court.coup_transfer"
+      ],
+      "entryRequirements": {
+        "intelligence": 24,
+        "charisma": 21
+      },
+      "endingDirections": {
+        "closureBoundary": "一次失宠、退让或罢职不等于覆灭；实际清算、背叛或失序已经终结政治道路时可提前坏结局。退居而保住部分政治成果属于普通结局。",
+        "good": [
+          "长期辅政或完成权力交接，使家族与制度获得稳定延续",
+          "个人能力与政治成果相互印证"
+        ],
+        "normal": [
+          "保住部分权力与政治成果，但必须退让、交权或承担家族代价"
+        ],
+        "bad": [
+          "在皇权、宫廷和军镇联合清算中覆灭",
+          "即使取得最高权力，也因背叛与失序失去成果"
+        ]
+      }
+    }
+  ],
+  "worldCardRefs": [
+    "ancient.domain.court.audience_appointment",
+    "ancient.snapshot.jingyuan_reform",
+    "ancient.snapshot.central_figures",
+    "ancient.snapshot.local_society"
+  ]
+}

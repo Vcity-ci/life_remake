@@ -1,94 +1,33 @@
 {
-  "version": 2,
+  "version": 5,
   "id": "fantasy.sect-ascendant",
-  "revision": "1.3.0",
+  "revision": "2.0.0",
   "worldId": "fantasy",
   "name": "宗门问道",
-  "tagline": "从入门与传承起步，在道统兴衰中走出自己的大道。",
-  "summary": "围绕修行成长、同门关系、秘境行动和道统危机展开；人物会实际运用并发展本领，在一次次行动中形成自己的道路。",
-  "centralConflict": "宗门正同时遭遇道统传承之争与外部强敌或灾劫的逼迫，内部继承、同门关系和对外存亡逐步汇成同一场危机，人物必须以真正的修行与行动改变结局。",
-  "entryLens": "依据人设适配正式收徒、杂役旁听、家族举荐、异象觉醒、带艺投门、被夺舍后求庇护或敌对身份潜入等入口。",
-  "focusForceIds": [
-    "fantasy.sects",
-    "fantasy.cities",
-    "fantasy.wanderers",
-    "fantasy.uncanny",
-    "fantasy.celestial"
-  ],
   "acts": [
     {
-      "id": "fantasy.sect-ascendant.initiation",
-      "label": "入道",
-      "objective": "取得真实传承并完成第一次能够证明自身道路的修行或任务。",
-      "payoffMeaning": "人物能够独立运用本领完成一次真实行动，并获得同伴或师长认可。",
-      "worldCardRefs": [
-        "fantasy.snapshot.old_pact",
-        "fantasy.snapshot.cultivation_cost",
-        "fantasy.domain.sect.initiation",
-        "fantasy.domain.cultivation.foundation",
-        "fantasy.domain.sect.trial_resource",
-        "fantasy.practice.combat_exchange"
-      ],
-      "entryRequirements": {
-        "intelligence": 9,
-        "physique": 8
-      }
+      "label": "第一幕·外门问道",
+      "setting": "三大道统之一的青衡宗山门与山脚坊市：护山阵日夜运转，阵法边缘却已渗入稀薄的诡雾。外门传功堂分授引气、淬体、观想、御器四门基础法门；杂役院、药圃、灵矿库与后山禁地各藏机缘。镇诡司的征调文书定期送到山门，张贴在坊市告示栏上。同门中有真心求道的师兄，也有替镇诡司做眼线的执事。",
+      "development": "主角以凡骨出身入青衡宗为外门杂役，在药圃与灵矿库劳作中偷学基础法门，第一次引气时纳入一枚诡种，从此在修行与污染之间走钢丝。他借一次后山诡雾渗漏结识传功堂的师兄，被引荐入外门正式弟子之列；随后宗门接到镇诡司征调，需选派弟子随队勘察裂隙，主角争取到名额，得以走出山门。",
+      "goal": "主角通过外门考核成为正式弟子，掌握引气与观想基础，并学会以心神压制诡种侵蚀，得到随宗门队伍前往尸岭的机会。",
+      "id": "fantasy.sect-ascendant.act-1"
     },
     {
-      "id": "fantasy.sect-ascendant.trial",
-      "label": "承脉",
-      "objective": "在宗门内外的重大难题中取得决定权并守住重要关系。",
-      "payoffMeaning": "人物成为一脉中不可忽略的力量，并改变了宗门走向。",
-      "worldCardRefs": [
-        "fantasy.snapshot.cultivation_cost",
-        "fantasy.snapshot.central_figures",
-        "fantasy.domain.sect.trial_resource",
-        "fantasy.domain.sect.faction_crisis",
-        "fantasy.domain.cultivation.spell_combat",
-        "fantasy.domain.uncanny.expedition"
-      ],
-      "entryRequirements": {
-        "intelligence": 16,
-        "physique": 14
-      }
+      "label": "第二幕·尸岭观诡",
+      "setting": "西洲尸岭：裂隙扩张使矿脉与遗骸化作诡域，山道与阵法被侵蚀，地下遗存与灵矿散落其间。镇诡司的队伍携带诡种与镇诡媒介，主张就地取材、以诡制诡；宗门长老坚持正法镇守，两方在灵脉分配与媒介使用上摩擦不断。秘境洞府中有功法残篇与灵药，也有记忆错位、时间错乱的里层现象。异族边民与商队在岭下讨生活，提供情报与补给。",
+      "development": "主角随队伍深入尸岭，在镇诡司与宗门长老的争执中两边观察：他亲眼见到以诡制诡的弟子力量暴涨却渐失自我，也见到坚守正法的长老因旧法僵化而错失战机。一次秘境探索中，他误入里层，遭遇身份与记忆的错位，靠对诡种的体悟勉强脱身，并带回一份残缺功法与一株灵药。回营后他私下尝试将诡种之力与宗门观想法互相调和，引来镇诡司的关注，也招来宗门内部的猜忌。",
+      "goal": "主角在尸岭之行中活下来，修为大进，初步形成调和诡种与正法的个人见解，并因成果被镇诡司与宗门两方同时拉拢。",
+      "id": "fantasy.sect-ascendant.act-2"
     },
     {
-      "id": "fantasy.sect-ascendant.dao",
-      "label": "开道",
-      "objective": "面对足以动摇道统根基的危机，并给出自己的大道答案。",
-      "payoffMeaning": "人物使道统得以重生、另开一脉或在自己手中终结。",
-      "worldCardRefs": [
-        "fantasy.snapshot.central_figures",
-        "fantasy.snapshot.old_pact",
-        "fantasy.domain.sect.faction_crisis",
-        "fantasy.domain.sect.reform_legacy",
-        "fantasy.domain.cultivation.own_path",
-        "fantasy.domain.cultivation.spell_combat",
-        "fantasy.domain.destiny.world_change"
-      ],
-      "entryRequirements": {
-        "intelligence": 24,
-        "physique": 21
-      },
-      "endingDirections": {
-        "closureBoundary": "一次落败、派系受挫或突破失败不等于大道终结；传承已葬送，或同门、信念与自身道路实际丧失时可提前坏结局。保住一方道统但改革有限属于普通结局。",
-        "good": [
-          "保全值得延续的传承并开辟更完整的修行道路",
-          "让同门、后来者与所守之地不再只依赖个人强大"
-        ],
-        "normal": [
-          "继承或掌控一方道统，但改革、关系与个人大道只能完成一部分"
-        ],
-        "bad": [
-          "在派系、力量反噬或盲目守旧中葬送传承",
-          "登临高位却失去同门、信念与自身道路"
-        ]
-      }
+      "label": "第三幕·立道沧溟",
+      "setting": "裂隙扩张后的苍溟界：天枢之盟名存实亡，镇诡司与三大道统争用灵脉、媒介与修士，外道与异族各拥文明与欲求。沧溟海眼、尸岭与冥荒三处裂隙遥相呼应，里世界与山河重叠之处，身份、记忆与时间皆可被改写。主角曾在尸岭结识的异族向导、散修与旧同门，可成为第一批追随者；护山阵法、诡种媒介与残缺功法皆可作为新法的材料。",
+      "development": "主角离开青衡宗，在裂隙边缘结庐立坛，收拢被三方争斗排斥的散修、异族与失意弟子，将自己调和的观想法与诡种驾驭之术编成新法。他以小规模镇诡与救人立信，在镇诡司与宗门之间保持独立，逐步把新法传给追随者。三方角力最终逼上门来，主角以新法迎战，证明以诡制诡与正法镇守之外还有第三条路。",
+      "goal": "主角开创自己的道统，成为苍溟界的一代道祖。",
+      "id": "fantasy.sect-ascendant.act-3"
     }
   ],
-  "worldCardRefs": [
-    "fantasy.snapshot.cultivation_cost",
-    "fantasy.rule.power_has_trace",
-    "fantasy.practice.combat_exchange"
-  ]
+  "tagline": "从外门杂役到自立道统，一个凡骨少年在裂隙扩张的时代里，把师门旧法走成了自己的路。",
+  "summary": "凡俗少年因一场诡潮被卷入宗门，从外门杂役做起，靠引气时纳入的那枚诡种叩开修行之门。他在师承旧法与镇诡司的征调之间周旋，随宗门深入尸岭裂隙，见识以诡制诡的代价，也窥见表里世界错位的真相。旧盟松动、三方角力之际，他带着自己的感悟离开师门，在裂隙边缘立下新法，最终开创道统，成为苍溟界的一代道祖。",
+  "style": "古典仙侠笔调，节奏由缓入急；以宗门日常、斗法与裂隙探索推进，穿插权谋角力与诡异意象，整体苍凉而带锋芒。"
 }

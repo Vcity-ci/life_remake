@@ -1,82 +1,33 @@
 {
-  "version": 2,
+  "version": 5,
   "id": "ancient.jianghu-master",
-  "revision": "3.0.0",
-  "eventFlowId": "ancient.jianghu-master",
+  "revision": "4.0.0",
   "worldId": "ancient",
   "name": "江湖宗师",
-  "tagline": "从一门武艺走入江湖，让交往、胜负与传承写成自己的一生。",
-  "summary": "从青岚剑派、临川武馆或长风镖局学艺，在跨门派行动中成长、结交与树敌，面对鸣岳的扩张，选择争取武林领导权、授艺或退居。",
-  "centralConflict": "主角在实际行动中成长，鸣岳则争取控制各家与武林会；争盟主、守成本门或退居具有不同的人生后续。",
-  "entryLens": "依据玩家人设组织出生家庭与地方生活，停在出生时；师承由后续直接选择确定，不提前写成已经拜师。",
-  "worldCardRefs": [
-    "ancient.domain.jianghu.mastery_rules",
-    "ancient.domain.jianghu.schools",
-    "ancient.domain.jianghu.powers",
-    "ancient.domain.jianghu.zhaochuan_legacy"
-  ],
   "acts": [
     {
-      "id": "ancient.jianghu-master.apprenticeship",
-      "label": "问艺",
-      "objective": "选择实际师承，在学艺、生活与完整行动中取得能够独立立身的武艺。",
-      "payoffMeaning": "所选师承的学习和首次完整行动已经落定，师父已按实际所学完成出师处理。独立闯荡属于第二幕；一流不是出师的必要条件。",
-      "worldCardRefs": [
-        "ancient.domain.jianghu.mastery_rules",
-        "ancient.domain.jianghu.schools",
-        "ancient.domain.jianghu.powers",
-        "ancient.domain.jianghu.zhaochuan_legacy"
-      ],
-      "entryRequirements": {
-        "physique": 9,
-        "intelligence": 8
-      }
+      "label": "第一幕 青岚出剑",
+      "setting": "青岚剑派：山中剑派，传回风剑、青岚吐纳功与掠岭步，剑术与山行身法相配，门规清苦而重师承。临川武馆：坐落临川城，传六合拳、抱元桩与短兵，门人活跃于城中与水陆要道，消息灵通。丹溪医舍：善治江湖伤病，供应药材，与前代宗师顾照川的后人有故交，掌柜老医师识得旧年江湖掌故。",
+      "development": "主角在青岚山入门，先练吐纳桩功，再习回风剑与掠岭步，于山岭间追猎、巡山、护送采药人，练就一身山行本事。年长后奉师命下山入临川城，借武馆切磋六合拳与短兵，补足近身缠斗之短；因同门受伤出入丹溪医舍，从老医师口中初闻顾照川之名与《照川武录》的旧事，也第一次听见鸣岳山庄的名号。",
+      "goal": "剑术与山行身法初成，在临川城中小有名声，得武馆与医舍两处人脉，并埋下追索《照川武录》的因由。",
+      "id": "ancient.jianghu-master.act-1"
     },
     {
-      "id": "ancient.jianghu-master.reputation",
-      "label": "扬名",
-      "objective": "经历独立行动与跨门派交往，处理鸣岳对自己师门的这次侵扰，并选定成年后的道路。",
-      "payoffMeaning": "本幕完成于师门侵扰结算后的人生道路抉择落定。主角已选择争取武林领导、回门授艺或退居，即可进入第三幕展开所选人生；宗师评授、联合争位以及授艺和退居生活均属第三幕。",
-      "worldCardRefs": [
-        "ancient.domain.jianghu.mastery_rules",
-        "ancient.domain.jianghu.schools",
-        "ancient.domain.jianghu.powers",
-        "ancient.domain.jianghu.zhaochuan_legacy"
-      ],
-      "entryRequirements": {
-        "physique": 16,
-        "intelligence": 14
-      }
+      "label": "第二幕 镖路风波",
+      "setting": "长风镖局：经营水陆护运，传连环刀、长息功与行旅身法，护运道路贯穿山岭、河道与城镇，镖师三教九流皆有。鸣岳山庄：拥有庄田、门客和家传掌法、内功，庄主倚仗武学与财势扩张，在各家师承与武林会中争取号令权，暗中私藏《照川武录》。武林会：跨门派的共同组织，召集公开比武与江湖大事，名门高手、独行侠与各派门人都可能在此交锋。",
+      "development": "主角投身长风镖局走镖，在连环刀与长息功中学会久战与群战，行旅身法使其穿行山岭河道如履平地；几趟护运与鸣岳山庄的门客、庄田争利相撞，察觉庄主借财势笼络各派、排挤异己。主角循丹溪医舍旧交线索追查《照川武录》，遭鸣岳前代私藏之事渐露，遂在武林会上公开挑战，与名门高手、独行侠轮番交锋，身负重伤后由医舍救治，于养伤中参悟归潮内功与照影剑法的门径。",
+      "goal": "夺得《照川武录》全本，融汇回风剑、连环刀与六合拳之长，武功大成，在武林会上扬名，成为各方不敢轻慢的江湖人物。",
+      "id": "ancient.jianghu-master.act-2"
     },
     {
-      "id": "ancient.jianghu-master.legacy",
-      "label": "立世",
-      "objective": "沿已经选择的道路争取武林领导、授艺或退居，并实际经历成果、关系与代际的延续。",
-      "payoffMeaning": "所选道路已有实际结果与后半生：领导者行使共同职权并交接，授艺者留下能独立授艺的后来者，退居者经历安顿、生活变化与晚年；实际败亡可以提前结束。",
-      "worldCardRefs": [
-        "ancient.domain.jianghu.mastery_rules",
-        "ancient.domain.jianghu.schools",
-        "ancient.domain.jianghu.powers",
-        "ancient.domain.jianghu.zhaochuan_legacy"
-      ],
-      "entryRequirements": {
-        "physique": 24,
-        "intelligence": 21
-      },
-      "endingDirections": {
-        "closureBoundary": "普通受伤、一次落败、不争盟主或未取得遗学不自动判负。预设仍有合法后续时，正常授艺和退居要经历安顿、后半生与交接，不能在作出道路选择后立即总结一生。已实际死亡或核心事业、技艺与关系败亡且道路终结时允许提前坏结局，不以未来也许翻盘强行续命。隐线只带来实际属性优势，不决定等级。",
-        "good": [
-          "凭宗师武艺与实际交往取得盟主职权，执行共同事务并使成果与交接成立；不能只凭赢一次比武或得到名号替代后半生"
-        ],
-        "normal": [
-          "实际授艺、守成本门或退居生活得到展开，留下技艺、重要关系或可延续的日常",
-          "争盟主失败后保住实际所学与幸存关系，转入成立的授艺或个人生活"
-        ],
-        "bad": [
-          "实际死于行动、仇杀或重大失败",
-          "核心事业与传承实际败亡，重要力量、关系与自主道路已经终结；不把一时受挫或没有盟主地位当成这类结果"
-        ]
-      }
+      "label": "第三幕 一代宗师",
+      "setting": "《照川武录》：顾照川留下的完整遗学，包括归潮内功、照影剑法、截流掌法与游川步，全本原托故交保存，后被鸣岳前代取走私藏，如今归主角参研。武林会：跨门派的共同组织，召集公开比武与江湖大事，名门高手、独行侠与各派门人都可能在此交锋，亦是定江湖规矩之地。丹溪医舍与长风镖局：旧日人脉仍在，可作行走九洲、调停纷争的凭依；北方诸部联合征战、流民南下，江湖与边事交织。",
+      "development": "主角闭关参研《照川武录》，以归潮内功统摄诸家，照影剑法、截流掌法与游川步渐至圆融，去芜存菁自成一路。出关后行走九洲，平鸣岳山庄争号令之乱，化解武林会上的旧怨新仇，在边地流民与江湖纷争之间立下规矩，收徒传艺，声名由江湖而及朝野。",
+      "goal": "主角武功登峰造极，成为名震天下的一代宗师。",
+      "id": "ancient.jianghu-master.act-3"
     }
-  ]
+  ],
+  "tagline": "从山野少年到九洲共仰，一路以剑问心、以武证道。",
+  "summary": "承平二百余年的大衍已见疲态，边患、流民与江湖纷争并起。主角自青岚山剑派起步，习回风剑与掠岭步，下山入临川城，在武馆、镖路与医舍之间磨砺实战；继而卷入鸣岳山庄倚财势争号令的漩涡，追索顾照川遗学《照川武录》，在武林会上与名门高手、独行侠交锋。历经伤病、背叛与抉择，主角融汇诸家，终以归潮内功与照影剑法自成一家，武功登峰造极，成为名震天下的一代宗师。",
+  "style": "简练沉实的传统武侠笔法，节奏由缓入急，以山野清苦起笔、江湖纷争铺陈、宗师气象收束，重招式质感与人心抉择。"
 }

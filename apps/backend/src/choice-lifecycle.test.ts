@@ -9,7 +9,7 @@ import { createRun, advanceWithDynamicNarrativeScene, appendPublicTurnRecord, ap
   dynamicDecisionPolicies, openChoiceSurvivalCrisis, resolveSurvivalCrisis } from "./engine.js";
 import { settleChoiceResultRecord, refreshLatestNarrativeAssetSnapshot } from "./engine.js";
 import { loadNarrativeWorldDefinition } from "./content.js";
-import { loadNarrativeStoryPack } from "./story-packs.js";
+import { loadNarrativeStoryPack } from "./narrative/legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
 import { ensureNarrativeActRuntime, buildNarrativePromptPlan } from "./narrative.js";
 import { runNarrativeAgentDecision, finishNarrativeAgentDecision, synchronizeNarrativeAssetBatch } from "./narrative/runtime.js";

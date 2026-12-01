@@ -4,7 +4,7 @@ import OpenAI from "openai";
 import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } from "@reroll/shared";
 import { createRun, dynamicBackgroundAttributePolicy, resolveNarrativeStatTiers } from "../engine.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack } from "../story-packs.js";
+import { loadNarrativeStoryPack } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { buildNarrativePromptPlan, ensureNarrativeActRuntime, ensureNarrativeRunState } from "../narrative.js";
 import { applyNarrativeAssetUpdates, applyNarrativeAssetActivity, parseNarrativeContinuityAssetUpdates, narrativeContinuityAssetContract } from "../narrative-assets.js";

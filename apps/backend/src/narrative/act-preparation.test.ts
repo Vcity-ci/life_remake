@@ -6,7 +6,7 @@ import { createDefaultGameplayTuning } from "@reroll/shared";
 import { createRun, appendPublicTurnRecord, toClientRun, dynamicBackgroundAttributePolicy, type InternalRunState } from "../engine.js";
 import { ensureNarrativeActRuntime, ensureNarrativeRunState, refreshNarrativeActAdmission, advanceNarrativeAct, isNarrativeWorldStageReady, buildNarrativePromptPlan } from "../narrative.js";
 import { loadNarrativeWorldDefinition } from "../content.js";
-import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld } from "../story-packs.js";
+import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld } from "./legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
 import { ActPreparationJobs, prepareActRequest, recordActTransition, actPreparationMode, applyActPreparationResult } from "./act-preparation.js";
 import { protagonistParts, protagonistIntroduction } from "./protagonist.js";

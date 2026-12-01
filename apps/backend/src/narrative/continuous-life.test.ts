@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import OpenAI from "openai";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { createDefaultGameplayTuning } from "@reroll/shared";
 import { loadNarrativeWorldDefinition, validateNarrativeWorldFactContract } from "../content.js";
 import { loadNarrativeStoryPack, loadNarrativeStoryPacksForWorld, validateNarrativeStoryPack } from "../story-packs.js";
 import { resolveNarrativeExperience } from "../narrative-experience.js";
-import { createRun, dynamicSceneAttributePolicy, dynamicBackgroundAttributePolicy, advanceWithDynamicNarrativeScene, completeMilestoneDecision, toClientRun, resolveAgeStageByWorld } from "../engine.js";
+import { createRun, dynamicSceneAttributePolicy, dynamicBackgroundAttributePolicy, advanceWithDynamicNarrativeScene, completeMilestoneDecision, toClientRun, resolveAgeStageByWorld, appendPublicTurnRecord, toPublicMilestoneChoice, ensureVisibleTurnRecords, resolvePublicDecisionOption } from "../engine.js";
 import { buildNarrativePromptPlan, ensureNarrativeActRuntime, ensureNarrativeRunState } from "../narrative.js";
 import { generateNarrativeOrigin, generateDynamicNarrativeScene, settleDynamicNarrativeScene, renderDirectedDecisionNarrative, renderInterruptedBackground, observeContinuousLife, generateNarrativeMemoryCuration, scheduleCommittedNarrativeCuration, type DynamicNarrativeSceneInput, type NarrativeContext } from "../ai.js";
 import { commitNarrativeMemory } from "../narrative-memory.js";
@@ -19,7 +21,7 @@ import { prepareNarrativeMemoryCuration, prepareLifeActCuration, applyNarrativeM
 
 const world = { id: "ancient", name: "古代", intro: "西洲", milestoneAges: [], endAgeRange: { min: 50, max: 78 }, yearlyEventHints: [] };
 const difficulty = { id: "test", name: "测试", description: "测试", yearlyVolatility: 0, growthBias: 0, riskRewardMultiplier: 1, failurePenaltyMultiplier: 1 };
-async function fixture() {
+async function fixture(version: 28 | 29 = 28) {
   const base = (await loadNarrativeWorldDefinition("ancient", { lifeRestart: true }))!;
   const pack = (await loadNarrativeStoryPack(base, "ancient.sovereign-rise", { lifeRestart: true }))!;
   const definition = resolveNarrativeExperience(base, pack, { lifeRestart: true });
@@ -28,7 +30,7 @@ async function fixture() {
     clientId: "continuous-life-test", worldId: "ancient", storyPackId: pack.id, difficultyId: "test", personaPrompt: "珍惜伙伴",
     talentPointTotal: 35, stats: { intelligence: 7, charisma: 7, family: 7, fortune: 7, physique: 7 }, selectedCardIds: []
   });
-  run.narrative.version = 28;
+  run.narrative.version = version;
   run.narrative = ensureNarrativeActRuntime(run.narrative, definition, 0);
   const input: DynamicNarrativeSceneInput = { lifeRestart: true, continuousLife: true, act: { id: pack.acts[0].id },
     presentation: "scene", allowedTurnKinds: ["background", "scene"], sceneAge: 1,
@@ -47,13 +49,169 @@ function response(api: string, name: string, value: unknown) {
   return api === "/responses" ? { output: [{ type: "function_call", name, call_id: "mock", arguments: JSON.stringify(value) }] }
     : { choices: [{ finish_reason: "tool_calls", message: { content: null, tool_calls: [{ id: "mock", type: "function", function: { name, arguments: JSON.stringify(value) } }] } }] };
 }
-test("v28轻量三幕无幕卡、资料和事件依赖，其他路线不发布，旧版本不迁移", async () => {
+
+test("恢复分支刷新待选公开token，历史正文与单次掷点规则保持不变", async () => {
+  const { run } = await fixture(29);
+  run.nextMilestoneChoice = { mode: "check", age: 1, revision: 1, background: "关口有敌骑，怎样通过？",
+    options: ["safe", "balanced", "risky"].map(id => ({ id, label: id, description: "通过关口", risk: .45, reward: .65 })) };
+  const oldChoice = toPublicMilestoneChoice(run)!;
+  appendPublicTurnRecord(run, { entryId: "restore-choice", kind: "choice_outcome", age: 1, ageStage: { label: "幼年" }, narrative: oldChoice.background!, statChanges: {} }, oldChoice);
+  const restored = structuredClone(run); restored.runId += ":restored";
+  const stats = structuredClone(restored.stats);
+  const records = ensureVisibleTurnRecords(restored, world);
+  const current = toClientRun(restored).nextMilestoneChoice!;
+  assert.notEqual(current.options[1].id, oldChoice.options[1].id);
+  assert.equal(resolvePublicDecisionOption(restored, current.options[1].id), "balanced");
+  assert.equal(resolvePublicDecisionOption(restored, oldChoice.options[1].id), undefined);
+  assert.deepEqual(records.at(-1)!.choice, current);
+  assert.equal(records.at(-1)!.narrative, oldChoice.background);
+  assert.deepEqual(restored.stats, stats); assert.equal(restored.choiceExecution, undefined);
+  assert.deepEqual(run.turnRecords.at(-1)!.choice, oldChoice);
+});
+
+for (const api of ["/chat/completions", "/responses"] as const) test("v29正文限长唯一，出生与其他职责不混入，超长返回不截断：" + api, async t => {
+  const { run, input, definition, context } = await fixture(29);
+  const captures: any[] = [];
+  let kind = "origin";
+  const long = "你率军沿河推进，击退守军，取得渡口。".repeat(30);
+  t.mock.method(api === "/responses" ? OpenAI.Responses.prototype : OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
+    captures.push(structuredClone(payload));
+    if (kind === "origin") return response(api, "render_origin", { narrative: "你出生在西洲，哭声响亮。" });
+    if (kind === "decision") return response(api, "render_decision_outcome", { narrative: "你突破封锁，带伙伴到达渡口。", nextClock: "advance" });
+    if (kind === "observation") return response(api, "observe_life", { decision: "ongoing", evidence: "主角尚未取得驻地。" });
+    if (kind === "choice") return response(api, "render_choice_prose", { narrative: "敌军拦住水路，你需要决定怎样带伙伴通过。", checkStat: "intelligence", difficulty: "normal",
+      decisionBrief: { question: "怎样通过？", stakes: "伙伴的安危" }, options: ["safe", "balanced", "risky"].map(id => ({ id, label: id, description: "设法通过封锁" })) });
+    return response(api, kind === "daily" ? "render_background_prose" : "render_scene_prose", { narrative: kind === "daily" ? "你在渡口练剑，平静地度过一年。" : long, nextClock: "advance" });
+  });
+  const ctx = (task: "origin" | "rendering" | "decision") => ({ ...context(api), narrativePlan: buildNarrativePromptPlan(run, definition, null, task) });
+  await generateNarrativeOrigin(run, world, ctx("origin"));
+  for (kind of ["daily", "story", "choice"]) {
+    const result = await generateDynamicNarrativeScene(run, world, input, ctx("rendering"));
+    if (kind === "story") assert.equal(result.narrative, long);
+  }
+  kind = "decision";
+  await renderDirectedDecisionNarrative(run, world, { decision: "balanced", label: "借夜色通过", description: "沿芦荡穿过封锁" }, ctx("decision"));
+  kind = "observation";
+  await observeContinuousLife(run, world, "check", "主角仍在原寨。", context(api));
+  for (const [i, payload] of captures.entries()) {
+    const system = payload.instructions ?? payload.messages[0].content;
+    const full = JSON.stringify(payload);
+    if (i === 0 || i === 5) {
+      assert.doesNotMatch(full, /400字以内|写主角的围绕的一件事情/);
+      if (i === 0) assert.match(system, /约200—300字/);
+      continue;
+    }
+    assert.equal(system.split("本次正文400字以内。").length - 1, 1);
+    assert.equal(system.split("以第二人称“你”写主角的围绕的一件事情的经过").length - 1, 1);
+    assert.equal(full.split("400字以内").length - 1, 1);
+    for (const tool of payload.tools.map((v: any) => v.function ?? v)) assert.equal(tool.parameters.properties.narrative?.maxLength, undefined);
+    if (i < 4) {
+      assert.match(system, /但不得偏离主题/);
+      assert.match(system, /平静岁月使用日常工具，用一两句带过/);
+      assert.match(system, /等待玩家作答/);
+      assert.doesNotMatch(system, /nextClock只决定/);
+    } else assert.match(system, /引擎给定的检定成败/);
+    assert.match(system, /必须强调描写个人奇谋/);
+  }
+  if (process.env.LIFE_REQUEST_CAPTURE_DIR) {
+    await mkdir(process.env.LIFE_REQUEST_CAPTURE_DIR, { recursive: true });
+    await writeFile(path.join(process.env.LIFE_REQUEST_CAPTURE_DIR, api === "/responses" ? "responses-writing.json" : "chat-writing.json"), JSON.stringify(captures, null, 2));
+  }
+});
+
+for (const api of ["/chat/completions", "/responses"] as const) test("v29累计接续替换旧现状，概述失败及已保存重试不重做经历：" + api, async t => {
+  let { run, definition, pack, context } = await fixture(29);
+  let observations = 0, summaryCalls = 0, failSummary = true;
+  const captures: any[] = [];
+  const save = (source: string, narrative: string, age: number, turnKind: "origin" | "scene" = "scene") => {
+    run.age = age;
+    commitNarrativeMemory(run.narrative, { id: "memory:" + source, age, text: narrative, factIds: [], characterIds: [], factionIds: [] });
+    return commitNarrativeEpisode(run, { sourceEventId: source, callId: source, age, turnKind });
+  };
+  save("birth", "你出生于西洲。", 0, "origin");
+  const first = save("fort", "你已取得旧堡，导师负责守堡。", 12);
+  const firstSummary = "旧版现状：你据旧堡，导师守堡。";
+  const latestSummary = "最新现状：旧堡已经失守，你迁驻新城，导师改领水军。";
+  t.mock.method(api === "/responses" ? OpenAI.Responses.prototype : OpenAI.Chat.Completions.prototype, "create", async (payload: any) => {
+    captures.push(structuredClone(payload));
+    const tools = payload.tools.map((v: any) => v.function ?? v);
+    if (tools[0].name === "observe_life") { observations++; return response(api, "observe_life", { decision: "goal_completed", evidence: "实际阶段结果已成立。" }); }
+    assert.equal(tools[0].name, "curate_narrative_memory"); summaryCalls++;
+    const system = payload.instructions ?? payload.messages[0].content;
+    assert.match(system, /根据本阶段已提交的实际经历，概述经历结束时主角的当前处境，换行分段写清/);
+    assert.match(system, /对于旧概述当中以及提及的事务，更新旧描述/);
+    assert.match(system, /对于旧概述未提及的事务，不作强行保留/);
+    assert.equal(tools[0].parameters.properties.summary.description, "更新此前描述后的一段接续概述，依据实际经历填写。");
+    assert.doesNotMatch(system, /400字以内|写主角的围绕|晋江爽文/);
+    if (failSummary) throw new Error("mock_summary_failure");
+    return response(api, "curate_narrative_memory", { summary: run.narrative.lifeActId === pack.acts[0].id ? firstSummary : latestSummary });
+  });
+  run.pendingLifeFinalization = { sourceEventId: "fort", nextClock: "hold" };
+  await assert.rejects(finishContinuousLife(run, world, definition, context(api), async () => {}), /narrative_outcome_unavailable/);
+  assert.equal(run.narrative.memoryDigests.length, 0);
+  assert.equal(run.narrative.lifeActId, pack.acts[0].id);
+  run = JSON.parse(JSON.stringify(run));
+  run.narrative = ensureNarrativeRunState(run.narrative, true, run.age);
+  failSummary = false;
+  let savedBeforeSwitch: typeof run | undefined;
+  await assert.rejects(finishContinuousLife(run, world, definition, context(api), async () => {
+    if (run.narrative.memoryDigests.length === 1 && run.narrative.lifeActId === pack.acts[0].id) {
+      savedBeforeSwitch = structuredClone(run); throw new Error("checkpoint_after_summary");
+    }
+  }), /checkpoint_after_summary/);
+  run = savedBeforeSwitch!;
+  await finishContinuousLife(run, world, definition, context(api), async () => {});
+  assert.equal(observations, 1); assert.equal(summaryCalls, 2);
+  assert.equal(run.age, 12); assert.equal(run.narrative.sceneClock.mode, "hold");
+  assert.equal(run.narrative.lifeActId, pack.acts[1].id);
+  assert.match(buildNarrativeStoryHistory(run.narrative).summary!.text, /旧版现状/);
+  const second = save("move", "旧堡失守后，你移驻新城，命导师统领水军。", 25);
+  const work = prepareLifeActCuration(run, pack.acts[1].id);
+  assert.equal(work.previousSummary!.summary, firstSummary);
+  assert.equal(work.fromAge, 0);
+  assert.equal(work.episodeIds.length, 1);
+  const stale = structuredClone(run); stale.narrative.memoryDigests[0].summary = "已经变化的前版概述";
+  assert.equal(applyNarrativeMemoryCuration(stale, work, { summary: latestSummary }), false);
+  const advanced = structuredClone(run); advanced.narrative.episodes.push({ ...second, id: "later", sourceEventId: "later" });
+  assert.equal(applyNarrativeMemoryCuration(advanced, work, { summary: latestSummary }), false);
+  run.pendingLifeFinalization = { sourceEventId: "move", nextClock: "advance" };
+  await finishContinuousLife(run, world, definition, context(api), async () => {});
+  assert.equal(observations, 2); assert.equal(summaryCalls, 3);
+  assert.equal(run.narrative.lifeActId, pack.acts[2].id);
+  assert.equal(run.narrative.memoryDigests.length, 2);
+  assert.equal(run.narrative.memoryDigests[0].summary, firstSummary);
+  const last = run.narrative.memoryDigests[1];
+  assert.deepEqual(new Set(last.coveredEpisodeIds), new Set(["episode:birth", first.id, second.id]));
+  assert.equal(last.originCovered, true);
+  const lastRequest = captures.at(-1);
+  const body = JSON.stringify(lastRequest.messages ?? lastRequest.input);
+  assert.equal(body.split(firstSummary).length - 1, 1);
+  assert.match(body, /旧堡失守后/); assert.doesNotMatch(body, /你出生于西洲/);
+  run = JSON.parse(JSON.stringify(run)); run.narrative = ensureNarrativeRunState(run.narrative, true, run.age);
+  const current = save("third", "你从新城出兵，导师率水军相随。", 25);
+  const history = buildNarrativeStoryHistory(run.narrative, run.turnRecords);
+  assert.ok(history.summary!.text.includes(latestSummary));
+  assert.ok(!history.summary!.text.includes(firstSummary));
+  assert.deepEqual(history.episodes.map(e => e.id), [current.id]);
+  for (const task of ["rendering", "decision", "ending"] as const) {
+    const plan = buildNarrativePromptPlan(run, definition, null, task)!;
+    assert.ok(plan.storyHistory!.summary!.text.includes(latestSummary));
+    assert.ok(!plan.storyHistory!.summary!.text.includes(firstSummary));
+  }
+  assert.equal(prepareNarrativeMemoryCuration(run), undefined);
+  if (process.env.LIFE_REQUEST_CAPTURE_DIR) {
+    await mkdir(process.env.LIFE_REQUEST_CAPTURE_DIR, { recursive: true });
+    await writeFile(path.join(process.env.LIFE_REQUEST_CAPTURE_DIR, api === "/responses" ? "responses-handoff.json" : "chat-handoff.json"), JSON.stringify(captures, null, 2));
+  }
+});
+test("轻量三幕发布当前古代IF，无幕卡、资料和事件依赖，旧版本不迁移", async () => {
   const { base, pack, definition, run } = await fixture();
   assert.equal(pack.version, 5); assert.equal(pack.acts.length, 3);
   assert.equal("setting" in pack, false);
   assert.equal(run.narrative.lifeActId, pack.acts[0].id);
   assert.deepEqual(definition.mainlineActs, []); assert.equal(run.narrative.actRuntime, undefined);
-  assert.deepEqual((await loadNarrativeStoryPacksForWorld(base, { lifeRestart: true })).map(pack => pack.id), [pack.id]);
+  assert.deepEqual((await loadNarrativeStoryPacksForWorld(base, { lifeRestart: true })).map(pack => pack.id).sort(),
+    ["ancient.frontier-commander", pack.id, "ancient.jianghu-master", "ancient.court-minister"].sort());
   const empty = structuredClone(pack); empty.acts[0].goal = "";
   assert.throws(() => validateNarrativeStoryPack(empty, base), /life_story_pack_invalid/);
   assert.throws(() => validateNarrativeStoryPack({ ...pack, goal: "旧目标" } as any, base), /life_story_pack_invalid/);
@@ -519,8 +677,8 @@ for (const api of ["/chat/completions", "/responses"] as const) test("最终请�
   assert.match(text, /检定结果：失败/);
 });
 
-test("轻量幕的完整来源不被240条保留窗口裁掉，同年抉择交接只供应一次", async () => {
-  const { run, pack } = await fixture();
+for (const version of [28, 29] as const) test("轻量幕的完整来源不被240条保留窗口裁掉，同年抉择交接只供应一次：v" + version, async () => {
+  const { run, pack } = await fixture(version);
   for (let i = 0; i < 245; i++) {
     const source = "long:" + i;
     commitNarrativeMemory(run.narrative, { id: "memory:" + source, age: 20, text: "本幕实际经历" + i, factIds: [], characterIds: [], factionIds: [] });

@@ -24,6 +24,7 @@ import { parseNarrativeActWorldCard, parseEventActPreparation, formatNarrativeAc
 import { eventActPreparationScope, validateEventActPreparation } from "./narrative/act-preparation.js";
 import { eventFlowRoles, validateEventFlowBindings, effectiveAttributeRewards, eventFlowAttributeRewards, type EventFlowRenderInput } from "./narrative/event-flow.js";
 import { isLifeRestart, isContinuousLife, currentLifeAct } from "./narrative/life-restart.js";
+import { hasLifeActs } from "./narrative/life-version.js";
 import { prepareChoiceCheck } from "./choice-check.js";
 import { committedNarrativeSequence } from "./narrative/history.js";
 import { statNames } from "./narrative/protagonist.js";
@@ -37,9 +38,11 @@ import { canonicalizeNarrativeReferences, formatNarrativeIdentityDirectory, narr
 import { formatNarrativeExperience, narrativeExperienceText } from "./narrative-memory.js";
 import { narrativeProtagonistAnchor, type NarrativeParticipant } from "./narrative-characters.js";
 import { prepareRoundParticipants, roundIdentityState, type NarrativeRoundHandoff } from "./narrative/handoff.js";
+import { prepareLifeStoryAuthoring, type LifeStoryAuthoringInput } from "./life-story-authoring.js";
 
 export interface NarrativeContext {
   memoryCurationPurpose?: "act_handoff";
+  latestLifeHandoff?: boolean;
   callId?: string;
   requestId?: string;
   providerConfig: ProviderConfig;
@@ -198,6 +201,36 @@ async function createTrackedResponse(
     recordProviderUsage(ctx, operation, "responses", { success: false, durationMs: Date.now() - startedAt });
     throw error;
   }
+}
+
+/** Creation-time completion only; no run, conversation, archive or legacy planner is read. */
+export async function completeLifeStoryPack(input: LifeStoryAuthoringInput, world: NarrativeWorldDefinition, ctx: NarrativeContext) {
+  const prepared = prepareLifeStoryAuthoring(input, world);
+  if (prepared.existing) return prepared.existing;
+  if (!ctx.apiKey.trim()) throw new Error("life_story_authoring_api_key_required");
+  const client = getOpenAIClient(ctx);
+  const responses = ctx.providerConfig.apiPath === "/responses";
+  const name = prepared.tool.function.name;
+  const completion = responses
+    ? await createTrackedResponse(ctx, client, {
+        model: ctx.providerConfig.model, instructions: prepared.systemPrompt,
+        input: [{ role: "user", content: prepared.userPrompt }],
+        temperature: ctx.providerConfig.temperature, max_output_tokens: ctx.providerConfig.maxTokens,
+        tools: [responseTool(prepared.tool)] as never, tool_choice: { type: "function", name }, parallel_tool_calls: false
+      } as never, "planning")
+    : await createTrackedChatCompletion(ctx, client, {
+        model: ctx.providerConfig.model, temperature: ctx.providerConfig.temperature, max_tokens: ctx.providerConfig.maxTokens,
+        messages: [{ role: "system", content: prepared.systemPrompt }, { role: "user", content: prepared.userPrompt }],
+        tools: [prepared.tool] as never, tool_choice: { type: "function", function: { name } }, parallel_tool_calls: false,
+        thinking: { type: "disabled" }, reasoning_effort: reasoningEffortForSdk(ctx.providerConfig.reasoningEffort)
+      } as never, "planning");
+  const call = responses
+    ? findResponseFunctionCall(completion as { output?: unknown[] }, name)
+    : findDirectedToolCall((completion as { choices?: Array<{ message?: unknown }> }).choices?.[0]?.message, name);
+  if (!call) throw new Error("life_story_authoring_tool_missing");
+  const raw = parseDirectedToolArguments(call.rawArguments);
+  if (!raw) throw new Error("life_story_authoring_result_invalid");
+  return prepared.finish(raw);
 }
 interface YearNarrativeOptions {
   avoidNarratives?: string[];
@@ -1156,9 +1189,9 @@ function keepRecentRounds(conversation: ChatConversationState): void {
 
 export function memoryCurationTool(work: NarrativeMemoryCurationWork): Record<string, unknown> {
   return { type: "function", function: {
-    name: "curate_narrative_memory", description: work.purpose === "act_handoff" ? "提交主角在本幕结束时的地位与资源概述。" : "历史压缩结果。",
+    name: "curate_narrative_memory", description: work.latestHandoff ? "提交主角当前的最新接续概述。" : work.purpose === "act_handoff" ? "提交主角在本幕结束时的地位与资源概述。" : "历史压缩结果。",
     parameters: { type: "object", additionalProperties: false, required: ["summary"], properties: {
-      summary: { type: "string", minLength: 1, description: work.purpose === "act_handoff" ? "一段简短的幕末现状，依据实际正文填写。" : "本时段的大事概要。" }
+      summary: { type: "string", minLength: 1, description: work.latestHandoff ? "更新此前描述后的一段接续概述，依据实际经历填写。" : work.purpose === "act_handoff" ? "一段简短的幕末现状，依据实际正文填写。" : "本时段的大事概要。" }
     } }
   } };
 }
@@ -1166,6 +1199,7 @@ export function memoryCurationTool(work: NarrativeMemoryCurationWork): Record<st
 export function memoryCurationPrompt(work: NarrativeMemoryCurationWork): string {
   if (work.purpose === "act_handoff") return [
     `整理时点：本幕结束，主角${work.throughAge}岁。`,
+    ...(work.previousSummary ? ["此前最新接续概述：\n" + work.previousSummary.summary] : []),
     "本幕已提交的实际正文：\n" + work.episodes.map(episode => episode.narrative).join("\n\n")
   ].join("\n\n");
   return [
@@ -1175,8 +1209,9 @@ export function memoryCurationPrompt(work: NarrativeMemoryCurationWork): string 
 }
 
 export async function generateNarrativeMemoryCuration(ctx: NarrativeContext, run: InternalRunState, world: WorldConfig, work: NarrativeMemoryCurationWork): Promise<NarrativeMemoryCurationResult> {
-  if ((run.narrative.version === 27 || run.narrative.version === 28) && work.purpose !== "act_handoff") throw new Error("period_curation_disabled");
-  const context = { ...isolatedNarrativeTaskContext(ctx, "curation"), memoryCurationPurpose: work.purpose };
+  if (hasLifeActs(run.narrative) && work.purpose !== "act_handoff") throw new Error("period_curation_disabled");
+  const context = { ...isolatedNarrativeTaskContext(ctx, "curation"), memoryCurationPurpose: work.purpose,
+    latestLifeHandoff: work.latestHandoff === true };
   const result = await requestNarrativeOutcomeTool(run, world, context, memoryCurationTool(work), memoryCurationPrompt(work), {
     task: "curation", callId: "curation:" + run.runId + ":" + (work.purpose === "act_handoff" ? work.actId + ":" : "") + work.revision,
     parseResult: (raw) => parseNarrativeMemoryCuration(raw, work)
@@ -1191,7 +1226,7 @@ export function parseNarrativeMemoryCuration(raw: Record<string, unknown>, _work
 }
 
 export function scheduleCommittedNarrativeCuration(ctx: NarrativeContext, run: InternalRunState, world: WorldConfig): void {
-  if (run.narrative.version === 27 || run.narrative.version === 28) {
+  if (hasLifeActs(run.narrative)) {
     memoryCuratorPending.delete(run.runId);
     return;
   }
@@ -1423,6 +1458,7 @@ function buildSystemPrompt(
 ): string {
   const effectiveTask: NarrativeTask = task ?? (mode === "ending" ? "ending" : mode === "year" ? "background" : "rendering");
   const contract = narrativeTaskContract(effectiveTask, planningPurpose, _ctx.narrativePlan?.eventFlowMode, presetAssets, _ctx.narrativePlan?.lifeProse, _ctx.narrativePlan?.lifePurpose, _ctx.narrativePlan?.observationScope);
+  const conciseLifeProse = _ctx.narrativePlan?.continuousLife && ["background", "rendering", "dynamic", "decision"].includes(effectiveTask);
   if (_ctx.narrativePlan?.lifeRestart && ["rendering", "dynamic"].includes(effectiveTask)) writingDuty = [
     "你主持主角不断向前发展的一生。依据命运底色、当前阶段挑战、年龄、实际能力和已经发生的经历，选择本回合写日常、故事或关键抉择，并只调用对应工具。",
     "日常：采用仅供日常使用的一项行动，用一两句交代生活，提交给定属性的增减方向或无变化。",
@@ -1433,21 +1469,25 @@ function buildSystemPrompt(
   if (_ctx.narrativePlan?.lifeRestart && effectiveTask === "decision") writingDuty = "依据玩家已经选定的行动及引擎给定的检定成败，写出这次行动实际造成的结果，结束本次事件。后续变化承接这个结果。";
   if (_ctx.narrativePlan?.lifeRestart && effectiveTask === "continuity") writingDuty = "依据本批已经发生的正文维护前端人物、地点和本领档案。只提交实际变化，未变字段省略。";
   if (_ctx.narrativePlan?.continuousLife && ["background", "rendering", "dynamic"].includes(effectiveTask)) writingDuty = [
-    "\n你是人生重开模拟器的主持人。依据世界背景、发展过程、主角的实际能力和已有经历，接续主角的一生。可能遇到的事物提供构思奇遇的素材。",
-    "\n先判断本次采用抉择、故事或日常，只调用对应的一种表达工具，按该工具对应的本段时间写作。nextClock只决定下一段的时间，不扩张本段覆盖时间。",
+    "\n你是人生重开模拟器的主持人。依据世界背景、发展过程、主角的实际能力和已有经历，接续主角的一生。可能遇到的事物提供构思奇遇的素材，但不得偏离主题。",
+    "\n先判断本次采用抉择、故事或日常，只调用对应的一种表达工具，按该工具对应的本段时间写作。",
     "面对需要主角决定如何应对的新处境，必须在首次需要决定的地方调用选项工具，围绕当前行动提供稳健、均衡、冒险三种办法，等待玩家作答。",
     "已经确定的行动过程和自然发生的新经历使用故事工具，返回故事字段；平静岁月使用日常工具，用一两句带过。\n\n"
   ].join("\n");
   if (_ctx.narrativePlan?.continuousLife && effectiveTask === "observation") writingDuty =
-    "仅依据已提交的实际经历，判断主角是否已经达成当前目标或已经实际死亡，不推测剧情发展。目标成立返回goal_completed，实际死亡返回dead，其余返回ongoing。";
-  if (_ctx.memoryCurationPurpose === "act_handoff" && effectiveTask === "curation") writingDuty =
-    "依据本幕已提交的实际正文，简短整理主角在本幕结束时的地位与资源，包括已经成立的身份与职权、统带的部众、掌握的驻地，以及能够支配的物资和支持。以幕末仍然成立的情况为准，按实际信息短写。";
+    "仅依据已提交的实际经历，判断主角是否已经达成本幕目标或已经实际死亡，不推测剧情发展，也不增加未提及的额外条件。目标成立返回goal_completed，实际死亡返回dead，其余返回ongoing。";
+  if (_ctx.memoryCurationPurpose === "act_handoff" && effectiveTask === "curation") writingDuty = _ctx.latestLifeHandoff
+    ? "根据本阶段已提交的实际经历，概述经历结束时主角的当前处境，换行分段写清已经成立的身份、可用力量、有关人物和地点的最新情况。\n要求：对于旧概述当中以及提及的事务，更新旧描述；对于旧概述未提及的事务，不作强行保留。"
+    : "依据本幕已提交的实际正文，简短整理主角在本幕结束时的地位与资源，包括已经成立的身份与职权、统带的部众、掌握的驻地，以及能够支配的物资和支持。以幕末仍然成立的情况为准，按实际信息短写。";
   return [
     contract.producesPlayerProse ? "只完成下述写作任务。" :
       "你在一个由本地引擎裁决状态、由模型完成规划或表达的可控叙事游戏中工作。每次请求只履行当前任务。",
     normalizeNarrativeText(promptPack.userInputGuardRule),
     normalizeNarrativeText(promptPack.restrictedContentRule),
-    writingDuty ? writingDuty + (contract.usesNarratorVoice ? "以第二人称“你”叙述玩家人物。" : "") : contract.systemInstruction,
+    writingDuty ? writingDuty + (contract.usesNarratorVoice ? conciseLifeProse
+      ? "以第二人称“你”写主角的围绕的一件事情的经过，直接交代主角的行动、遭遇和事情的进展。"
+      : "以第二人称“你”叙述玩家人物。" : "") : contract.systemInstruction,
+    conciseLifeProse ? "本次正文400字以内。" : "",
     _ctx.narrativePlan?.proseStyle && ["background", "rendering", "dynamic", "decision"].includes(effectiveTask)
       ? _ctx.narrativePlan.proseStyle : "",
     contract.usesNarratorVoice

@@ -3,11 +3,9 @@ import type { NarrativePromptPlan, NarrativePromptSource } from "../narrative.js
 import type { NarrativeTask } from "../narrative-prompts.js";
 import { protagonistParts } from "./protagonist.js";
 import { buildNarrativeStoryHistory } from "./story-history.js";
+import { isContinuousLife } from "./life-version.js";
 
-export const LIFE_RESTART_VERSION = 28;
-export function isContinuousLife(source: { narrative: { version: number } }): boolean {
-  return source.narrative.version === 26 || source.narrative.version === 27 || source.narrative.version === 28;
-}
+export { LIFE_RESTART_VERSION, isContinuousLife } from "./life-version.js";
 
 export function currentLifeAct(source: { storyPackSnapshot?: NarrativeStoryPackSnapshot; narrative: { lifeActId?: string } }) {
   const pack = source.storyPackSnapshot;

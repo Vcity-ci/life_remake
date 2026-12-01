@@ -5,7 +5,7 @@ import { createDefaultGameplayTuning, type WorldConfig, type DifficultyConfig } 
 import { narrativeTurnPlanTools, narrativeTurnPlanningPrompt, prepareNarrativeOutcomeRequest } from "./ai.js";
 import { loadNarrativeWorldDefinition } from "./content.js";
 import { createRun } from "./engine.js";
-import { loadNarrativeStoryPack } from "./story-packs.js";
+import { loadNarrativeStoryPack } from "./narrative/legacy-story-fixture.js";
 import { resolveNarrativeExperience } from "./narrative-experience.js";
 import { buildNarrativePromptPlan, ensureNarrativeActRuntime } from "./narrative.js";
 import { composeNarrativeContext } from "./narrative/context/orchestrator.js";

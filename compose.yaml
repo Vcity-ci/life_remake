@@ -1,0 +1,52 @@
+services:
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      NODE_ENV: production
+      DEPLOY_MODE: cloud
+      PORT: "4000"
+      CLOUD_MODEL_API_KEY: ${CLOUD_MODEL_API_KEY:?Set CLOUD_MODEL_API_KEY in .env}
+      CORS_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to your HTTPS origin}
+      DEFAULT_PROVIDER_BASE_URL: ${DEFAULT_PROVIDER_BASE_URL:-https://api.deepseek.com}
+      DEFAULT_PROVIDER_MODEL: ${DEFAULT_PROVIDER_MODEL:-deepseek-v4-flash}
+      DEFAULT_PROVIDER_API_PATH: ${DEFAULT_PROVIDER_API_PATH:-/chat/completions}
+      DEFAULT_PROVIDER_TEMPERATURE: ${DEFAULT_PROVIDER_TEMPERATURE:-0.9}
+      DEFAULT_PROVIDER_MAX_TOKENS: ${DEFAULT_PROVIDER_MAX_TOKENS:-18240}
+      DEFAULT_PROVIDER_TIMEOUT_MS: ${DEFAULT_PROVIDER_TIMEOUT_MS:-45000}
+      DEFAULT_PROVIDER_REASONING_EFFORT: ${DEFAULT_PROVIDER_REASONING_EFFORT:-minimal}
+      GLOBAL_FLOW_CONCURRENCY: ${GLOBAL_FLOW_CONCURRENCY:-10}
+      DEBUG_MODEL_CALLS: "0"
+    volumes:
+      - life-data:/app/storage
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  life-data:

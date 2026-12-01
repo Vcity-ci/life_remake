@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-01",
+  "algorithm": "sha256",
+  "files": [
+    {
+      "source": "data/narratives/story-packs/ancient/court-minister.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/court-minister.json",
+      "id": "ancient.court-minister",
+      "name": "庙堂权臣",
+      "version": 2,
+      "revision": "2.0.0",
+      "disposition": "regenerate",
+      "sha256": "510d0352297ac683f37ede3c22471a74e4610b7ba8e47094dcfa6281c0a6f253"
+    },
+    {
+      "source": "data/narratives/story-packs/ancient/frontier-commander.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/frontier-commander.json",
+      "id": "ancient.frontier-commander",
+      "name": "边镇将帅",
+      "version": 5,
+      "revision": "4.0.0",
+      "disposition": "retain-unchanged",
+      "sha256": "04c21aed1bd18ff7abe1ad0423cb27161f09c58f50869e93f2821e961cecaf35"
+    },
+    {
+      "source": "data/narratives/story-packs/ancient/jianghu-master.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/jianghu-master.json",
+      "id": "ancient.jianghu-master",
+      "name": "江湖宗师",
+      "version": 2,
+      "revision": "3.0.0",
+      "disposition": "regenerate",
+      "sha256": "fe4f324f060ac58c4c2801bec975a24effaf27255444c15b86585224b05e32d9"
+    },
+    {
+      "source": "data/narratives/story-packs/ancient/merchant-house.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/merchant-house.json",
+      "id": "ancient.merchant-house",
+      "name": "商贾世家",
+      "version": 2,
+      "revision": "2.0.0",
+      "disposition": "retire",
+      "sha256": "b2a8e00678def4cb539a9304a8d9453cb565fc78445b47862aba4615bfee58cc"
+    },
+    {
+      "source": "data/narratives/story-packs/ancient/mystic-order.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/mystic-order.json",
+      "id": "ancient.mystic-order",
+      "name": "方术教门",
+      "version": 2,
+      "revision": "2.0.0",
+      "disposition": "retire",
+      "sha256": "f679459c76cdf8663a4c2938d9dc30ff563d5e7b75e3835ae2acf2d75376007f"
+    },
+    {
+      "source": "data/narratives/story-packs/ancient/sovereign-rise.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/ancient/sovereign-rise.json",
+      "id": "ancient.sovereign-rise",
+      "name": "布衣逐鹿",
+      "version": 5,
+      "revision": "9.1.2",
+      "disposition": "retain-unchanged",
+      "sha256": "ee52e4132af993a77492747f6c3a71ab2ae86e0b6df4ec274834371a928b7eca"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/city-lord.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/city-lord.json",
+      "id": "fantasy.city-lord",
+      "name": "仙城争衡",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "8032f32592af6b72558f67ffa5ddcd2159b55efabaedc3c2d6ad2fa2624951f4"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/heaven-breaker.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/heaven-breaker.json",
+      "id": "fantasy.heaven-breaker",
+      "name": "逆命改天",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "fa67ebd0b6d2794d1421e4e2f71e3bf9d7e76b62fadca77dc0371ad90d7b67f3"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/otherkin-bond.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/otherkin-bond.json",
+      "id": "fantasy.otherkin-bond",
+      "name": "异族盟约",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "regenerate",
+      "sha256": "e06c7e0e2f1de9161b4956a4042cd008f44474ed1e14669cc602ba7e195b3924"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/sect-ascendant.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/sect-ascendant.json",
+      "id": "fantasy.sect-ascendant",
+      "name": "宗门问道",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "regenerate",
+      "sha256": "968e93f71468f8f19a432aa77e1daaccdd14492a80e1ccce1b3c64e0bdac13f1"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/uncanny-survivor.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/uncanny-survivor.json",
+      "id": "fantasy.uncanny-survivor",
+      "name": "禁区行者",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "9d677624fa923e6158f95ff50557b18d1334ea81dec9c7639fa4fac5cc74df6c"
+    },
+    {
+      "source": "data/narratives/story-packs/fantasy/wandering-cultivator.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/fantasy/wandering-cultivator.json",
+      "id": "fantasy.wandering-cultivator",
+      "name": "散修天路",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "regenerate",
+      "sha256": "21621cbdfd8c83ce69d342ca1cb80d3586b53bee8be6d12d9074bb8b09121da5"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/career-maker.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/career-maker.json",
+      "id": "modern.career-maker",
+      "name": "事业造物",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "bc82770c825bf5ce3b9a5c9135f0912241859691bde96066111bb3f3264dbf1c"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/city-drifter.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/city-drifter.json",
+      "id": "modern.city-drifter",
+      "name": "城中远行",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "72f42301c6844d68de34aabe6c4b0e5b6e32c95e366cf5b34728571b9dbf6b0f"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/intimate-life.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/intimate-life.json",
+      "id": "modern.intimate-life",
+      "name": "相伴此生",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "47ac96717b2518efbe14b8d77f4be24b24b6b3afef09774b94528b37fb356a23"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/public-voice.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/public-voice.json",
+      "id": "modern.public-voice",
+      "name": "众声之间",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "e2881fe1583f2a73b94f50dab923e72d2cedc7183a381a2693af5a40e82305b1"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/scholar-road.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/scholar-road.json",
+      "id": "modern.scholar-road",
+      "name": "学途成章",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "retire",
+      "sha256": "d72af5eb612f5a38de3070fc25058cec782a3dad5fa7449bde3de169bdb6187d"
+    },
+    {
+      "source": "data/narratives/story-packs/modern/second-start.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/modern/second-start.json",
+      "id": "modern.second-start",
+      "name": "人生重启",
+      "version": 2,
+      "revision": "1.3.0",
+      "disposition": "regenerate",
+      "sha256": "36ba52b53391bd58320453268d6f2e1368c794f4b2f17c08ca54ececdab83b08"
+    },
+    {
+      "source": "data/narratives/story-packs/frozen/ancient.sovereign-rise.v2.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/story-packs/frozen/ancient.sovereign-rise.v2.json",
+      "id": "ancient.sovereign-rise",
+      "name": "布衣逐鹿",
+      "version": 2,
+      "revision": "6.5.0",
+      "disposition": "frozen-snapshot",
+      "sha256": "64228c1fa3a1b56091c4ed1b6b9ec13ef38eeb90047cb4fbb7b772c13bfd19ad"
+    },
+    {
+      "source": "data/narratives/modern.story.json",
+      "archive": "data/narratives/archives/if-catalog-20261201/worlds/modern.story.json",
+      "disposition": "replace-birth-background",
+      "sha256": "5ac35c0c8782a7b8619c5e15c23c263d06515a7b4a400317ed7ab6f61bacaf4f"
+    }
+  ]
+}

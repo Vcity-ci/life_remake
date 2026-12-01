@@ -582,12 +582,28 @@ export interface NarrativeEventFlowSource {
 export type NarrativeStoryPackSnapshot = NarrativeStoryPackDefinition | NarrativeLifeStoryPackDefinition | NarrativeArchivedStagedLifeStoryPackDefinition | NarrativeStagedLifeStoryPackDefinition;
 
 export interface PublicStoryPackOption {
+  source?: "local";
   id: string;
   revision: string;
   worldId: WorldId;
   name: string;
   tagline: string;
   summary: string;
+}
+
+/** Creation output; runtime IF fields remain the version5 contract. */
+export interface LocalIfPreview {
+  storyPack: NarrativeStagedLifeStoryPackDefinition;
+  worldBackground?: string;
+}
+export interface LocalIfWork extends LocalIfPreview { createdAt: number; }
+export interface LocalIfDetail extends LocalIfWork { world?: NarrativeWorldDefinition; }
+export interface LocalIfAuthoringRequest {
+  worldId: string;
+  worldBackground?: string;
+  finalGoal: string;
+  encounters?: string;
+  style?: string;
 }
 
 export interface NarrativeThreadDefinition {
@@ -1297,7 +1313,7 @@ export interface CompletedNarrativeScene {
 }
 
 export interface NarrativeRunState {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29;
   enabled: boolean;
   opening?: NarrativeOpeningState;
   arcPhase: NarrativeArcPhase;
@@ -1915,7 +1931,7 @@ export interface PublicRunState {
   };
   runId: string;
   worldId: WorldId;
-  storyPack?: Pick<PublicStoryPackOption, "id" | "revision" | "name" | "tagline">;
+  storyPack?: Pick<PublicStoryPackOption, "id" | "revision" | "name" | "tagline" | "source">;
   difficultyId: string;
   age: number;
   ageStage: PublicAgeStage;

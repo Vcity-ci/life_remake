@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | [布衣逐鹿](../data/narratives/story-packs/ancient/sovereign-rise.json) | 从末世布衣起兵，争逐天下，开国建业。 | 起兵立足 → 西洲成势 → 统一建朝 |
 | [边镇将帅](../data/narratives/story-packs/ancient/frontier-commander.json) | 从边地军户走入军营，统率边军，御敌守疆。 | 从戎 → 掌军 → 镇疆 |
-| [江湖宗师](../data/narratives/story-packs/ancient/jianghu-master.json) | 从山野少年到九洲共仰，一路以剑问心、以武证道。 | 青岚出剑 → 镖路风波 → 一代宗师 |
-| [庙堂权臣](../data/narratives/story-packs/ancient/court-minister.json) | 从州县小吏到御前首辅，以诏令、印玺与人心为棋，一步步走到万人之上。 | 州县砺刃 → 天阙周旋 → 执柄天下 |
+| [江湖宗师](../data/narratives/story-packs/ancient/jianghu-master.json) | 从市井拳脚起步，拆招融通，参研照川残卷，成为一代宗师。 | 市井拳脚 → 拆招融通 → 归潮照影 |
+| [庙堂权臣](../data/narratives/story-packs/ancient/court-minister.json) | 一介寒门举子，从宫门外的鼓声走到御座之侧。 | 寒门登第 → 周旋权门 → 秉政庙堂 |
 
 ## 诡境仙途
 
@@ -21,9 +21,9 @@
 
 | 路线 | 此生一览 | 三段经历 |
 | --- | --- | --- |
-| [宗门问道](../data/narratives/story-packs/fantasy/sect-ascendant.json) | 从外门杂役到自立道统，一个凡骨少年在裂隙扩张的时代里，把师门旧法走成了自己的路。 | 外门问道 → 尸岭观诡 → 立道沧溟 |
-| [散修天路](../data/narratives/story-packs/fantasy/wandering-cultivator.json) | 无宗无派，一介散修从坊市药铺走到沧溟潮头，把借来的残篇与自己的命，熬成一条逍遥天路。 | 坊市学徒 → 海路行修 → 潮头证道 |
-| [异族盟约](../data/narratives/story-packs/fantasy/otherkin-bond.json) | 从边境俘虏到盟誓执笔人，一个混血者在诡域扩裂的年代，把世仇写成同舟。 | 混居之口 → 三方之间 → 盟誓之时 |
+| [宗门问道](../data/narratives/story-packs/fantasy/sect-ascendant.json) | 与玄烛道君由争道到同契，共创道统，携手渡劫飞升。 | 青衡灯印 → 争道玄烛 → 同契开宗 |
+| [散修天路](../data/narratives/story-packs/fantasy/wandering-cultivator.json) | 无门无派，一镜一丹，从练气散修走到逍遥上仙。 | 引气入诡 → 镜照诡躯 → 逍遥天劫 |
+| [异族盟约](../data/narratives/story-packs/fantasy/otherkin-bond.json) | 在回潮峡的世仇与诡潮之间，以潮歌、岩骨和烽柱促成联手御敌。 | 回潮峡的血潮 → 烽柱与裂海 → 潮岩之盟 |
 
 ## 现代都市
 
@@ -31,7 +31,7 @@
 
 | 路线 | 此生一览 | 三段经历 |
 | --- | --- | --- |
-| [人生重启](../data/narratives/story-packs/modern/second-start.json) | 带着前世的科技记忆重回1990，从一台组装电脑开始，把东洲的下一次浪潮提前攥在手里。 | 先知少年 → 沿海弄潮 → 帝国基座 |
+| [人生重启](../data/narratives/story-packs/modern/second-start.json) | 带着前世记忆回到1990年的东洲，从网络接入、并行算力走向语言模型帝国。 | 南港接入 → 并行之火 → 语言帝国 |
 
 ## 还有你自己的路线
 

@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { statNames, statMeanings } from "@reroll/shared";
+import { statNames } from "@reroll/shared";
 import type { CurrentGameRunResponse, ProviderConfig, ProviderLimits, PublicBackgroundCard, PublicRunState, PublicStoryPackOption, RunPhase, SaveSlotSummary, StartAllocationConfig, StatKey, Stats, StepAction, SurvivalChoice, TurnRecord } from "@reroll/shared";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { StartScreen } from "./components/StartScreen";
 import { EndingModal } from "./components/EndingModal";
 import { CreatorPanel } from "./components/CreatorPanel";
+import { Dialog } from "./components/Dialog";
+import { CharacterStats } from "./components/CharacterStats";
+import { PlayerStatus } from "./components/PlayerStatus";
+import { FateSidebar } from "./components/FateSidebar";
 import { endingSource, hasSeenEnding, rememberEnding, fameTitle } from "./lib/ending";
-import { FateArchiveContent, TalentArchive, type DecisionHistoryGroup } from "./components/FateArchive";
+import { TalentArchive, type DecisionHistoryGroup } from "./components/FateArchive";
 import { NarrativeAssetChanges } from "./components/NarrativeAssets";
 import {
   ApiError,
@@ -27,7 +31,7 @@ import {
 } from "./lib/api";
 import { getOrCreateClientId, readLocalProviderConfig, writeLocalProviderConfig } from "./lib/localConfig";
 import { currentProviderConfig } from "./lib/connection";
-import { defaultPlayableWorld, isReadOnlyError, readOnlyMessage, statIcons, unpublishedRunReason, userErrorMessage } from "./lib/lifeUi";
+import { defaultPlayableWorld, isReadOnlyError, readOnlyMessage, unpublishedRunReason, userErrorMessage } from "./lib/lifeUi";
 
 interface BootstrapState {
   deployMode: "local" | "cloud";
@@ -61,7 +65,6 @@ const defaultStats: Stats = {
   physique: 0
 };
 const statKeys: StatKey[] = ["intelligence", "charisma", "family", "fortune", "physique"];
-const statTierLabels = { low: "积累中", developing: "已有基础", steady: "运用自如", advanced: "颇有造诣", high: "出众" } as const;
 
 function rarityClass(rarity: PublicBackgroundCard["rarity"]): string { return `rarity-${rarity}`; }
 
@@ -161,17 +164,18 @@ export default function App(): React.JSX.Element {
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [showFateArchive, setShowFateArchive] = useState(false);
+  const [archiveCollapsed, setArchiveCollapsed] = useState(false);
+  const [showCharacter, setShowCharacter] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [expandedOriginIds, setExpandedOriginIds] = useState<Set<string>>(() => new Set());
   const timelineRef = useRef<HTMLDivElement | null>(null);
-  const archiveTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const archiveCloseRef = useRef<HTMLButtonElement | null>(null);
-  const archiveDrawerRef = useRef<HTMLElement | null>(null);
   const followLatestTimelineRef = useRef(true);
   const isGeneratingRef = useRef(false);
   const runRef = useRef<PublicRunState | null>(null);
   const requestNonceRef = useRef(0);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
-  const isMobileArchive = useMediaQuery("(max-width: 720px)");
+  const isMobile = useMediaQuery("(max-width: 720px)");
+  const isCompactArchive = useMediaQuery("(max-width: 1050px)");
 
   const timeline = turns;
   const endingIdentity = run ? endingSource(run, turns.at(-1)?.turnId) : undefined;
@@ -194,6 +198,8 @@ export default function App(): React.JSX.Element {
   ), [turns, run?.nextMilestoneChoice, run?.pendingChoice, run?.survivalCrisis]);
   const showActiveDecision = Boolean(activeDecision && (phaseOf(run) === "waiting_decision" || isGenerating));
   const activeSurvivalCrisis: SurvivalCrisis | undefined = run?.survivalCrisis;
+  const activeDecisionKey = activeDecision ? milestoneChoiceKey(activeDecision) : undefined;
+  const pendingDecisionNarrative = activeDecisionKey ? [...turns].reverse().find(turn => turn.choice && !turn.choiceOutcome && milestoneChoiceKey(turn.choice) === activeDecisionKey)?.narrative : undefined;
   const decisionHistory = useMemo<DecisionHistoryGroup[]>(() => {
     const entriesByChoice = new Map<string, {
       id: string;
@@ -235,50 +241,28 @@ export default function App(): React.JSX.Element {
     }
     return groups;
   }, [turns]);
-  const archivedDecisionCount = useMemo(() => decisionHistory.reduce((total, group) => total + group.entries.length, 0), [decisionHistory]);
 
   function closeFateArchive(): void {
     setShowFateArchive(false);
-    window.requestAnimationFrame(() => archiveTriggerRef.current?.focus());
+  }
+
+  function openPanel(panel: "character" | "archive" | "more"): void {
+    setShowCharacter(panel === "character");
+    setShowFateArchive(panel === "archive");
+    setShowMore(panel === "more");
   }
 
   useEffect(() => {
-    if (!isMobileArchive && showFateArchive) setShowFateArchive(false);
-  }, [isMobileArchive, showFateArchive]);
+    if (!isMobile) { setShowFateArchive(false); setShowMore(false); }
+    if (!isCompactArchive) setShowCharacter(false);
+  }, [isCompactArchive, isMobile]);
 
   useEffect(() => {
     setShowFateArchive(false);
+    setArchiveCollapsed(false);
+    setShowCharacter(false);
+    setShowMore(false);
   }, [run?.runId]);
-
-  useEffect(() => {
-    if (!isMobileArchive || !showFateArchive) return;
-    const previousOverflow = document.body.style.overflow;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        closeFateArchive();
-        return;
-      }
-      if (event.key !== "Tab" || !archiveDrawerRef.current) return;
-      const focusable = Array.from(archiveDrawerRef.current.querySelectorAll<HTMLElement>("button, summary, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])"));
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-    window.requestAnimationFrame(() => archiveCloseRef.current?.focus());
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isMobileArchive, showFateArchive]);
 
   const [localApiKey, setLocalApiKey] = useState("");
   const [localProvider, setLocalProvider] = useState<ProviderConfig>({
@@ -357,9 +341,13 @@ export default function App(): React.JSX.Element {
   }
 
   useEffect(() => {
-    if (!timelineRef.current || !followLatestTimelineRef.current) return;
-    timelineRef.current.scrollTop = timelineRef.current.scrollHeight;
-  }, [timeline]);
+    const container = timelineRef.current;
+    if (!container || !followLatestTimelineRef.current) return;
+    const pending = container.querySelector<HTMLElement>("[data-pending-choice], .survival-dock");
+    container.scrollTop = pending
+      ? container.scrollTop + pending.getBoundingClientRect().top - container.getBoundingClientRect().top - 8
+      : container.scrollHeight;
+  }, [timeline, activeDecisionKey, activeSurvivalCrisis?.id, run?.phase]);
 
   useEffect(() => {
     isGeneratingRef.current = isGenerating;
@@ -876,6 +864,7 @@ export default function App(): React.JSX.Element {
     const choice = activeDecision;
     const option = choice?.options.find((option) => option.id === decision);
     if (!choice || !option) return;
+    followLatestTimelineRef.current = true;
     try {
       resetPendingFlowState();
       setTurns((previous) => previous.map((record) => record.choice && milestoneChoiceKey(record.choice) === milestoneChoiceKey(choice)
@@ -907,6 +896,7 @@ export default function App(): React.JSX.Element {
   async function onSurvivalChoice(choice: SurvivalChoice): Promise<void> {
     if (!run || readOnlyReason || !envReady || connectionBusy || !activeSurvivalCrisis || isStreaming || isGeneratingRef.current) return;
     const currentRun = run;
+    followLatestTimelineRef.current = true;
     try {
       resetPendingFlowState();
       const optimisticRun: PublicRunState = {
@@ -1075,11 +1065,11 @@ export default function App(): React.JSX.Element {
   }
 
   return (
-    <main className={`app game-shell world-${run?.worldId ?? worldId}${run ? " is-playing" : " is-starting"}`}>
+    <main className={`app game-shell world-${run?.worldId ?? worldId}${run ? " is-playing" : " is-starting"}${showCreator ? " is-creating" : ""}`}>
       <header className="topbar">
         <button className="icon-action" onClick={() => setShowSettings(true)} title="本局设置" aria-label="本局设置">⚙</button>
         <h1>人生重开器</h1>
-        <div className="topbar-actions">
+        <div className="topbar-actions desktop-toolbar">
           {bootstrap.deployMode === "local" ? <button className="ghost creator-trigger" disabled={isStreaming || isGenerating} onClick={() => { setShowCreator(true); setAutoAdvance(false); void refreshLocalWorks().catch(() => undefined); }}>创作广场</button> : null}
           {run ? <label className={`auto-flow-toggle ${autoAdvance ? "active" : ""}`}>
             <input
@@ -1093,6 +1083,8 @@ export default function App(): React.JSX.Element {
           <button className="icon-action" disabled={isStreaming || isGenerating} onClick={() => void openSaveManager()} title="存档" aria-label="存档">▣</button>
           {run ? <button className="icon-action" disabled={isStreaming || isGenerating || saveWorking} onClick={() => void resetRun()} title="重开本局" aria-label="重开本局">↻</button> : null}
         </div>
+        <button className="icon-action mobile-save-trigger" disabled={isStreaming || isGenerating} onClick={() => void openSaveManager()} title="存档" aria-label="存档"><span aria-hidden="true">💾</span></button>
+        <button className="icon-action mobile-more-trigger" onClick={() => openPanel("more")} aria-label="更多操作" aria-haspopup="dialog" aria-expanded={showMore}>⋯</button>
       </header>
 
       {bootstrap.deployMode === "local" ? <div className="game-content" hidden={!showCreator}>
@@ -1113,26 +1105,15 @@ export default function App(): React.JSX.Element {
               canStart={canStart} canRandomStart={canRandomStart} busy={isStreaming || isGenerating || connectionBusy}
               status={status} onStart={() => void onStart()} onRandomStart={() => void onRandomStart()} />
         ) : (
-          <section className="run-panel reader-layout">
+          <section className={`run-panel reader-layout${archiveCollapsed ? " archive-collapsed" : ""}`}>
             <aside className="reader-rail character-rail">
-	              <div className="rail-title"><small>{run.storyPack?.name ?? "此生行至"}</small><strong>{run.age} 岁</strong><span>{run.ageStage.label}</span></div>
-              <dl className="stat-list">
-                {statKeys.map((key) => {
-                  const tier = run.statTiers?.[key] ?? "steady";
-                  return <div key={key}><dt title={statMeanings[key]}>{statIcons[key]} {statLabels[key]}</dt><dd><span>{run.stats[key]}</span><small className={`stat-tier stat-tier-${tier}`}>{run.statTierLabels?.[key] ?? statTierLabels[tier]}</small></dd></div>;
-                })}
-              </dl>
-              <div className="rail-meta"><span>名望 {run.fame}</span><span>{run.outcome === "ongoing" ? "命途未定" : outcomeLabel(run.outcome)}</span></div>
-              <TalentArchive cards={run.cards} />
-              {isMobileArchive ? <button
-                className="mobile-archive-trigger"
-                type="button"
-                ref={archiveTriggerRef}
-                aria-haspopup="dialog"
-                aria-expanded={showFateArchive}
-                aria-controls="mobile-fate-archive"
-                onClick={() => setShowFateArchive(true)}
-              ><span>命运档案</span><small>{(run.narrativeCharacters?.length ?? 0) + (visibleAssets?.locations.length ?? 0) + (visibleAssets?.abilities.length ?? 0) + archivedDecisionCount}项记录</small></button> : null}
+              {isCompactArchive ? <PlayerStatus key={run.runId} run={run} onCharacter={() => openPanel("character")} archiveOpen={isMobile ? showFateArchive : !archiveCollapsed}
+                onArchive={() => isMobile ? openPanel("archive") : setArchiveCollapsed(current => !current)}
+                autoControl={isMobile ? <label className={`auto-flow-toggle ${autoAdvance ? "active" : ""}`}><input type="checkbox" checked={autoAdvance} disabled={!autoAdvance && !canEnableAutoAdvance} onChange={event => setAutoAdvance(event.target.checked)} /><span>自动流转</span></label> : undefined} /> : <>
+                <div className="rail-title"><small>{run.storyPack?.name ?? "此生行至"}</small><strong>{run.age} 岁</strong><span>{run.ageStage.label}</span></div>
+                <CharacterStats run={run} compact />
+                <div className="rail-meta"><span>名望 {run.fame}</span><span>{run.outcome === "ongoing" ? "命途未定" : outcomeLabel(run.outcome)}</span></div><TalentArchive cards={run.cards} />
+              </>}
             </aside>
 
             <section className="story-reader" aria-label="人生叙事">
@@ -1150,7 +1131,7 @@ export default function App(): React.JSX.Element {
                   const isOrigin = item.kind === "origin";
                   const originExpanded = isOrigin && expandedOriginIds.has(item.turnId);
                   return (
-                    <article className={`narrative${isOrigin ? " narrative-origin" : ""}${originExpanded ? " is-expanded" : ""}`} key={timelineKey(item)}>
+                    <article className={`narrative${isOrigin ? " narrative-origin" : ""}${originExpanded ? " is-expanded" : ""}`} key={timelineKey(item)} data-pending-choice={showActiveDecision && item.choice && !item.choiceOutcome && milestoneChoiceKey(item.choice) === activeDecisionKey ? "true" : undefined}>
                       <header>
                         {isOrigin ? <><small>命运初卷</small><strong>身世</strong></> : <strong>{item.ageFrom && item.ageFrom < item.age
                           ? `${item.ageFrom}-${item.age}岁`
@@ -1202,15 +1183,13 @@ export default function App(): React.JSX.Element {
                     {!isStreaming && !isGenerating && !readOnlyReason ? <button type="button" disabled={!envReady || connectionBusy} onClick={() => void onGenerateOpening()}>重新写就身世</button> : null}
                   </section>
                 ) : null}
-              </div>
-
               {activeDecision && showActiveDecision ? (
                 <section className="decision-dock" aria-live="polite" aria-busy={isGenerating}>
                   <div className="decision-dock-heading">
                     <small>{activeDecision.age}岁 · 命运抉择</small>
                     {isGenerating ? <span>正在结算...</span> : null}
                   </div>
-                  <p>{activeDecision.background ?? "你来到抉择时刻："}</p>
+                  {(activeDecision.background ?? "你来到抉择时刻：").trim() !== pendingDecisionNarrative?.trim() ? <p>{activeDecision.background ?? "你来到抉择时刻："}</p> : null}
                   {activeDecision.check ? <small>检定依据：{statLabels[activeDecision.check.stat]} {activeDecision.check.value} ／ 检定难度 {activeDecision.check.threshold}</small> : null}
                   <div className="decision-options">
                     {activeDecision.options.map((opt) => (
@@ -1239,6 +1218,7 @@ export default function App(): React.JSX.Element {
                   </div>
                 </section>
               ) : null}
+              </div>
 
               {run.goalCompletion && !run.ended ? (
                 <section className="ending" aria-label="通关结局">
@@ -1276,21 +1256,32 @@ export default function App(): React.JSX.Element {
               <p className="status">{status}</p>
             </section>
 
-            {!isMobileArchive ? <aside className="reader-rail fate-rail" aria-label="命运档案">
-              <FateArchiveContent assets={visibleAssets} characters={run.narrativeCharacters ?? []} decisions={decisionHistory} />
+            {!isMobile ? <aside className="reader-rail fate-rail" aria-label="命运档案" hidden={isCompactArchive && archiveCollapsed}>
+              <FateSidebar key={run.runId} headingId="fate-sidebar-title" assets={visibleAssets} characters={run.narrativeCharacters ?? []} decisions={decisionHistory} onCollapse={isCompactArchive ? () => setArchiveCollapsed(true) : undefined} />
             </aside> : null}
           </section>
         )}
       </div>
 
-      {run && isMobileArchive && showFateArchive ? (
-        <div className="archive-drawer-mask" onMouseDown={(event) => { if (event.target === event.currentTarget) closeFateArchive(); }}>
-          <aside ref={archiveDrawerRef} id="mobile-fate-archive" className="archive-drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-fate-archive-title">
-            <button ref={archiveCloseRef} className="archive-drawer-close" type="button" aria-label="关闭命运档案" onClick={closeFateArchive}>×</button>
-            <FateArchiveContent headingId="mobile-fate-archive-title" assets={visibleAssets} characters={run.narrativeCharacters ?? []} decisions={decisionHistory} />
-          </aside>
+      {run && isMobile ? <Dialog open={showFateArchive} titleId="mobile-fate-archive-title" className="archive-drawer" maskClassName="archive-drawer-mask" onClose={closeFateArchive}>
+        <FateSidebar key={run.runId} headingId="mobile-fate-archive-title" assets={visibleAssets} characters={run.narrativeCharacters ?? []} decisions={decisionHistory} onCollapse={closeFateArchive} isDrawer />
+      </Dialog> : null}
+
+      {run && isCompactArchive ? <Dialog open={showCharacter} titleId="character-detail-title" className="character-modal" onClose={() => setShowCharacter(false)}>
+        <header className="drawer-heading"><div><small>{run.storyPack?.name} · {run.age}岁 · {run.ageStage.label}</small><h2 id="character-detail-title">此生人物</h2></div><button className="ghost modal-close" aria-label="关闭人物" data-dialog-close onClick={() => setShowCharacter(false)}>×</button></header>
+        <CharacterStats run={run} />
+        <div className="rail-meta"><span>名望 {run.fame} · {fameTitle(run.fame)}</span><span>{run.outcome === "ongoing" ? "命途未定" : outcomeLabel(run.outcome)}</span></div>
+        <TalentArchive cards={run.cards} />
+      </Dialog> : null}
+
+      {isMobile ? <Dialog open={showMore} titleId="more-title" className="more-modal" priority={60} onClose={() => setShowMore(false)}>
+        <header className="drawer-heading"><h2 id="more-title">更多操作</h2><button className="ghost modal-close" aria-label="关闭更多操作" data-dialog-close onClick={() => setShowMore(false)}>×</button></header>
+        <div className="more-actions">
+          <button className="ghost" onClick={() => { setShowMore(false); setShowSettings(true); }}>设置与用量</button>
+          {bootstrap.deployMode === "local" ? <button className="ghost" disabled={isStreaming || isGenerating} onClick={() => { setShowMore(false); setShowCreator(true); setAutoAdvance(false); void refreshLocalWorks().catch(() => undefined); }}>创作广场</button> : null}
+          {run ? <button className="ghost" disabled={isStreaming || isGenerating || saveWorking} onClick={() => { setShowMore(false); void resetRun(); }}>重开本局</button> : null}
         </div>
-      ) : null}
+      </Dialog> : null}
 
       {showSettings ? <SettingsPanel onClose={() => setShowSettings(false)} deployMode={bootstrap.deployMode}
         provider={localProvider} apiKey={localApiKey} limits={bootstrap.limits} envReady={envReady}
@@ -1299,21 +1290,18 @@ export default function App(): React.JSX.Element {
       {run && showEndingModal ? <EndingModal run={run} onClose={() => setShowEndingModal(false)} onReplay={() => void playAgain()} /> : null}
 
       {showBusyModal ? (
-        <div className="modal-mask">
-          <div className="modal ending-modal">
-            <h2>提示</h2>
+        <Dialog titleId="busy-title" className="ending-modal" priority={110} onClose={() => setShowBusyModal(false)}>
+            <h2 id="busy-title">提示</h2>
             <p>服务器繁忙，请稍后重试。</p>
             <div className="row">
               <button onClick={() => setShowBusyModal(false)}>我知道了</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       ) : null}
 
       {showSaveModal ? (
-        <div className="modal-mask">
-          <div className="modal save-modal">
-            <h2>存档</h2>
+        <Dialog titleId="save-title" className="save-modal" priority={90} dismissible={!saveWorking} onClose={() => setShowSaveModal(false)}>
+            <header className="drawer-heading"><h2 id="save-title">存档</h2><button className="ghost modal-close" disabled={saveWorking} aria-label="关闭存档" data-dialog-close onClick={() => setShowSaveModal(false)}>×</button></header>
             {run ? (
               <section className="save-section">
                 <label>
@@ -1366,8 +1354,7 @@ export default function App(): React.JSX.Element {
             <div className="row">
               <button className="ghost" disabled={saveWorking} onClick={() => setShowSaveModal(false)}>关闭</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       ) : null}
 
       <footer className="site-footer">

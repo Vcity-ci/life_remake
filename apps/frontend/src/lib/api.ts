@@ -32,6 +32,14 @@ function gameFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_BASE}${path}`, { ...init, credentials: "include" });
 }
 
+export function createStepRequestId(): string {
+  const crypto = globalThis.crypto;
+  if (crypto?.randomUUID) return `step:${crypto.randomUUID()}`;
+  if (!crypto?.getRandomValues) throw new Error("当前浏览器无法创建安全请求编号，请更新浏览器后重试。");
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+  return `step:${id}`;
+}
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -220,24 +228,37 @@ async function readNdjsonStream(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    while (true) {
-      const newline = buffer.indexOf("\n");
-      if (newline < 0) break;
-      const line = buffer.slice(0, newline).trim();
-      buffer = buffer.slice(newline + 1);
-      if (!line) continue;
-      const event = JSON.parse(line) as GameStreamEvent;
-      await onEvent(event);
-    }
-  }
-  const tail = buffer.trim();
-  if (tail) {
-    const event = JSON.parse(tail) as GameStreamEvent;
+  let reachedEof = false;
+  const dispatch = async (line: string): Promise<boolean> => {
+    const event = JSON.parse(line) as GameStreamEvent;
     await onEvent(event);
+    if (event.type === "error") throw new Error(event.data.message);
+    return event.type === "done";
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) {
+        reachedEof = true;
+        buffer += decoder.decode();
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      while (true) {
+        const newline = buffer.indexOf("\n");
+        if (newline < 0) break;
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (line && await dispatch(line)) return;
+      }
+    }
+    const tail = buffer.trim();
+    if (tail && await dispatch(tail)) return;
+    throw new ApiError("连接提前中断，尚未确认本次操作完成。", 0, "stream_incomplete");
+  } finally {
+    // Transport cleanup must not keep an already completed operation busy.
+    if (!reachedEof) void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }
 

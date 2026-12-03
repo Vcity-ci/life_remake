@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { statNames } from "@reroll/shared";
-import type { CurrentGameRunResponse, ProviderConfig, ProviderLimits, PublicBackgroundCard, PublicRunState, PublicStoryPackOption, RunPhase, SaveSlotSummary, StartAllocationConfig, StatKey, Stats, StepAction, SurvivalChoice, TurnRecord } from "@reroll/shared";
+import type { CurrentGameRunResponse, ProviderConfig, ProviderLimits, PublicBackgroundCard, PublicRunState, PublicStoryPackOption, RunPhase, SaveSlotSummary, StartAllocationConfig, StatKey, Stats, SurvivalChoice, TurnRecord } from "@reroll/shared";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { StartScreen } from "./components/StartScreen";
 import { EndingModal } from "./components/EndingModal";
@@ -15,6 +15,7 @@ import { NarrativeAssetChanges } from "./components/NarrativeAssets";
 import {
   ApiError,
   createSaveSlot,
+  createStepRequestId,
   deleteSaveSlot,
   fetchBootstrap,
   fetchLocalIfs,
@@ -31,7 +32,7 @@ import {
 } from "./lib/api";
 import { getOrCreateClientId, readLocalProviderConfig, writeLocalProviderConfig } from "./lib/localConfig";
 import { currentProviderConfig } from "./lib/connection";
-import { defaultPlayableWorld, isReadOnlyError, readOnlyMessage, unpublishedRunReason, userErrorMessage } from "./lib/lifeUi";
+import { defaultPlayableWorld, isReadOnlyError, lifeRunProgress, readOnlyMessage, unpublishedRunReason, userErrorMessage } from "./lib/lifeUi";
 
 interface BootstrapState {
   deployMode: "local" | "cloud";
@@ -128,11 +129,6 @@ function formatSaveTime(updatedAt: number): string {
   });
 }
 
-function makeStepRequestId(runId: string, action: StepAction, nonce: number, decision?: string): string {
-  const decisionPart = decision ?? "none";
-  return `${runId}:${action}:${decisionPart}:${nonce}`;
-}
-
 export default function App(): React.JSX.Element {
   const [bootstrap, setBootstrap] = useState<BootstrapState | null>(null);
   const [worldId, setWorldId] = useState("ancient");
@@ -162,6 +158,7 @@ export default function App(): React.JSX.Element {
   const [saveWorking, setSaveWorking] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [needsProgressRecovery, setNeedsProgressRecovery] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [showFateArchive, setShowFateArchive] = useState(false);
   const [archiveCollapsed, setArchiveCollapsed] = useState(false);
@@ -172,7 +169,6 @@ export default function App(): React.JSX.Element {
   const followLatestTimelineRef = useRef(true);
   const isGeneratingRef = useRef(false);
   const runRef = useRef<PublicRunState | null>(null);
-  const requestNonceRef = useRef(0);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const isMobile = useMediaQuery("(max-width: 720px)");
   const isCompactArchive = useMediaQuery("(max-width: 1050px)");
@@ -350,10 +346,6 @@ export default function App(): React.JSX.Element {
   }, [timeline, activeDecisionKey, activeSurvivalCrisis?.id, run?.phase]);
 
   useEffect(() => {
-    isGeneratingRef.current = isGenerating;
-  }, [isGenerating]);
-
-  useEffect(() => {
     runRef.current = run;
   }, [run]);
 
@@ -391,7 +383,7 @@ export default function App(): React.JSX.Element {
     // Streamed turns are already committed by the server; there is no client-side reveal queue.
   }
 
-  function restoreCurrentRun(payload: CurrentGameRunResponse): boolean {
+  function restoreCurrentRun(payload: CurrentGameRunResponse, announce = true): boolean {
     setEnvReady(payload.environmentReady);
     const restored = payload.run;
     if (!restored) return false;
@@ -413,6 +405,7 @@ export default function App(): React.JSX.Element {
     })));
     setRun(restored);
     runRef.current = restored;
+    setNeedsProgressRecovery(false);
     setWorldId(restored.worldId);
     setStoryPackId(restored.storyPack?.id ?? "");
     setDifficultyId(restored.difficultyId);
@@ -422,7 +415,7 @@ export default function App(): React.JSX.Element {
     setFlippedCards(buildFlippedCards(restored.cards.map((card) => card.id)));
     setAutoAdvance(false);
     setShowEndingModal(false);
-    setStatus(payload.environmentReady ? "已恢复本局人生。" : "已恢复本局人生，请在设置中连接模型服务。");
+    if (announce) setStatus(lifeRunProgress(restored, payload.environmentReady, readOnlyRuns[restored.runId] ?? (bootstrap ? unpublishedRunReason(restored, allStoryPacks) : undefined)).status);
     return true;
   }
 
@@ -452,13 +445,59 @@ export default function App(): React.JSX.Element {
   }
 
   function canAdvance(runState: PublicRunState | null): boolean {
-    if (!runState || !envReady) return false;
-    if (readOnlyRuns[runState.runId] || (bootstrap && unpublishedRunReason(runState, allStoryPacks))) return false;
-    if (runState.goalCompletion && !runState.goalCompletion.continued) return false;
-    if (runState.pendingChoice) return true;
-    if (runState.opening?.status === "pending") return false;
-    const runPhase = phaseOf(runState);
-    return runPhase === "ready";
+    return !needsProgressRecovery && lifeRunProgress(runState, envReady, runState ? readOnlyRuns[runState.runId] ?? (bootstrap ? unpublishedRunReason(runState, allStoryPacks) : undefined) : undefined).canAdvance;
+  }
+
+  function applyCompletedRun(event: Extract<GameStreamEvent, { type: "done" }>): void {
+    if (event.data.turns) setTurns(event.data.turns);
+    setRun(event.data.run);
+    runRef.current = event.data.run;
+    setNeedsProgressRecovery(false);
+  }
+
+  function completedRunStatus(): string {
+    const current = runRef.current;
+    return lifeRunProgress(current, envReady, current ? readOnlyRuns[current.runId] ?? (bootstrap ? unpublishedRunReason(current, allStoryPacks) : undefined) : undefined).status;
+  }
+
+  async function recoverFailedGeneration(error: unknown, fallback: string): Promise<string> {
+    const failedRunId = runRef.current?.runId;
+    setAutoAdvance(false);
+    setStatus("连接中断，正在读取已保存进度...");
+    let recovered = false;
+    let recoveredStatus = "";
+    try {
+      const current = await fetchCurrentRun();
+      if (current.run) recovered = restoreCurrentRun(current, false);
+      else if (!runRef.current) { setEnvReady(current.environmentReady); recovered = true; }
+      recoveredStatus = lifeRunProgress(current.run, current.environmentReady).status;
+    } catch { /* Preserve visible prose if the recovery read also fails. */ }
+    setNeedsProgressRecovery(!recovered);
+    if (recordReadOnlyError(error, failedRunId)) return readOnlyMessage;
+    if (isServerBusyError(error)) setShowBusyModal(true);
+    const message = userErrorMessage(error, fallback);
+    return `${message}${recovered ? ` 已读取已保存进度。${recoveredStatus}` : " 未能读取最新进度，请恢复已保存进度后再继续。"}`;
+  }
+
+  async function onRecoverProgress(): Promise<void> {
+    if (isGeneratingRef.current) return;
+    isGeneratingRef.current = true;
+    setIsGenerating(true);
+    setStatus("正在读取已保存进度...");
+    let finalStatus = "未能读取最新进度，请检查连接后重试恢复。";
+    try {
+      const current = await fetchCurrentRun();
+      if (current.run) restoreCurrentRun(current, false);
+      else if (runRef.current) throw new Error("saved_run_unavailable");
+      else { setEnvReady(current.environmentReady); setNeedsProgressRecovery(false); }
+      finalStatus = lifeRunProgress(current.run, current.environmentReady, current.run ? readOnlyRuns[current.run.runId] : undefined).status;
+    } catch {
+      finalStatus = "未能读取最新进度，请检查连接后重试恢复。";
+    } finally {
+      isGeneratingRef.current = false;
+      setIsGenerating(false);
+      setStatus(finalStatus);
+    }
   }
 
   function recordReadOnlyError(error: unknown, runId = runRef.current?.runId): boolean {
@@ -474,28 +513,24 @@ export default function App(): React.JSX.Element {
     decisionAgeOverride?: number,
     survivalChoice?: SurvivalChoice,
     survivalCrisisId?: string,
-    lifeAction?: "continue_life" | "finish_life"
+    lifeAction?: "continue_life" | "finish_life" | "generate_opening"
   ): Promise<void> {
     const currentRun = runRef.current;
     if (!currentRun) return;
     if (readOnlyRuns[currentRun.runId] || (bootstrap && unpublishedRunReason(currentRun, allStoryPacks))) return;
-    if (isGeneratingRef.current) return;
+    if (isGeneratingRef.current || needsProgressRecovery) return;
     isGeneratingRef.current = true;
     setIsGenerating(true);
+    let finalStatus = "未能确认操作完成，请恢复已保存进度。";
     try {
-      await stepRunStream(
-        survivalChoice
+      const requestId = createStepRequestId();
+      const payload: Parameters<typeof stepRunStream>[0] = survivalChoice
           ? {
               runId: currentRun.runId,
               action: "resolve_survival",
               survivalChoice,
               survivalCrisisId,
-              requestId: makeStepRequestId(
-                currentRun.runId,
-                "resolve_survival",
-                ++requestNonceRef.current,
-                survivalChoice
-              )
+              requestId
             }
           : decision
           ? {
@@ -507,22 +542,14 @@ export default function App(): React.JSX.Element {
                 : (activeDecision?.age ?? currentRun.age),
               sceneId: activeDecision?.sceneId,
               sceneRevision: activeDecision?.revision,
-              requestId: makeStepRequestId(
-                currentRun.runId,
-                "decide",
-                ++requestNonceRef.current,
-                decision
-              )
+              requestId
             }
           : {
               runId: currentRun.runId,
               action: lifeAction ?? "consume",
-              requestId: makeStepRequestId(
-                currentRun.runId,
-                lifeAction ?? "consume",
-                ++requestNonceRef.current
-              )
-            },
+              requestId
+            };
+      await stepRunStream(payload,
         async (event: GameStreamEvent) => {
           if (event.type === "progress") {
             const progressText = {
@@ -540,18 +567,7 @@ export default function App(): React.JSX.Element {
             return;
           }
           if (event.type === "done") {
-            if (event.data.turns) setTurns(event.data.turns);
-            setRun(event.data.run);
-            runRef.current = event.data.run;
-            if (event.data.run.ended || phaseOf(event.data.run) === "ended") {
-              setStatus("本局结束。");
-            } else if (event.data.run.survivalCrisis && phaseOf(event.data.run) === "waiting_decision") {
-              setStatus("命悬一线，请作出求生选择。");
-            } else if (event.data.run.nextMilestoneChoice && phaseOf(event.data.run) === "waiting_decision") {
-              setStatus("新的抉择出现。");
-            } else {
-              setStatus("已就绪，继续这段人生。");
-            }
+            applyCompletedRun(event);
             return;
           }
           if (event.type === "error") {
@@ -559,13 +575,13 @@ export default function App(): React.JSX.Element {
           }
         }
       );
+      finalStatus = completedRunStatus();
     } catch (error) {
-      setAutoAdvance(false);
-      if (!recordReadOnlyError(error, currentRun.runId)) setStatus(userErrorMessage(error, "暂时无法完成这段经历，可以从已保存处重试。"));
-      throw error;
+      finalStatus = await recoverFailedGeneration(error, "暂时无法完成这段经历。");
     } finally {
       isGeneratingRef.current = false;
       setIsGenerating(false);
+      setStatus(finalStatus);
     }
   }
 
@@ -728,10 +744,12 @@ export default function App(): React.JSX.Element {
 
   async function onStart(overrides?: StartOverrides): Promise<void> {
     if (!bootstrap) return;
-    if (isStreaming || isGenerating) return;
+    if (isGeneratingRef.current || needsProgressRecovery) return;
     if (!envReady || !selectedStoryPack || personaPrompt.trim().length < 4) return;
     const startStats = overrides?.stats ?? stats;
     const startSelectedCards = overrides?.selectedCardIds ?? selectedCards;
+    isGeneratingRef.current = true;
+    let finalStatus = "未能确认开局完成，请恢复已保存进度。";
     try {
       setIsStreaming(true);
       resetPendingFlowState();
@@ -764,40 +782,26 @@ export default function App(): React.JSX.Element {
           return;
         }
         if (event.type === "done") {
-          if (event.data.turns) setTurns(event.data.turns);
-          const mergedRun = event.data.run;
-          const mergedPhase = phaseOf(mergedRun);
-          setRun(mergedRun);
-          runRef.current = mergedRun;
-          if (mergedPhase === "ended") {
-            setStatus("本局结束。");
-          } else if (mergedRun.nextMilestoneChoice && mergedPhase === "waiting_decision") {
-            setStatus("新的抉择出现。");
-          } else {
-            setStatus("已就绪，继续这段人生。");
-          }
+          applyCompletedRun(event);
           return;
         }
         if (event.type === "error") {
           throw new Error(event.data.message);
         }
       });
+      finalStatus = completedRunStatus();
     } catch (error) {
-      if (isServerBusyError(error)) {
-        setAutoAdvance(false);
-        setShowBusyModal(true);
-        setStatus("服务器繁忙，请稍后重试。");
-      } else {
-        setStatus(userErrorMessage(error, "开局暂不可用，请检查模型连接后重试。"));
-      }
+      finalStatus = await recoverFailedGeneration(error, "开局暂不可用，请检查模型连接后重试。");
     } finally {
+      isGeneratingRef.current = false;
       setIsStreaming(false);
+      setStatus(finalStatus);
     }
   }
 
   async function onRandomStart(): Promise<void> {
     if (!bootstrap) return;
-    if (isStreaming || isGenerating) return;
+    if (isGeneratingRef.current || needsProgressRecovery) return;
     if (!envReady) {
       setStatus("请先在设置中连接模型服务。");
       return;
@@ -825,7 +829,7 @@ export default function App(): React.JSX.Element {
 
   async function onAdvance(): Promise<void> {
     if (!run) return;
-    if (isStreaming) return;
+    if (isGeneratingRef.current || needsProgressRecovery) return;
     if (!canAdvance(run)) {
       setAutoAdvance(false);
       return;
@@ -839,126 +843,61 @@ export default function App(): React.JSX.Element {
       setStatus("请先完成当前抉择。");
       return;
     }
-    try {
-      setStatus(run.pendingChoice ? "继续完成上次抉择..." : "推进年份中...");
-      if (isGeneratingRef.current) {
-        setStatus("等待命运流转中...");
-        return;
-      }
-      await runStepGeneration();
-    } catch (error) {
-      setAutoAdvance(false);
-      if (isServerBusyError(error)) {
-        setAutoAdvance(false);
-        setShowBusyModal(true);
-        setStatus("服务器繁忙，请稍后重试。");
-      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法推进，请稍后重试。"));
-    }
+    setStatus(run.pendingChoice ? "继续完成上次抉择..." : "推进年份中...");
+    await runStepGeneration();
   }
 
   async function onDecision(decision: string): Promise<void> {
     if (!run || readOnlyReason || !envReady || connectionBusy) return;
-    if (isStreaming || isGeneratingRef.current) return;
+    if (isGeneratingRef.current || needsProgressRecovery) return;
     const currentRun = run;
     const decisionAge = activeDecision?.age ?? currentRun.age;
     const choice = activeDecision;
     const option = choice?.options.find((option) => option.id === decision);
     if (!choice || !option) return;
     followLatestTimelineRef.current = true;
-    try {
-      resetPendingFlowState();
-      setTurns((previous) => previous.map((record) => record.choice && milestoneChoiceKey(record.choice) === milestoneChoiceKey(choice)
-        ? { ...record, choiceOutcome: { optionId: option.id, label: option.label, description: option.description, status: "selected" } }
-        : record));
-      const optimisticRun: PublicRunState = {
-        ...currentRun,
-        nextMilestoneChoice: undefined,
-        phase: "generating",
-        pendingChoice: { choice, optionId: option.id, status: "selected" }
-      };
-      setRun(optimisticRun);
-      runRef.current = optimisticRun;
-      setStatus("命运流转中...");
-      await runStepGeneration(decision, decisionAge);
-    } catch (error) {
-      // The server may already have saved the roll or prose. Restore that progress,
-      // rather than reverting a committed selection to an unanswered question.
-      try { restoreCurrentRun(await fetchCurrentRun()); } catch { /* Keep the visible selected action for retry. */ }
-      setAutoAdvance(false);
-      if (isServerBusyError(error)) {
-        setAutoAdvance(false);
-        setShowBusyModal(true);
-        setStatus("服务器繁忙，请稍后重试。");
-      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成结算，点击继续推进可从已保存处继续。"));
-    }
+    resetPendingFlowState();
+    setTurns((previous) => previous.map((record) => record.choice && milestoneChoiceKey(record.choice) === milestoneChoiceKey(choice)
+      ? { ...record, choiceOutcome: { optionId: option.id, label: option.label, description: option.description, status: "selected" } }
+      : record));
+    const optimisticRun: PublicRunState = {
+      ...currentRun,
+      nextMilestoneChoice: undefined,
+      phase: "generating",
+      pendingChoice: { choice, optionId: option.id, status: "selected" }
+    };
+    setRun(optimisticRun);
+    runRef.current = optimisticRun;
+    setStatus("命运流转中...");
+    await runStepGeneration(decision, decisionAge);
   }
 
   async function onSurvivalChoice(choice: SurvivalChoice): Promise<void> {
-    if (!run || readOnlyReason || !envReady || connectionBusy || !activeSurvivalCrisis || isStreaming || isGeneratingRef.current) return;
+    if (!run || readOnlyReason || !envReady || connectionBusy || !activeSurvivalCrisis || isGeneratingRef.current || needsProgressRecovery) return;
     const currentRun = run;
     followLatestTimelineRef.current = true;
-    try {
-      resetPendingFlowState();
-      const optimisticRun: PublicRunState = {
-        ...currentRun,
-        survivalCrisis: undefined,
-        phase: "generating"
-      };
-      setRun(optimisticRun);
-      runRef.current = optimisticRun;
-      setStatus("在生死之间挣扎...");
-      await runStepGeneration(undefined, undefined, choice, activeSurvivalCrisis.id);
-    } catch (error) {
-      setRun(currentRun);
-      runRef.current = currentRun;
-      setAutoAdvance(false);
-      if (isServerBusyError(error)) {
-        setAutoAdvance(false);
-        setShowBusyModal(true);
-        setStatus("服务器繁忙，请稍后重试。");
-      } else if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成求生抉择，请稍后重试。"));
-    }
+    resetPendingFlowState();
+    const optimisticRun: PublicRunState = {
+      ...currentRun,
+      survivalCrisis: undefined,
+      phase: "generating"
+    };
+    setRun(optimisticRun);
+    runRef.current = optimisticRun;
+    setStatus("在生死之间挣扎...");
+    await runStepGeneration(undefined, undefined, choice, activeSurvivalCrisis.id);
   }
 
   async function onGenerateOpening(): Promise<void> {
     const currentRun = runRef.current;
-    if (!currentRun || readOnlyReason || !envReady || connectionBusy || currentRun.opening?.status !== "pending" || isStreaming || isGeneratingRef.current) return;
-    isGeneratingRef.current = true;
-    setIsGenerating(true);
+    if (!currentRun || readOnlyReason || !envReady || connectionBusy || currentRun.opening?.status !== "pending" || isGeneratingRef.current || needsProgressRecovery) return;
     setStatus("身世正在显现...");
-    try {
-      await stepRunStream({
-        runId: currentRun.runId,
-        action: "generate_opening",
-        requestId: makeStepRequestId(currentRun.runId, "generate_opening", ++requestNonceRef.current)
-      }, async (event: GameStreamEvent) => {
-        if (event.type === "turn") {
-          appendTurn(event.data.record);
-          return;
-        }
-        if (event.type === "done") {
-          if (event.data.turns) setTurns(event.data.turns);
-          setRun(event.data.run);
-          runRef.current = event.data.run;
-          setStatus("身世已写就。");
-          return;
-        }
-        if (event.type === "error") throw new Error(event.data.message);
-      });
-    } catch (error) {
-      if (!recordReadOnlyError(error, currentRun.runId)) setStatus(userErrorMessage(error, "暂时无法写就身世，请稍后重试。"));
-    } finally {
-      isGeneratingRef.current = false;
-      setIsGenerating(false);
-    }
+    await runStepGeneration(undefined, undefined, undefined, undefined, "generate_opening");
   }
 
   async function onLifeAction(action?: "continue_life" | "finish_life"): Promise<void> {
     if (readOnlyReason || !envReady || connectionBusy) return;
-    try { await runStepGeneration(undefined, undefined, undefined, undefined, action); }
-    catch (error) {
-      if (!recordReadOnlyError(error)) setStatus(userErrorMessage(error, "暂时无法完成，可以从已保存处重试。"));
-    }
+    await runStepGeneration(undefined, undefined, undefined, undefined, action);
   }
 
   async function resetRun(): Promise<boolean> {
@@ -970,6 +909,7 @@ export default function App(): React.JSX.Element {
       return false;
     }
     setRun(null);
+    setNeedsProgressRecovery(false);
     setStartStep("route");
     runRef.current = null;
     setSelectedCards([]);
@@ -995,6 +935,7 @@ export default function App(): React.JSX.Element {
     try {
       await resetAnonymousGameData();
       setRun(null);
+      setNeedsProgressRecovery(false);
       setStartStep("route");
       runRef.current = null;
       setPersonaPrompt("");
@@ -1035,7 +976,7 @@ export default function App(): React.JSX.Element {
       setAutoAdvance(false);
       return;
     }
-    if (isStreaming || isGenerating || connectionBusy || !envReady) return;
+    if (isStreaming || isGenerating || connectionBusy || !envReady || needsProgressRecovery) return;
 
     let action: (() => Promise<void>) | undefined;
     if ((activeDecision || activeSurvivalCrisis) && phaseOf(run) === "waiting_decision") {
@@ -1056,7 +997,7 @@ export default function App(): React.JSX.Element {
       void action();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [autoAdvance, showCreator, showEndingModal, readOnlyReason, run, timeline.length, activeDecision, activeSurvivalCrisis, isStreaming, isGenerating, connectionBusy, envReady]);
+  }, [autoAdvance, showCreator, showEndingModal, readOnlyReason, run, timeline.length, activeDecision, activeSurvivalCrisis, isStreaming, isGenerating, connectionBusy, envReady, needsProgressRecovery]);
 
   const canEnableAutoAdvance = Boolean(run && !readOnlyReason && !run.ended && canAdvance(run));
 
@@ -1093,6 +1034,7 @@ export default function App(): React.JSX.Element {
           onSettings={() => setShowSettings(true)} onClose={() => setShowCreator(false)} />
       </div> : null}
       <div className="game-content" hidden={showCreator}>
+        {needsProgressRecovery && !run ? <div role="status"><p>{status}</p><button disabled={isStreaming || isGenerating} onClick={() => void onRecoverProgress()}>恢复已保存进度</button></div> : null}
 	        {!run ? (
             <StartScreen step={startStep} onStep={setStartStep} worlds={bootstrap.worlds.map(world => ({...world,
               storyPackCount: allStoryPacks.filter(pack => pack.worldId === world.id).length,
@@ -1102,7 +1044,7 @@ export default function App(): React.JSX.Element {
               stats={stats} onStat={changeStat} pointTotal={bootstrap.talentPointTotal} allocation={bootstrap.startAllocation}
               cards={bootstrap.cardPool} selectedCards={selectedCards} flippedCards={flippedCards} onFlip={flipCard} onCard={toggleCard}
               envReady={envReady} deployMode={bootstrap.deployMode} onSettings={() => setShowSettings(true)}
-              canStart={canStart} canRandomStart={canRandomStart} busy={isStreaming || isGenerating || connectionBusy}
+              canStart={canStart} canRandomStart={canRandomStart} busy={isStreaming || isGenerating || connectionBusy || needsProgressRecovery}
               status={status} onStart={() => void onStart()} onRandomStart={() => void onRandomStart()} />
         ) : (
           <section className={`run-panel reader-layout${archiveCollapsed ? " archive-collapsed" : ""}`}>
@@ -1180,7 +1122,7 @@ export default function App(): React.JSX.Element {
                   <section className="opening-pending" aria-live="polite">
                     <small>命运初卷</small>
                     <p>身世正在显现，往后的经历会从这里开始。</p>
-                    {!isStreaming && !isGenerating && !readOnlyReason ? <button type="button" disabled={!envReady || connectionBusy} onClick={() => void onGenerateOpening()}>重新写就身世</button> : null}
+                    {!isStreaming && !isGenerating && !readOnlyReason && !needsProgressRecovery ? <button type="button" disabled={!envReady || connectionBusy} onClick={() => void onGenerateOpening()}>重新写就身世</button> : null}
                   </section>
                 ) : null}
               {activeDecision && showActiveDecision ? (
@@ -1193,7 +1135,7 @@ export default function App(): React.JSX.Element {
                   {activeDecision.check ? <small>检定依据：{statLabels[activeDecision.check.stat]} {activeDecision.check.value} ／ 检定难度 {activeDecision.check.threshold}</small> : null}
                   <div className="decision-options">
                     {activeDecision.options.map((opt) => (
-                      <button key={opt.id} className={opt.highlighted ? "choice-highlighted" : undefined} disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating} onClick={() => void onDecision(opt.id)}><strong>{opt.label}</strong><small>{opt.description}</small>{opt.probability !== undefined ? <small>成功率 {(opt.probability * 100).toFixed(1)}%</small> : null}</button>
+                      <button key={opt.id} className={opt.highlighted ? "choice-highlighted" : undefined} disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating || needsProgressRecovery} onClick={() => void onDecision(opt.id)}><strong>{opt.label}</strong><small>{opt.description}</small>{opt.probability !== undefined ? <small>成功率 {(opt.probability * 100).toFixed(1)}%</small> : null}</button>
                     ))}
                   </div>
                 </section>
@@ -1207,7 +1149,7 @@ export default function App(): React.JSX.Element {
                     {activeSurvivalCrisis.choices.map((choice) => (
                       <button
                         key={choice.id}
-                        disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating}
+                        disabled={Boolean(readOnlyReason) || !envReady || connectionBusy || isStreaming || isGenerating || needsProgressRecovery}
                         onClick={() => void onSurvivalChoice(choice.id)}
                       >
                         <strong>{choice.label}</strong>
@@ -1220,7 +1162,8 @@ export default function App(): React.JSX.Element {
               ) : null}
               </div>
 
-              {run.goalCompletion && !run.ended ? (
+              {needsProgressRecovery ? <div className="advance-bar"><button disabled={isStreaming || isGenerating} onClick={() => void onRecoverProgress()}>恢复已保存进度</button></div> : null}
+              {run.goalCompletion && !run.ended && !needsProgressRecovery ? (
                 <section className="ending" aria-label="通关结局">
                   <div className="ending-head"><h3>人生目标已达成</h3><span className="ending-pill is-completed">{run.goalCompletion.age}岁通关</span></div>
                   <blockquote className="ending-quote">{run.goalCompletion.summary}</blockquote>
@@ -1233,7 +1176,7 @@ export default function App(): React.JSX.Element {
                   </div>
                 </section>
               ) : null}
-              {!readOnlyReason && !run.ended && (!run.goalCompletion || run.goalCompletion.continued) && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
+              {!needsProgressRecovery && !readOnlyReason && !run.ended && (!run.goalCompletion || run.goalCompletion.continued) && !showActiveDecision && !(activeSurvivalCrisis && phaseOf(run) === "waiting_decision") ? (
                 <div className="advance-bar">
                   <button
                     disabled={connectionBusy || isStreaming || isGenerating || !canAdvance(run)}
@@ -1249,7 +1192,7 @@ export default function App(): React.JSX.Element {
                   {run.goalCompletion ? <p>{run.goalCompletion.age}岁已达成人生目标。</p> : null}
                   <blockquote className="ending-quote">{run.endingSummary ?? "命运已暂告一段落。"}</blockquote>
                   {run.endingSummary ? <button className="ghost" onClick={() => setShowEndingModal(true)}>查看结局</button> : null}
-                  {!run.endingSummary && !readOnlyReason ? <button disabled={!envReady || connectionBusy || isStreaming || isGenerating}
+                  {!run.endingSummary && !readOnlyReason && !needsProgressRecovery ? <button disabled={!envReady || connectionBusy || isStreaming || isGenerating}
                     onClick={() => void onLifeAction()}>重试结局正文</button> : null}
                 </div>
               ) : null}

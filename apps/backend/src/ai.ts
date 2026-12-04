@@ -38,7 +38,7 @@ import { canonicalizeNarrativeReferences, formatNarrativeIdentityDirectory, narr
 import { formatNarrativeExperience, narrativeExperienceText } from "./narrative-memory.js";
 import { narrativeProtagonistAnchor, type NarrativeParticipant } from "./narrative-characters.js";
 import { prepareRoundParticipants, roundIdentityState, type NarrativeRoundHandoff } from "./narrative/handoff.js";
-import { prepareLifeStoryAuthoring, type LifeStoryAuthoringInput } from "./life-story-authoring.js";
+import { prepareLifeStoryAuthoring, type LifeStoryAuthoringInput, type LifeStoryAuthoringStep } from "./life-story-authoring.js";
 
 export interface NarrativeContext {
   memoryCurationPurpose?: "act_handoff";
@@ -210,27 +210,44 @@ export async function completeLifeStoryPack(input: LifeStoryAuthoringInput, worl
   if (!ctx.apiKey.trim()) throw new Error("life_story_authoring_api_key_required");
   const client = getOpenAIClient(ctx);
   const responses = ctx.providerConfig.apiPath === "/responses";
-  const name = prepared.tool.function.name;
-  const completion = responses
-    ? await createTrackedResponse(ctx, client, {
-        model: ctx.providerConfig.model, instructions: prepared.systemPrompt,
-        input: [{ role: "user", content: prepared.userPrompt }],
-        temperature: ctx.providerConfig.temperature, max_output_tokens: ctx.providerConfig.maxTokens,
-        tools: [responseTool(prepared.tool)] as never, tool_choice: { type: "function", name }, parallel_tool_calls: false
-      } as never, "planning")
-    : await createTrackedChatCompletion(ctx, client, {
-        model: ctx.providerConfig.model, temperature: ctx.providerConfig.temperature, max_tokens: ctx.providerConfig.maxTokens,
-        messages: [{ role: "system", content: prepared.systemPrompt }, { role: "user", content: prepared.userPrompt }],
-        tools: [prepared.tool] as never, tool_choice: { type: "function", function: { name } }, parallel_tool_calls: false,
-        thinking: { type: "disabled" }, reasoning_effort: reasoningEffortForSdk(ctx.providerConfig.reasoningEffort)
-      } as never, "planning");
-  const call = responses
-    ? findResponseFunctionCall(completion as { output?: unknown[] }, name)
-    : findDirectedToolCall((completion as { choices?: Array<{ message?: unknown }> }).choices?.[0]?.message, name);
-  if (!call) throw new Error("life_story_authoring_tool_missing");
-  const raw = parseDirectedToolArguments(call.rawArguments);
-  if (!raw) throw new Error("life_story_authoring_result_invalid");
-  return prepared.finish(raw);
+  async function generate<T>(step: LifeStoryAuthoringStep<T>): Promise<T> {
+    const name = step.tool.function.name;
+    let correction = "";
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const userPrompt = step.userPrompt + correction;
+      const completion = responses
+        ? await createTrackedResponse(ctx, client, {
+            model: ctx.providerConfig.model, instructions: step.systemPrompt,
+            input: [{ role: "user", content: userPrompt }],
+            temperature: ctx.providerConfig.temperature, max_output_tokens: ctx.providerConfig.maxTokens,
+            tools: [responseTool(step.tool)] as never, tool_choice: { type: "function", name }, parallel_tool_calls: false
+          } as never, "planning")
+        : await createTrackedChatCompletion(ctx, client, {
+            model: ctx.providerConfig.model, temperature: ctx.providerConfig.temperature, max_tokens: ctx.providerConfig.maxTokens,
+            messages: [{ role: "system", content: step.systemPrompt }, { role: "user", content: userPrompt }],
+            tools: [step.tool] as never, tool_choice: { type: "function", function: { name } }, parallel_tool_calls: false,
+            thinking: { type: "disabled" }, reasoning_effort: reasoningEffortForSdk(ctx.providerConfig.reasoningEffort)
+          } as never, "planning");
+      const call = responses
+        ? findResponseFunctionCall(completion as { output?: unknown[] }, name)
+        : findDirectedToolCall((completion as { choices?: Array<{ message?: unknown }> }).choices?.[0]?.message, name);
+      try {
+        if (!call) throw new Error("life_story_authoring_tool_missing");
+        const raw = parseDirectedToolArguments(call.rawArguments);
+        if (!raw) throw new Error("life_story_authoring_result_invalid");
+        return step.finish(raw);
+      } catch (error) {
+        if (attempt === 2) throw error;
+        const reason = error instanceof ZodError ? error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("\n")
+          : error instanceof Error ? error.message : "life_story_authoring_result_invalid";
+        correction = `\n\n【本步骤提交纠正】\n上次返回未通过字段校验：${reason}\n请调用${name}，按工具格式重新提交本步骤完整字段。`;
+      }
+    }
+    throw new Error("life_story_authoring_result_invalid");
+  }
+  const development = prepared.development ? await generate(prepared.development) : undefined;
+  const settings = prepared.prepareSettings(development);
+  return "existing" in settings ? settings.existing : generate(settings);
 }
 interface YearNarrativeOptions {
   avoidNarratives?: string[];

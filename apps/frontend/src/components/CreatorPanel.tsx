@@ -29,6 +29,7 @@ export function CreatorPanel(props: Props): React.JSX.Element {
   const [worldId, setWorldId] = useState(props.initialWorldId || props.worlds[0]?.id || "");
   const [background, setBackground] = useState("");
   const [goal, setGoal] = useState("");
+  const [lifeIdea, setLifeIdea] = useState("");
   const [encounters, setEncounters] = useState("");
   const [style, setStyle] = useState("");
   const [preview, setPreview] = useState<LocalIfPreview>();
@@ -38,7 +39,7 @@ export function CreatorPanel(props: Props): React.JSX.Element {
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<PublicStoryPackOption>();
   useEffect(() => {
-    if (props.active && !preview && !goal && !background && !encounters && !style) setWorldId(props.initialWorldId || props.worlds[0]?.id || "");
+    if (props.active && !preview && !goal && !lifeIdea && !background && !encounters && !style) setWorldId(props.initialWorldId || props.worlds[0]?.id || "");
   }, [props.active, props.initialWorldId]);
 
   async function select(work: PublicStoryPackOption): Promise<void> {
@@ -52,6 +53,7 @@ export function CreatorPanel(props: Props): React.JSX.Element {
     setBusy("generate"); setError("");
     try {
       const result = await generateLocalIf({ worldId, finalGoal: goal,
+        ...(lifeIdea.trim() ? { lifeIdea } : {}),
         ...(worldMode === "custom" ? { worldBackground: background } : {}),
         ...(encounters.trim() ? { encounters } : {}), ...(style.trim() ? { style } : {}) });
       setPreview(result); setDetail(undefined); setSaved(false);
@@ -150,6 +152,7 @@ export function CreatorPanel(props: Props): React.JSX.Element {
             </label>
             {worldMode === "custom" ? <label>世界背景<textarea required rows={6} maxLength={40000} value={background} onChange={event => setBackground(event.target.value)} placeholder="这个世界是什么样，人生从什么时代开始？" /></label> : null}
             <label>通关目标<textarea required rows={3} maxLength={40000} value={goal} onChange={event => setGoal(event.target.value)} placeholder="例如：从山野少年成长为名震天下的一代宗师。" /></label>
+            <label>人生设想 <small>选填</small><textarea rows={3} maxLength={40000} value={lifeIdea} onChange={event => setLifeIdea(event.target.value)} placeholder="想讲一段怎样的人生？可以写起点、成长方向和面对的危机。" /></label>
             <label>奇遇与补充素材 <small>选填</small><textarea rows={6} maxLength={40000} value={encounters} onChange={event => setEncounters(event.target.value)} placeholder="可以遇见的人物、地点、器物、力量，或你想看到的独特经历。" /></label>
             <label>文风偏好 <small>选填</small><input maxLength={40000} value={style} onChange={event => setStyle(event.target.value)} placeholder="例如：轻快幽默，富有江湖气。" /></label>
           </fieldset>

@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | [宗门问道](../data/narratives/story-packs/fantasy/sect-ascendant.json) | 与玄烛道君由争道到同契，共创道统，携手渡劫飞升。 | 青衡灯印 → 争道玄烛 → 同契开宗 |
 | [散修天路](../data/narratives/story-packs/fantasy/wandering-cultivator.json) | 无门无派，一镜一丹，从练气散修走到逍遥上仙。 | 引气入诡 → 镜照诡躯 → 逍遥天劫 |
-| [异族盟约](../data/narratives/story-packs/fantasy/otherkin-bond.json) | 在回潮峡的世仇与诡潮之间，以潮歌、岩骨和烽柱促成联手御敌。 | 回潮峡的血潮 → 烽柱与裂海 → 潮岩之盟 |
+| [封祟定苍溟](../data/narratives/story-packs/fantasy/otherkin-bond.json) | 在猎诡与修行中崛起，跨越海陆世仇，团结各族封印邪祟、重定秩序。 | 孤身入诡潮 → 踏破世仇局 → 封祟定苍溟 |
 
 ## 现代都市
 

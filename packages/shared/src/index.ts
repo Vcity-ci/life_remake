@@ -602,6 +602,7 @@ export interface LocalIfAuthoringRequest {
   worldId: string;
   worldBackground?: string;
   finalGoal: string;
+  lifeIdea?: string;
   encounters?: string;
   style?: string;
 }

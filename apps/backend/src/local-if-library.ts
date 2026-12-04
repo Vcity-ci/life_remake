@@ -13,7 +13,7 @@ const pack = z.object({ version: z.literal(5), id: z.string().regex(/^local\.[0-
   worldId: text, name: text, tagline: text, summary: text, style: text.optional(), acts: z.tuple([act, act, act]) }).strict();
 export const localIfPreviewSchema = z.object({ storyPack: pack, worldBackground: text.optional() }).strict();
 export const localIfAuthoringSchema = z.object({ worldId: z.string().min(1).max(160), finalGoal: text,
-  worldBackground: text.optional(), encounters: z.string().max(40000).optional(), style: text.optional() }).strict();
+  worldBackground: text.optional(), lifeIdea: z.string().max(40000).optional(), encounters: z.string().max(40000).optional(), style: text.optional() }).strict();
 
 export function withLocalIfBackground(world: NarrativeWorldDefinition, content?: { worldBackground?: string }): NarrativeWorldDefinition {
   return { ...structuredClone(world), ...(content?.worldBackground !== undefined ? { storyBible: content.worldBackground } : {}) };

@@ -38,7 +38,7 @@ export function createLocalIfRouter({ enabled, library, context, acquireSlot }: 
     const ctx=await context(req), release=await acquireSlot();
     try {
       const storyPack=await completeLifeStoryPack({id:`local.${randomUUID()}`,revision:"1.0.0",finalGoal:input.finalGoal,
-        encounters:input.encounters,draft:input.style ? {style:input.style} : undefined},withLocalIfBackground(base,input),ctx);
+        lifeIdea:input.lifeIdea,encounters:input.encounters,draft:input.style ? {style:input.style} : undefined},withLocalIfBackground(base,input),ctx);
       res.json({storyPack,...(input.worldBackground !== undefined ? {worldBackground:input.worldBackground} : {})});
     } finally { release(); }
   }));

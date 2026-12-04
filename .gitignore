@@ -34,6 +34,9 @@ coverage/
 storage/
 /Material/
 
+# Local promotional video projects, captures, renders and editing tools
+/promo/
+
 # Local keys and authentication bundles, even when copied outside Material
 ak.txt
 apikey.txt

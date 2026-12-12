@@ -5,7 +5,8 @@ const keys: StatKey[] = ["intelligence", "charisma", "family", "fortune", "physi
 const tierLabels = { low: "积累中", developing: "已有基础", steady: "运用自如", advanced: "颇有造诣", high: "出众" } as const;
 
 export function CharacterStats({ run, compact = false }: { run: PublicRunState; compact?: boolean }) {
-  return <dl className={`stat-list${compact ? " compact-stats" : ""}`} aria-label="当前五属性">
+  const wideValues = compact && keys.some(key => String(run.stats[key]).length > 2);
+  return <dl className={`stat-list${compact ? " compact-stats" : ""}${wideValues ? " wide-values" : ""}`} aria-label="当前五属性">
     {keys.map(key => {
       const tier = run.statTiers?.[key] ?? "steady";
       const label = run.statTierLabels?.[key] ?? tierLabels[tier];

@@ -1,5 +1,7 @@
 # Life Remake · 人生重开器
 
+> 🎮 **[进入体验站 · liferemake.win](https://liferemake.win/)**
+
 ![选择你的下一世，让 AI 续写这一生](docs/assets/readme/hero.svg)
 
 选择世界、塑造角色、搭配天赋，在关键时刻作出抉择。也可以写下奇遇与目标，创作自己的可玩人生。

@@ -22,7 +22,7 @@ export function PlayerStatus({ run, onCharacter, onArchive, archiveOpen, autoCon
         </button>)}</div>
       </div>
       <button className="player-age" aria-label="查看人物详情" onClick={onCharacter}>
-        <span><strong style={{ fontSize: Math.min(44, 120 / String(run.age).length) }}>{run.age}</strong><span>岁</span></span><small>{run.ageStage.label}<span aria-hidden="true"> · 👤</span></small>
+        <span><strong style={{ fontSize: `min(var(--age-size, 44px), ${120 / String(run.age).length}px)` }}>{run.age}</strong><span>岁</span></span><small>{run.ageStage.label}<span aria-hidden="true"> · 👤</span></small>
       </button>
       <CharacterStats run={run} compact />
       <div className="player-status-meta">
